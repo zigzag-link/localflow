@@ -59,6 +59,15 @@ function messageOf(files) {
   return f.preview;
 }
 
+const MIME = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.heic': 'image/heic',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.mkv': 'video/x-matroska', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav',
+  '.pdf': 'application/pdf', '.txt': 'text/plain', '.zip': 'application/zip', '.apk': 'application/vnd.android.package-archive',
+  '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+const mimeOf = (name) => MIME[path.extname(name).toLowerCase()] || 'application/octet-stream';
+
 function normalizePeer(info, address) {
   return {
     fingerprint: String(info.fingerprint || ''),
@@ -235,7 +244,7 @@ class LocalSend {
   }
 
   // ---------- client requests to other LocalSend devices ----------
-  request(peer, method, urlPath, body, timeout = 5000) {
+  request(peer, method, urlPath, body, timeout = 5000, onReq) {
     return new Promise((resolve, reject) => {
       const data = body ? Buffer.from(JSON.stringify(body)) : null;
       const mod = peer.protocol === 'http' ? http : https;
@@ -254,6 +263,7 @@ class LocalSend {
       });
       req.on('timeout', () => req.destroy(new Error('Timed out')));
       req.on('error', reject);
+      onReq?.(req);
       if (data) req.write(data);
       req.end();
     });
@@ -421,10 +431,188 @@ class LocalSend {
     this.engine.change();
   }
 
+  // ---------- sending to LocalSend devices ----------
+  peer(fingerprint) {
+    const p = this.peers.get(fingerprint);
+    if (!p) throw new Error('This device is no longer nearby. Scan again.');
+    return p;
+  }
+
+  async sendFiles(fingerprint, paths) {
+    const peer = this.peer(fingerprint);
+    const { expandPaths } = require('./engine');
+    const files = await expandPaths(paths);
+    if (!files.length) throw new Error('No files to send');
+    const items = files.map((f) => ({ id: rid(8), file: f, t: this.engine.newTransfer({ direction: 'out', name: f.name, size: f.size, peerName: peer.alias, status: 'queued' }) }));
+    for (const it of items) it.t.retryFn = () => this.runSend(peer, [it]);
+    this.runSend(peer, items);
+    return items.length;
+  }
+
+  async sendText(fingerprint, text) {
+    const peer = this.peer(fingerprint);
+    text = String(text || '');
+    if (!text.trim()) throw new Error('Empty message');
+    const data = Buffer.from(text, 'utf8');
+    if (data.length > MAX_MESSAGE_BYTES) throw new Error('Text is longer than 16 KB. Save it to a file and send the file.');
+    const id = rid(8);
+    const r = await this.request(peer, 'POST', `${API}/prepare-upload`, {
+      info: this.info(), files: { [id]: { id, fileName: `${id}.txt`, size: data.length, fileType: 'text/plain', preview: text } },
+    }, DECISION_TTL_MS + 30000);
+    if (r.status === 204) return true;
+    if (r.status === 200 && r.body?.sessionId && r.body.files?.[id]) {
+      // Older receivers ask for the bytes even though the text was in the preview.
+      const u = await this.uploadBuffer(peer, r.body.sessionId, id, r.body.files[id], data);
+      if (u === 200) return true;
+    }
+    throw new Error(this.prepareError(r.status));
+  }
+
+  prepareError(status) {
+    return {
+      401: 'This device requires a PIN', 403: 'The other device declined', 409: 'The other device is busy with another transfer',
+      429: 'Too many requests. Try again in a minute.',
+    }[status] || `The other device answered with an error (${status})`;
+  }
+
+  async runSend(peer, items) {
+    const live = () => items.filter((i) => ['queued', 'waiting', 'active'].includes(i.t.status));
+    const failAll = (msg) => live().forEach((i) => this.engine.finish(i.t, 'error', msg));
+    const out = { peer, sessionId: null, current: null, canceled: false };
+    const cancelAll = () => {
+      if (out.canceled) return;
+      out.canceled = true;
+      out.current?.destroy();
+      if (out.sessionId) this.request(peer, 'POST', `${API}/cancel?sessionId=${encodeURIComponent(out.sessionId)}`).catch(() => {});
+      for (const i of items) if (['queued', 'waiting', 'active'].includes(i.t.status)) { i.t.userCanceled = true; this.engine.finish(i.t, 'canceled'); }
+    };
+    for (const i of items) { i.t.status = 'waiting'; i.t.abort = cancelAll; }
+    this.engine.change();
+    try {
+      const files = {};
+      for (const i of items) {
+        const st = await fs.promises.stat(i.file.path);
+        files[i.id] = { id: i.id, fileName: i.file.name, size: i.file.size, fileType: mimeOf(i.file.name), sha256: null, preview: null, metadata: { modified: st.mtime.toISOString() } };
+      }
+      const r = await this.request(peer, 'POST', `${API}/prepare-upload`, { info: this.info(), files }, DECISION_TTL_MS + 30000, (req) => { out.current = req; });
+      out.current = null;
+      if (out.canceled) return;
+      if (r.status === 204) { live().forEach((i) => this.engine.finish(i.t, 'done')); return; }
+      if (r.status !== 200 || !r.body?.sessionId) return failAll(this.prepareError(r.status));
+      out.sessionId = r.body.sessionId;
+      const tokens = r.body.files || {};
+      for (const i of items) {
+        if (out.canceled) return;
+        if (i.t.status !== 'waiting') continue;
+        // The receiver may accept only some of the files.
+        if (!tokens[i.id]) { this.engine.finish(i.t, 'canceled'); continue; }
+        await this.uploadFile(peer, out, i, tokens[i.id]);
+      }
+    } catch (e) {
+      if (!out.canceled) failAll(['ECONNREFUSED', 'EHOSTUNREACH', 'ETIMEDOUT', 'ENETUNREACH'].includes(e.code) || e.message === 'Timed out' ? 'Cannot reach the other device' : e.message);
+    }
+  }
+
+  uploadFile(peer, out, item, token) {
+    const { file, t } = item;
+    return new Promise((resolve) => {
+      t.status = 'active';
+      t.startedAt = Date.now();
+      t.done = 0;
+      t._tick = { at: Date.now(), bytes: 0 };
+      this.engine.change();
+      const mod = peer.protocol === 'http' ? http : https;
+      const stream = fs.createReadStream(file.path);
+      const req = mod.request({
+        host: peer.address, port: peer.port, method: 'POST', rejectUnauthorized: false,
+        path: `${API}/upload?sessionId=${encodeURIComponent(out.sessionId)}&fileId=${encodeURIComponent(item.id)}&token=${encodeURIComponent(token)}`,
+        headers: { 'Content-Length': file.size, 'Content-Type': 'application/octet-stream' },
+      }, (res) => {
+        res.resume();
+        res.on('end', () => {
+          out.current = null;
+          if (t.status !== 'active') return resolve();
+          if (res.statusCode === 200) this.engine.finish(t, 'done');
+          else this.engine.finish(t, 'error', res.statusCode === 422 ? 'Checksum mismatch' : `Rejected (${res.statusCode})`);
+          resolve();
+        });
+      });
+      out.current = req;
+      stream.on('data', (c) => this.engine.progress(t, c.length));
+      stream.on('error', (e) => { req.destroy(); if (t.status === 'active') this.engine.finish(t, 'error', e.message); resolve(); });
+      req.on('error', () => { out.current = null; if (t.status === 'active') this.engine.finish(t, 'error', 'Connection lost'); resolve(); });
+      stream.pipe(req);
+    });
+  }
+
+  uploadBuffer(peer, sessionId, fileId, token, data) {
+    return new Promise((resolve, reject) => {
+      const mod = peer.protocol === 'http' ? http : https;
+      const req = mod.request({
+        host: peer.address, port: peer.port, method: 'POST', rejectUnauthorized: false, timeout: 15000,
+        path: `${API}/upload?sessionId=${encodeURIComponent(sessionId)}&fileId=${encodeURIComponent(fileId)}&token=${encodeURIComponent(token)}`,
+        headers: { 'Content-Length': data.length, 'Content-Type': 'application/octet-stream' },
+      }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+      req.on('timeout', () => req.destroy(new Error('Timed out')));
+      req.on('error', reject);
+      req.end(data);
+    });
+  }
+
+  // ---------- finding devices without multicast ----------
+  // Registers with one address; tries HTTPS first, then plain HTTP (LocalSend with encryption off).
+  async probe(address, port = LS_PORT, timeout = 1500) {
+    for (const protocol of ['https', 'http']) {
+      try {
+        const r = await this.request({ address, port, protocol }, 'POST', `${API}/register`, this.info(), timeout);
+        if (r.status === 200 && r.body && r.body.fingerprint !== this.fingerprint && (r.body.alias || r.body.fingerprint)) {
+          const peer = normalizePeer({ ...r.body, port, protocol, fingerprint: r.body.fingerprint || `${address}:${port}` }, address);
+          this.addPeer(peer);
+          return peer;
+        }
+        return null;
+      } catch (e) {
+        if (e.message === 'Timed out' || ['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH'].includes(e.code)) return null;
+        // TLS spoken to a plain HTTP server fails with a protocol error: retry over HTTP.
+      }
+    }
+    return null;
+  }
+
+  async addManual(address, port) {
+    address = String(address || '').trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(address)) throw new Error('Enter an IPv4 address such as 192.168.1.20');
+    const peer = await this.probe(address, Number(port) || LS_PORT, 4000);
+    if (!peer) throw new Error('No LocalSend device answered at that address');
+    return peer.alias;
+  }
+
+  async scan() {
+    if (this.scanning) return this.scanning;
+    this.scanning = (async () => {
+      this.announce();
+      const { lanAddresses } = require('./engine');
+      const own = new Set(lanAddresses().map((a) => a.address));
+      const targets = [];
+      for (const a of lanAddresses().filter((x) => x.preferred)) {
+        const base = a.address.split('.').slice(0, 3).join('.');
+        for (let i = 1; i < 255; i++) if (!own.has(`${base}.${i}`)) targets.push(`${base}.${i}`);
+      }
+      let found = 0;
+      let next = 0;
+      const worker = async () => { while (next < targets.length) { if (await this.probe(targets[next++])) found++; } };
+      await Promise.all(Array.from({ length: 48 }, worker));
+      return found;
+    })();
+    this.engine.change();
+    try { return await this.scanning; } finally { this.scanning = null; this.engine.change(); }
+  }
+
   snapshot() {
     return {
       port: this.port,
       fingerprint: this.fingerprint,
+      scanning: !!this.scanning,
       peers: [...this.peers.values()].map(({ fingerprint, alias, deviceModel, deviceType, address, port }) => ({ fingerprint, alias, deviceModel, deviceType, address, port })),
       messages: this.messages.slice(0, 50),
     };

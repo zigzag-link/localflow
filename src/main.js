@@ -196,6 +196,11 @@ function registerIpc() {
   handle('shell:network', () => shell.openExternal('ms-settings:network-status'));
   handle('code:rotate', () => engine.rotateCode());
   handle('ls:clearMessages', () => engine.ls?.clearMessages());
+  const ls = () => { if (!engine.ls) throw new Error('LocalSend support could not start. See the error log.'); return engine.ls; };
+  handle('ls:send', (fp, paths) => ls().sendFiles(fp, paths));
+  handle('ls:sendText', (fp, text) => ls().sendText(fp, text));
+  handle('ls:scan', () => ls().scan());
+  handle('ls:add', (address, port) => ls().addManual(address, port));
 }
 
 function createTray() {

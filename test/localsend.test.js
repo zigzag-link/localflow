@@ -150,6 +150,68 @@ async function decide(engine, accept) {
   for (let i = 0; i < 60 && !registered; i++) await new Promise((r2) => setTimeout(r2, 100));
   console.log('multicast: peer seen =', e2.ls.peers.has('MCASTFP'), '| register reply =', registered ? registered.alias : null);
   sock.close(); fake.close(); await e2.stop();
+
+  // ---------- sending: A (sender) -> B (LocalSend receiver) ----------
+  const A = new Engine({ dataDir: path.join(tmp, 'A'), downloadsDir: path.join(tmp, 'dlA'), deviceName: 'Sender PC', discovery: false, localsend: { port: 0, multicast: false } });
+  const B = new Engine({ dataDir: path.join(tmp, 'B'), downloadsDir: path.join(tmp, 'dlB'), deviceName: 'Receiver', discovery: false, localsend: { port: 0, multicast: false } });
+  await A.start(0); await B.start(0);
+  const name = await A.ls.addManual('127.0.0.1', B.ls.port);
+  assert.strictEqual(name, 'Receiver');
+  const fpB = B.ls.fingerprint;
+  assert.ok(A.ls.peers.has(fpB), 'peer stored by its certificate fingerprint');
+  assert.ok(B.ls.peers.has(A.ls.fingerprint), 'register is two-way');
+  await assert.rejects(A.ls.addManual('127.0.0.1', 1), /No LocalSend device/);
+  console.log('ok add by IP');
+
+  // folder + file
+  const src = path.join(tmp, 'src');
+  fs.mkdirSync(path.join(src, 'Trip', 'Day1'), { recursive: true });
+  const big = crypto.randomBytes(3 * 1024 * 1024);
+  fs.writeFileSync(path.join(src, 'Trip', 'Day1', 'a.jpg'), big);
+  fs.writeFileSync(path.join(src, 'Trip', 'notes.txt'), 'notes');
+  fs.writeFileSync(path.join(src, 'single.pdf'), 'pdf!');
+  const waitFor = async (fn, what) => { for (let i = 0; i < 100; i++) { if (fn()) return; await new Promise((x) => setTimeout(x, 50)); } throw new Error('timeout: ' + what); };
+  const outT = () => [...A.transfers.values()].filter((t) => t.direction === 'out');
+  assert.strictEqual(await A.ls.sendFiles(fpB, [path.join(src, 'Trip'), path.join(src, 'single.pdf')]), 3);
+  await waitFor(() => outT().every((t) => t.status === 'waiting'), 'waiting state');
+  await decide(B, true);
+  await waitFor(() => outT().every((t) => t.status === 'done'), 'all sent');
+  assert.ok(fs.readFileSync(path.join(tmp, 'dlB', 'Trip', 'Day1', 'a.jpg')).equals(big), 'folder structure kept');
+  assert.strictEqual(fs.readFileSync(path.join(tmp, 'dlB', 'single.pdf'), 'utf8'), 'pdf!');
+  console.log('ok send files + folder');
+
+  // declined
+  const before = outT().length;
+  await A.ls.sendFiles(fpB, [path.join(src, 'single.pdf')]);
+  await decide(B, false);
+  await waitFor(() => outT().length > before && outT()[outT().length - 1].status === 'error', 'declined');
+  assert.match([...A.transfers.values()].find((t) => t.status === 'error').error, /declined/);
+  console.log('ok declined');
+
+  // cancel while sending: receiver session must close too
+  const huge = path.join(src, 'huge.bin');
+  fs.writeFileSync(huge, crypto.randomBytes(40 * 1024 * 1024));
+  await A.ls.sendFiles(fpB, [huge]);
+  await decide(B, true);
+  const ht = () => [...A.transfers.values()].find((t) => t.name === 'huge.bin');
+  await waitFor(() => ht() && ht().status === 'active' && ht().done > 0, 'huge started');
+  A.cancel(ht().id);
+  assert.strictEqual(ht().status, 'canceled');
+  await waitFor(() => B.ls.session === null, 'receiver session closed');
+  assert.ok(!fs.existsSync(path.join(tmp, 'dlB', 'huge.bin')), 'no partial file kept');
+  console.log('ok cancel mid-transfer');
+
+  // text message
+  assert.strictEqual(await A.ls.sendText(fpB, 'رسالة تجربة ✓'), true);
+  assert.strictEqual(B.ls.messages[0].text, 'رسالة تجربة ✓');
+  assert.strictEqual(B.ls.messages[0].from, 'Sender PC');
+  await assert.rejects(A.ls.sendText(fpB, 'x'.repeat(17000)), /16 KB/);
+  console.log('ok send text');
+
+  // scan finds B when it listens on the default port is not testable here (B uses a random port): just make sure it runs
+  assert.strictEqual(typeof (await A.ls.scan()), 'number');
+  console.log('ok scan runs');
+  await A.stop(); await B.stop();
   console.log('ALL OK');
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

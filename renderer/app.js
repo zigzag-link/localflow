@@ -48,6 +48,7 @@
   let wizard = { step: 0, dismissed: false };
   let chatDevice = null;
   let chatDraft = '';
+  let lsDraft = '';
   let chatSig = '';
   let chatKey = '';
   let chatStick = true;
@@ -208,7 +209,8 @@
             ${trusted.length || S.peers.length || lsPeers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, `<button class="btn sm" data-act="send-to" data-id="${dv.id}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}${lsPeers.map((p) => `<div class="item">
               <div class="avatar">${icon(p.deviceType === 'mobile' ? 'phone' : 'laptop')}</div>
               <div class="grow"><div class="title ellipsis">${esc(p.alias)}</div>
-                <div class="muted small"><span class="dot on"></span> ${t('ls.badge')}${p.deviceModel ? ' · ' + esc(p.deviceModel) : ''}</div></div></div>`).join('')}</div>` : emptyState('phone', t('home.nearbyEmpty'))}
+                <div class="muted small"><span class="dot on"></span> ${t('ls.badge')}${p.deviceModel ? ' · ' + esc(p.deviceModel) : ''}</div></div>
+              <button class="btn sm" data-act="send-to" data-id="ls:${esc(p.fingerprint)}">${icon('send')}${t('dev.sendTo')}</button></div>`).join('')}</div>` : emptyState('phone', t('home.nearbyEmpty'))}
           </div>
           <div class="card"><h2>${t('home.storage')}</h2>
             ${d ? `<div class="row" style="margin-bottom:8px">${icon('drive')}<div class="grow small muted">${t('home.freeOf', { free: fmtBytes(d.free), total: fmtBytes(d.total) })}</div></div><div class="progress"><i style="width:${used}%"></i></div>` : ''}
@@ -223,7 +225,8 @@
   }
 
   function targets() {
-    return S.devices.map((d) => ({ ...d, label: d.role === 'peer' ? t('dev.computer') : t('dev.phone') }));
+    const ls = (S.localsend?.peers || []).map((p) => ({ id: 'ls:' + p.fingerprint, fingerprint: p.fingerprint, name: p.alias, role: 'ls', deviceType: p.deviceType, online: true, label: t('ls.badge') + (p.deviceModel ? ' · ' + p.deviceModel : '') }));
+    return [...S.devices.map((d) => ({ ...d, label: d.role === 'peer' ? t('dev.computer') : t('dev.phone') })), ...ls];
   }
 
   function viewSend() {
@@ -260,12 +263,15 @@
         <div class="stack">
           <div class="card"><h2>${t('send.to')}</h2>
             ${tg.length ? tg.map((d) => `<button class="target ${d.id === target ? 'sel' : ''}" data-act="pick-target" data-id="${d.id}">
-              <div class="avatar">${icon(d.role === 'peer' ? 'laptop' : 'phone')}</div>
-              <div class="grow"><div class="title ellipsis">${esc(d.name)}</div><div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${d.label}</div></div>
+              <div class="avatar">${icon(d.role === 'peer' || (d.role === 'ls' && d.deviceType !== 'mobile') ? 'laptop' : 'phone')}</div>
+              <div class="grow"><div class="title ellipsis">${esc(d.name)}</div><div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${esc(d.label)}</div></div>
               ${d.id === target ? icon('check') : ''}</button>`).join('')
               : emptyState('devices', t('send.noTargets'), `<button class="btn primary" data-act="nav" data-view="devices">${t('send.pairNow')}</button>`)}
-            ${sel ? `<div class="note" style="margin-top:6px">${t(sel.role === 'peer' ? 'send.peerHint' : 'send.phoneHint')}</div>` : ''}
+            ${sel ? `<div class="note" style="margin-top:6px">${t(sel.role === 'ls' ? 'ls.sendHint' : sel.role === 'peer' ? 'send.peerHint' : 'send.phoneHint')}</div>` : ''}
           </div>
+          ${sel && sel.role === 'ls' ? `<div class="card"><h2>${t('ls.text')}</h2>
+            <textarea id="ls-text" rows="3" maxlength="16000" placeholder="${t('ls.textPh')}" style="width:100%;box-sizing:border-box;resize:vertical">${esc(lsDraft)}</textarea>
+            <div class="row" style="margin-top:10px"><div class="grow"></div><button class="btn" data-act="ls-text" ${busy.lsText ? 'disabled' : ''}>${icon('chat')}${t('ls.textSend')}</button></div></div>` : ''}
           <div class="card">
             <div class="row"><div class="grow"><div class="title">${count ? t('send.total', { n: count, size: fmtBytes(total) }) : '—'}</div>
               <div class="muted small">${sel ? esc(sel.name) : t('send.pickTarget')}</div></div>
@@ -381,6 +387,7 @@
   function viewDevices() {
     const trustedIds = new Set(S.devices.map((d) => d.id));
     const nearby = S.peers.filter((p) => !trustedIds.has(p.id));
+    const lsPeers = S.localsend?.peers || [];
     return `
       <h1>${t('dev.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
       <div class="grid2">
@@ -401,6 +408,19 @@
               <input type="text" id="code-${p.id}" placeholder="${t('home.code')}" maxlength="6" style="width:96px" inputmode="numeric" aria-label="${t('dev.codeLabel')}">
               <button class="btn sm primary" data-act="pair-peer" data-id="${p.id}" ${busy['p' + p.id] ? 'disabled' : ''}>${busy['p' + p.id] ? '…' : t('dev.pair')}</button></div>`).join('')
               : `<div class="muted small">${t('dev.nearbyEmpty')}</div>`}
+          </div>
+          <div class="card"><div class="row"><h2 class="grow" style="margin:0">${t('ls.devices')}</h2>
+              <button class="btn sm" data-act="ls-scan" ${S.localsend?.scanning ? 'disabled' : ''}>${icon('refresh')}${S.localsend?.scanning ? t('ls.scanning') : t('ls.scan')}</button></div>
+            <p class="muted small">${t('ls.devicesHint')}</p>
+            ${lsPeers.length ? `<div class="list">${lsPeers.map((p) => `<div class="item"><div class="avatar">${icon(p.deviceType === 'mobile' ? 'phone' : 'laptop')}</div>
+              <div class="grow"><div class="title ellipsis">${esc(p.alias)}</div><div class="muted small mono">${esc(p.address)}:${p.port}${p.deviceModel ? ' · ' + esc(p.deviceModel) : ''}</div></div>
+              <button class="btn sm ghost" data-act="send-to" data-id="ls:${esc(p.fingerprint)}" title="${t('dev.sendTo')}">${icon('send')}</button></div>`).join('')}</div>`
+              : `<div class="muted small">${t('ls.none')}</div>`}
+            <div class="muted small" style="margin-top:12px">${t('ls.ipHint')}</div>
+            <div class="row wrap" style="margin-top:6px">
+              <input type="text" id="ls-ip" placeholder="${t('dev.ip')}" style="width:160px" inputmode="decimal">
+              <input type="number" id="ls-port" value="53317" style="width:90px" aria-label="${t('dev.port')}">
+              <button class="btn" data-act="ls-add" ${busy.lsAdd ? 'disabled' : ''}>${icon('plus')}${t('ls.add')}</button></div>
           </div>
         </div>
         <div class="stack">${addPanel()}${diagCard()}</div>
@@ -560,6 +580,7 @@
     } catch (err) { toast('error', errText(err)); }
   });
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'ls-text') { lsDraft = e.target.value; return; }
     if (e.target.id !== 'chat-input') return;
     chatDraft = e.target.value;
     e.target.style.height = 'auto';
@@ -700,8 +721,16 @@
       </aside>`;
   }
 
+  // A rebuild between mouse down and up swaps the button under the cursor and the click is lost.
+  let pointerDown = false;
+  let renderPending = false;
+  document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+  document.addEventListener('pointerup', () => { pointerDown = false; if (renderPending) setTimeout(() => { if (renderPending) { renderPending = false; render(); } }, 0); }, true);
+
   function render() {
     if (!S) return;
+    if (pointerDown) { renderPending = true; return; }
+    renderPending = false;
     applyPrefs();
     renderModals();
     const app = $('#app');
@@ -717,9 +746,13 @@
     if (typing && renderedView === view && renderedLang === lang) return; // never rebuild a page while the user is typing in it
     const main = app.querySelector('main');
     const scroll = main && renderedView === view ? main.scrollTop : 0;
+    // Keep what the user typed in connect forms: state updates rebuild the page between clicks.
+    const typed = {};
+    if (renderedView === view) app.querySelectorAll('input[id^="m-"], input[id^="ls-"], input[id^="code-"]').forEach((el) => { typed[el.id] = el.value; });
     if (view === 'chat' && S.chatUnread[chatDevice] === undefined && !chatDevice) chatDevice = chatDevices()[0]?.id || null;
     app.innerHTML = `<div class="shell">${sidebarHtml()}
       <main class="${view === 'chat' ? 'chat-mode' : ''}"><div class="view ${renderedView !== view ? 'enter' : ''}">${VIEWS[view]()}</div></main></div>`;
+    for (const [id, v] of Object.entries(typed)) { const el = document.getElementById(id); if (el) el.value = v; }
     const m = app.querySelector('main');
     if (m && view !== 'chat') m.scrollTop = scroll;
     if (view === 'chat') {
@@ -777,6 +810,21 @@
       toast('success', t('chat.copied'));
     },
     'ls-clear': () => lf.call('ls:clearMessages'),
+    'ls-text': async () => {
+      const dev = targets().find((d) => d.id === target && d.role === 'ls');
+      const text = $('#ls-text')?.value || '';
+      if (!dev || !text.trim()) return $('#ls-text')?.focus();
+      lsDraft = text;
+      busy.lsText = true; render();
+      try { await lf.call('ls:sendText', dev.fingerprint, text); lsDraft = ''; toast('success', t('ls.textSent')); } finally { busy.lsText = false; render(); }
+    },
+    'ls-scan': async () => { const n = await lf.call('ls:scan'); toast('info', t('ls.found', { n })); },
+    'ls-add': async () => {
+      const ip = $('#ls-ip').value.trim();
+      if (!ip) return $('#ls-ip').focus();
+      busy.lsAdd = true; render();
+      try { const name = await lf.call('ls:add', ip, $('#ls-port').value); $('#ls-ip').value = ''; toast('success', t('ls.added', { name })); } finally { busy.lsAdd = false; render(); }
+    },
     'chat-del': (el) => lf.call('chat:delete', el.dataset.id),
     'chat-clear': () => { const d = chatDevices().find((x) => x.id === chatDevice); dialog = { kind: 'clearChat', name: d?.name || '' }; renderModals(); },
     'chat-clear-confirm': async () => { dialog = null; renderModals(); await lf.call('chat:clear', chatDevice); },
@@ -807,12 +855,12 @@
     'pick-target': (el) => { target = el.dataset.id; render(); },
     'send-to': (el) => { target = el.dataset.id; view = 'send'; render(); },
     'do-send': async () => {
-      const dev = S.devices.find((d) => d.id === target);
+      const dev = targets().find((d) => d.id === target);
       if (!dev || !queue.length) return toast('error', t(dev ? 'send.pickFiles' : 'send.pickTarget'));
       busy.send = true; render();
       try {
         const paths = queue.map((q) => q.path);
-        if (dev.role === 'peer') { await lf.call('send:peer', dev.id, paths); toast('success', t('send.started')); view = 'transfers'; } else { await lf.call('send:phone', dev.id, paths); toast('success', t('send.queuedPhone')); }
+        if (dev.role === 'ls') { await lf.call('ls:send', dev.fingerprint, paths); toast('success', t('send.started')); view = 'transfers'; } else if (dev.role === 'peer') { await lf.call('send:peer', dev.id, paths); toast('success', t('send.started')); view = 'transfers'; } else { await lf.call('send:phone', dev.id, paths); toast('success', t('send.queuedPhone')); }
         queue = [];
       } finally { busy.send = false; render(); }
     },
