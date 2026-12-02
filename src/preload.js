@@ -5,7 +5,7 @@ const CHANNELS = [
   'state:get', 'settings:set', 'dialog:folder', 'dialog:files', 'dialog:dirs', 'files:describe',
   'shell:openFolder', 'shell:showItem', 'shell:hotspot', 'shell:firewall', 'pair:resolve', 'offer:resolve',
   'transfer:cancel', 'transfer:retry', 'transfer:clear', 'history:clear', 'device:remove', 'device:rename',
-  'send:phone', 'send:peer', 'outbox:remove', 'peer:pair', 'peer:manual', 'qr:address', 'code:rotate', 'diag:run', 'diag:fix', 'shell:network', 'chat:sendText', 'chat:sendFiles', 'chat:sendImage', 'chat:delete', 'chat:clear', 'chat:read', 'shell:openUrl', 'update:check', 'update:install',
+  'send:phone', 'send:peer', 'outbox:remove', 'peer:pair', 'peer:manual', 'qr:address', 'code:rotate', 'diag:run', 'diag:fix', 'shell:network', 'chat:sendText', 'chat:sendFiles', 'chat:sendImage', 'chat:delete', 'chat:clear', 'chat:read', 'shell:openUrl', 'update:check', 'update:install', 'ls:clearMessages',
 ];
 
 contextBridge.exposeInMainWorld('lf', {

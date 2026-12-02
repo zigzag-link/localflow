@@ -2,6 +2,7 @@
 window.I18N = {
   en: {
     tagline: 'Your Files. Your Devices. No Internet.',
+    'ls.badge': 'LocalSend', 'ls.messages': 'Messages from LocalSend', 'ls.clear': 'Clear',
     'nav.home': 'Home', 'nav.send': 'Send', 'nav.receive': 'Receive', 'nav.transfers': 'Transfers', 'nav.devices': 'Devices', 'nav.settings': 'Settings',
     'common.save': 'Save', 'common.cancel': 'Cancel', 'common.close': 'Close', 'common.remove': 'Remove', 'common.copy': 'Copy', 'common.copied': 'Copied',
     'common.items': '{n} items', 'common.you': 'This computer',
@@ -123,6 +124,7 @@ window.I18N = {
   },
   ar: {
     tagline: 'ملفاتك. أجهزتك. بدون إنترنت.',
+    'ls.badge': 'LocalSend', 'ls.messages': 'رسائل من LocalSend', 'ls.clear': 'مسح',
     'nav.home': 'الرئيسية', 'nav.send': 'إرسال', 'nav.receive': 'استقبال', 'nav.transfers': 'النقل', 'nav.devices': 'الأجهزة', 'nav.settings': 'الإعدادات',
     'common.save': 'حفظ', 'common.cancel': 'إلغاء', 'common.close': 'إغلاق', 'common.remove': 'إزالة', 'common.copy': 'نسخ', 'common.copied': 'تم النسخ',
     'common.items': '{n} عنصر', 'common.you': 'هذا الكمبيوتر',

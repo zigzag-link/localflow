@@ -8,6 +8,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { pipeline } = require('stream');
 const { EventEmitter } = require('events');
+const { LocalSend } = require('./localsend');
 
 const DEFAULT_PORT = 53318;
 const MAX_HISTORY = 500;
@@ -125,11 +126,12 @@ function sameToken(a, b) {
 }
 
 class Engine extends EventEmitter {
-  constructor({ dataDir, downloadsDir, deviceName, version = '1.0.0', discovery = true, phoneDir }) {
+  constructor({ dataDir, downloadsDir, deviceName, version = '1.0.0', discovery = true, phoneDir, localsend = discovery ? {} : null }) {
     super();
     fs.mkdirSync(dataDir, { recursive: true });
     this.version = version;
     this.useDiscovery = discovery;
+    this.ls = localsend ? new LocalSend(this, { dataDir, ...localsend }) : null;
     this.phoneDir = phoneDir;
     this.settingsStore = new JsonStore(path.join(dataDir, 'settings.json'), {});
     this.devicesStore = new JsonStore(path.join(dataDir, 'devices.json'), []);
@@ -193,11 +195,16 @@ class Engine extends EventEmitter {
     this.rotateCode();
     this.codeTimer = setInterval(() => { if (Date.now() > this.codeExpires) this.rotateCode(); }, 15000);
     if (this.useDiscovery) this.startDiscovery();
+    if (this.ls) {
+      // LocalSend compatibility is optional: LocalFlow keeps working if it cannot start.
+      try { await this.ls.start(); } catch (e) { this.logError(`LocalSend unavailable: ${e.message}`); this.ls = null; }
+    }
   }
 
   async stop() {
     clearInterval(this.codeTimer);
     this.stopDiscovery();
+    await this.ls?.stop().catch(() => {});
     for (const t of this.transfers.values()) if (t.status === 'active') t.abort?.();
     await new Promise((r) => { this.server.close(() => r()); this.server.closeAllConnections?.(); });
   }
@@ -363,6 +370,16 @@ class Engine extends EventEmitter {
     if (!o || o.status !== 'pending') return;
     o.status = accept ? 'accepted' : 'denied';
     this.change();
+  }
+
+  // An offer from a sender outside LocalFlow pairing (LocalSend). Never auto-accepted.
+  addExternalOffer({ deviceName, files, total }) {
+    const o = { id: rid(8), deviceId: null, deviceName, files, total, external: true, status: 'pending', createdAt: Date.now() };
+    this.offers.set(o.id, o);
+    setTimeout(() => this.offers.delete(o.id), 3 * PENDING_TTL_MS).unref();
+    this.emit('attention', { type: 'offer', offer: o });
+    this.change();
+    return o;
   }
 
   // ---------- outbox (PC -> phone) ----------
@@ -903,6 +920,7 @@ class Engine extends EventEmitter {
       chat: this.chatStore.data.filter((m) => this.devices.some((d) => d.id === m.deviceId)).slice(-600),
       chatUnread: this.chatStore.data.reduce((acc, m) => { if (m.from === 'phone' && !m.read) acc[m.deviceId] = (acc[m.deviceId] || 0) + 1; return acc; }, {}),
       offers: [...this.offers.values()].filter((o) => o.status === 'pending').map((o) => ({ id: o.id, deviceName: o.deviceName, total: o.total, count: o.files.length, names: o.files.slice(0, 4).map((f) => f.name) })),
+      localsend: this.ls ? this.ls.snapshot() : null,
     };
   }
 }

@@ -12,9 +12,29 @@
   "build": {
     "appId": "app.localflow.desktop",
     "productName": "LocalFlow",
-    "files": ["src/**", "renderer/**", "phone/**", "build/icon.ico", "build/icon.png", "package.json"],
-    "directories": { "output": "dist", "buildResources": "build" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "files": [
+      "src/**",
+      "renderer/**",
+      "phone/**",
+      "build/icon.ico",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
@@ -25,12 +45,18 @@
       "uninstallDisplayName": "LocalFlow",
       "artifactName": "LocalFlow-Setup-${version}.${ext}"
     },
-    "publish": [{ "provider": "generic", "url": "https://updates.invalid/localflow/" }]
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://updates.invalid/localflow/"
+      }
+    ]
   },
   "dependencies": {
     "bonjour-service": "^1.4.4",
     "electron-updater": "^6.8.11",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0"
   },
   "devDependencies": {
     "electron": "^45.1.0",

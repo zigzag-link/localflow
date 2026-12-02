@@ -173,6 +173,7 @@
 
   function viewHome() {
     const trusted = S.devices;
+    const lsPeers = S.localsend?.peers || [];
     const live = S.transfers.filter(isLive);
     const recent = [...live, ...allItems().filter((x) => !isLive(x))].slice(0, 5);
     const d = S.disk;
@@ -204,7 +205,10 @@
         </div>
         <div class="stack">
           <div class="card"><h2>${t('home.nearby')}</h2>
-            ${trusted.length || S.peers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, `<button class="btn sm" data-act="send-to" data-id="${dv.id}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}</div>` : emptyState('phone', t('home.nearbyEmpty'))}
+            ${trusted.length || S.peers.length || lsPeers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, `<button class="btn sm" data-act="send-to" data-id="${dv.id}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}${lsPeers.map((p) => `<div class="item">
+              <div class="avatar">${icon(p.deviceType === 'mobile' ? 'phone' : 'laptop')}</div>
+              <div class="grow"><div class="title ellipsis">${esc(p.alias)}</div>
+                <div class="muted small"><span class="dot on"></span> ${t('ls.badge')}${p.deviceModel ? ' · ' + esc(p.deviceModel) : ''}</div></div></div>`).join('')}</div>` : emptyState('phone', t('home.nearbyEmpty'))}
           </div>
           <div class="card"><h2>${t('home.storage')}</h2>
             ${d ? `<div class="row" style="margin-bottom:8px">${icon('drive')}<div class="grow small muted">${t('home.freeOf', { free: fmtBytes(d.free), total: fmtBytes(d.total) })}</div></div><div class="progress"><i style="width:${used}%"></i></div>` : ''}
@@ -273,6 +277,7 @@
 
   function viewReceive() {
     const recent = allItems().filter((x) => x.direction === 'in' && x.status === 'done').slice(0, 8);
+    const lsMsgs = S.localsend?.messages || [];
     return `
       <h1>${t('recv.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
       <div class="grid2">
@@ -294,6 +299,10 @@
               <button class="btn sm" data-act="offer-no" data-id="${o.id}">${t('recv.decline')}</button></div>`).join('')
               : `<div class="muted">${t('recv.waiting')}</div>`}
           </div>
+          ${lsMsgs.length ? `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${t('ls.messages')}</h2><button class="btn sm ghost" data-act="ls-clear">${t('ls.clear')}</button></div>
+            <div class="list">${lsMsgs.map((m) => `<div class="item"><div class="avatar">${icon('chat')}</div>
+              <div class="grow"><div class="muted small">${esc(m.from)} · ${new Date(m.time).toLocaleTimeString()}</div><div style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div></div>
+              <button class="btn sm" data-act="ls-copy" data-id="${m.id}">${t('common.copy')}</button></div>`).join('')}</div></div>` : ''}
           <div class="card"><h2>${t('recv.recent')}</h2>
             ${recent.length ? `<div class="list">${recent.map(transferRow).join('')}</div>` : `<div class="muted small">${t('home.recentEmpty')}</div>`}
           </div>
@@ -758,6 +767,16 @@
       }
       toast('success', t('chat.copied'));
     },
+    'ls-copy': async (el) => {
+      const m = S.localsend?.messages.find((x) => x.id === el.dataset.id);
+      if (!m) return;
+      try { await navigator.clipboard.writeText(m.text); } catch {
+        const ta = Object.assign(document.createElement('textarea'), { value: m.text });
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      toast('success', t('chat.copied'));
+    },
+    'ls-clear': () => lf.call('ls:clearMessages'),
     'chat-del': (el) => lf.call('chat:delete', el.dataset.id),
     'chat-clear': () => { const d = chatDevices().find((x) => x.id === chatDevice); dialog = { kind: 'clearChat', name: d?.name || '' }; renderModals(); },
     'chat-clear-confirm': async () => { dialog = null; renderModals(); await lf.call('chat:clear', chatDevice); },

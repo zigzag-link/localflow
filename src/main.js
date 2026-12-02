@@ -195,6 +195,7 @@ function registerIpc() {
   handle('update:install', () => { quitting = true; updater.install(); });
   handle('shell:network', () => shell.openExternal('ms-settings:network-status'));
   handle('code:rotate', () => engine.rotateCode());
+  handle('ls:clearMessages', () => engine.ls?.clearMessages());
 }
 
 function createTray() {
@@ -260,6 +261,15 @@ app.whenReady().then(async () => {
     if (engine.settings.notifications && Notification.isSupported()) {
       const n = new Notification({ title: deviceName || 'LocalFlow', body, icon: ICON });
       n.on('click', () => { showWindow(); win?.webContents.send('nav', 'chat'); });
+      n.show();
+    }
+    win?.flashFrame(true);
+  });
+  engine.on('lsMessage', ({ from, text }) => {
+    if (win && win.isFocused()) { toast('info', `${from}: ${text.slice(0, 140)}`); return; }
+    if (engine.settings.notifications && Notification.isSupported()) {
+      const n = new Notification({ title: from, body: text.slice(0, 140), icon: ICON });
+      n.on('click', () => { showWindow(); win?.webContents.send('nav', 'receive'); });
       n.show();
     }
     win?.flashFrame(true);
