@@ -721,9 +721,12 @@
     }
     if (!S.pairRequests.length) {
       for (const o of S.offers) {
+        const pick = o.files && o.files.length > 1;
         parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('modal.incomingTitle')}</h3>
           <p style="margin:6px 0">${t('recv.wants', { name: esc(o.deviceName), n: o.count, size: fmtBytes(o.total) })}</p>
-          <div class="muted small ellipsis">${o.names.map(esc).join(', ')}</div>
+          ${pick ? `<div class="row small" style="margin:6px 0"><label class="row" style="gap:6px"><input type="checkbox" id="offer-all" checked>${t('recv.pickAll')}</label></div>
+            <div class="offer-files" style="max-height:220px;overflow:auto;border:1px solid var(--border, #8884);border-radius:10px;padding:4px 10px">${o.files.map((f) => `<label class="row small" style="gap:8px;padding:4px 0"><input type="checkbox" class="offer-file" value="${esc(f.id)}" checked><span class="grow ellipsis">${esc(f.name)}</span><span class="muted">${fmtBytes(f.size)}</span></label>`).join('')}</div>`
+            : `<div class="muted small ellipsis">${o.names.map(esc).join(', ')}</div>`}
           <div class="actions"><button class="btn" data-act="offer-no" data-id="${o.id}">${t('recv.decline')}</button><button class="btn primary" data-act="offer-yes" data-id="${o.id}">${icon('check')}${t('recv.accept')}</button></div></div></div>`);
         break;
       }
@@ -974,7 +977,12 @@
     'open-firewall': () => lf.call('shell:firewall'),
     'pair-yes': (el) => lf.call('pair:resolve', el.dataset.id, true),
     'pair-no': (el) => lf.call('pair:resolve', el.dataset.id, false),
-    'offer-yes': (el) => lf.call('offer:resolve', el.dataset.id, true),
+    'offer-yes': (el) => {
+      // In the modal of a multi-file LocalSend offer, send only the ticked files.
+      const boxes = el.closest('.modal')?.querySelectorAll('.offer-file');
+      if (!boxes || !boxes.length) return lf.call('offer:resolve', el.dataset.id, true);
+      return lf.call('offer:resolve', el.dataset.id, true, [...boxes].filter((b) => b.checked).map((b) => b.value));
+    },
     'offer-no': (el) => lf.call('offer:resolve', el.dataset.id, false),
     'cancel-xfer': (el) => lf.call('transfer:cancel', el.dataset.id),
     'retry-xfer': (el) => lf.call('transfer:retry', el.dataset.id),
@@ -1008,6 +1016,8 @@
 
   async function onChange(e) {
     const el = e.target;
+    if (el.id === 'offer-all') { document.querySelectorAll('.offer-file').forEach((b) => { b.checked = el.checked; }); return; }
+    if (el.classList.contains('offer-file')) { const all = $('#offer-all'); if (all) all.checked = [...document.querySelectorAll('.offer-file')].every((b) => b.checked); return; }
     try {
       if (el.dataset.set) {
         await lf.call('settings:set', { [el.dataset.set]: el.type === 'checkbox' ? el.checked : el.value });

@@ -157,7 +157,7 @@ function registerIpc() {
   handle('shell:hotspot', () => shell.openExternal('ms-settings:network-mobilehotspot'));
   handle('shell:firewall', () => shell.openExternal('ms-settings:windowsdefender'));
   handle('pair:resolve', (id, approve) => engine.resolvePair(id, approve));
-  handle('offer:resolve', (id, accept) => engine.resolveOffer(id, accept));
+  handle('offer:resolve', (id, accept, fileIds) => engine.resolveOffer(id, accept, fileIds));
   handle('transfer:cancel', (id) => engine.cancel(id));
   handle('transfer:retry', (id) => engine.retry(id));
   handle('transfer:clear', () => engine.clearFinished());

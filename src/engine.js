@@ -381,9 +381,15 @@ class Engine extends EventEmitter {
   }
 
   // ---------- offers ----------
-  resolveOffer(id, accept) {
+  // fileIds (LocalSend offers only): accept just these files; an empty choice declines.
+  resolveOffer(id, accept, fileIds) {
     const o = this.offers.get(id);
     if (!o || o.status !== 'pending') return;
+    if (accept && o.external && Array.isArray(fileIds)) {
+      const ids = new Set(o.files.map((f) => f.id));
+      o.selected = fileIds.filter((x) => ids.has(x));
+      if (!o.selected.length) accept = false;
+    }
     o.status = accept ? 'accepted' : 'denied';
     this.change();
   }
@@ -938,7 +944,7 @@ class Engine extends EventEmitter {
       pairRequests: [...this.pairRequests.values()].filter((r) => r.status === 'pending').map(({ token, ...r }) => r),
       chat: this.chatStore.data.filter((m) => this.devices.some((d) => d.id === m.deviceId)).slice(-600),
       chatUnread: this.chatStore.data.reduce((acc, m) => { if (m.from === 'phone' && !m.read) acc[m.deviceId] = (acc[m.deviceId] || 0) + 1; return acc; }, {}),
-      offers: [...this.offers.values()].filter((o) => o.status === 'pending').map((o) => ({ id: o.id, deviceName: o.deviceName, total: o.total, count: o.files.length, names: o.files.slice(0, 4).map((f) => f.name) })),
+      offers: [...this.offers.values()].filter((o) => o.status === 'pending').map((o) => ({ id: o.id, deviceName: o.deviceName, total: o.total, count: o.files.length, names: o.files.slice(0, 4).map((f) => f.name), files: o.external ? o.files.slice(0, 500).map(({ id, name, size }) => ({ id, name, size })) : undefined })),
       localsend: this.ls ? this.ls.snapshot() : null,
     };
   }

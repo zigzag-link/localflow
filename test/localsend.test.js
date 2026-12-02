@@ -243,6 +243,20 @@ async function decide(engine, accept) {
   await assert.rejects(A.ls.sendText(fpB, 'x'.repeat(17000)), /16 KB/);
   console.log('ok send text');
 
+  // partial accept: receiver ticks only one of two files
+  B.ls.rate.clear();
+  const n0 = outT().length;
+  await A.ls.sendFiles(fpB, [path.join(src, 'single.pdf'), path.join(src, 'Trip', 'notes.txt')]);
+  await waitFor(() => [...B.offers.values()].some((o) => o.status === 'pending'), 'offer');
+  const po = [...B.offers.values()].find((o) => o.status === 'pending');
+  assert.strictEqual(B.snapshot().offers[0].files.length, 2, 'files listed for picking');
+  B.resolveOffer(po.id, true, [po.files.find((f) => f.name === 'notes.txt').id]);
+  await waitFor(() => outT().slice(n0).every((x) => ['done', 'canceled'].includes(x.status)), 'partial done');
+  const byName = Object.fromEntries(outT().slice(n0).map((x) => [x.name, x.status]));
+  assert.deepStrictEqual(byName, { 'single.pdf': 'canceled', 'notes.txt': 'done' });
+  await waitFor(() => B.ls.session === null, 'receiver closed after partial');
+  console.log('ok partial accept');
+
   // send with PIN: pause, wrong PIN, right PIN, then remembered
   B.ls.rate.clear(); // many requests from 127.0.0.1 in this test
   B.setSettings({ lsPin: '4321' });

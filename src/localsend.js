@@ -387,7 +387,10 @@ class LocalSend {
     s.status = 'active';
     s.lastActivity = Date.now();
     const tokens = {};
+    // Partial accept: only the files the user ticked get a token.
+    const chosen = offer.selected ? new Set(offer.selected) : null;
     for (const f of list) {
+      if (chosen && !chosen.has(f.id)) continue;
       const token = rid();
       tokens[f.id] = token;
       s.files.set(f.id, { ...f, token, state: 'waiting', transfer: this.engine.newTransfer({ direction: 'in', name: path.basename(f.name), size: f.size, peerName: sender.alias, status: 'queued' }) });
