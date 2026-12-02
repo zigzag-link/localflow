@@ -1,0 +1,155 @@
+'use strict';
+// Run: node test/localsend.test.js
+// Acts as a LocalSend sender against LocalFlow's LocalSend receiver.
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const https = require('https');
+const crypto = require('crypto');
+const dgram = require('dgram');
+const assert = require('assert');
+const ROOT = path.join(__dirname, '..');
+const { Engine } = require(path.join(ROOT, 'src', 'engine.js'));
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-ls-'));
+const API = '/api/localsend/v2';
+const info = { alias: 'Test Phone', version: '2.2', deviceModel: 'Pixel', deviceType: 'mobile', fingerprint: 'TESTFP', port: 1, protocol: 'https' };
+
+function req(port, method, p, body) {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? null : Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
+    const r = https.request({ host: '127.0.0.1', port, path: p, method, rejectUnauthorized: false, headers: data ? { 'Content-Length': data.length } : {} }, (res) => {
+      const c = []; res.on('data', (x) => c.push(x));
+      res.on('end', () => { let b = null; try { b = JSON.parse(Buffer.concat(c).toString()); } catch { /* empty */ } resolve({ status: res.statusCode, body: b }); });
+    });
+    r.on('error', reject);
+    if (data) r.write(data);
+    r.end();
+  });
+}
+
+async function decide(engine, accept) {
+  for (let i = 0; i < 50; i++) {
+    const o = [...engine.offers.values()].find((x) => x.status === 'pending');
+    if (o) { assert.ok(o.external); engine.resolveOffer(o.id, accept); return o; }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error('no offer appeared');
+}
+
+(async () => {
+  const engine = new Engine({ dataDir: path.join(tmp, 'data'), downloadsDir: path.join(tmp, 'dl'), deviceName: 'PC', discovery: false, localsend: { port: 0, multicast: false } });
+  engine.settings.autoAcceptTrusted = true; // must NOT apply to LocalSend senders
+  await engine.start(0);
+  const port = engine.ls.port;
+  console.log('LocalSend port', port, 'fp', engine.ls.fingerprint.slice(0, 12));
+
+  // info + register
+  let r = await req(port, 'GET', `${API}/info`);
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.protocol, 'https'); assert.strictEqual(r.body.version, '2.2');
+  r = await req(port, 'POST', `${API}/register`, info);
+  assert.strictEqual(r.status, 200); assert.strictEqual(engine.ls.peers.get('TESTFP').alias, 'Test Phone');
+  console.log('ok info/register');
+
+  // text message -> 204, no offer
+  r = await req(port, 'POST', `${API}/prepare-upload`, { info, files: { m: { id: 'm', fileName: 'msg.txt', size: 5, fileType: 'text/plain', preview: 'hello' } } });
+  assert.strictEqual(r.status, 204); assert.strictEqual(engine.ls.messages[0].text, 'hello'); assert.strictEqual(engine.offers.size, 0);
+  console.log('ok message');
+
+  // rejected
+  let pending = req(port, 'POST', `${API}/prepare-upload`, { info, files: { a: { id: 'a', fileName: 'a.bin', size: 3, fileType: 'application/octet-stream' } } });
+  await decide(engine, false);
+  assert.strictEqual((await pending).status, 403);
+  console.log('ok reject (auto-accept ignored)');
+
+  // accepted: two files, one with a sneaky path, one with sha256
+  const content = crypto.randomBytes(200000);
+  const sha = crypto.createHash('sha256').update(content).digest('hex');
+  pending = req(port, 'POST', `${API}/prepare-upload`, { info, files: {
+    f1: { id: 'f1', fileName: '../../evil/../Album/pic.jpg', size: content.length, fileType: 'image/jpeg', sha256: sha },
+    f2: { id: 'f2', fileName: 'bad.bin', size: 4, fileType: 'application/octet-stream', sha256: '00'.repeat(32) },
+  } });
+  await decide(engine, true);
+  r = await pending;
+  assert.strictEqual(r.status, 200);
+  const { sessionId, files } = r.body;
+
+  // a second session is blocked while this one runs
+  assert.strictEqual((await req(port, 'POST', `${API}/prepare-upload`, { info, files: { z: { id: 'z', fileName: 'z', size: 1, fileType: 'x' } } })).status, 409);
+  // wrong token
+  assert.strictEqual((await req(port, 'POST', `${API}/upload?sessionId=${sessionId}&fileId=f1&token=nope`, Buffer.from('x'))).status, 403);
+  // good upload
+  r = await req(port, 'POST', `${API}/upload?sessionId=${sessionId}&fileId=f1&token=${files.f1}`, content);
+  assert.strictEqual(r.status, 200);
+  const saved = path.join(tmp, 'dl', 'evil', 'Album', 'pic.jpg');
+  assert.ok(fs.existsSync(saved), 'saved inside download folder');
+  assert.ok(fs.readFileSync(saved).equals(content));
+  // checksum mismatch
+  r = await req(port, 'POST', `${API}/upload?sessionId=${sessionId}&fileId=f2&token=${files.f2}`, Buffer.from('abcd'));
+  assert.strictEqual(r.status, 422);
+  assert.ok(!fs.existsSync(path.join(tmp, 'dl', 'bad.bin')));
+  assert.strictEqual(engine.ls.session, null, 'session closes when all files are handled');
+  const ts = [...engine.transfers.values()].map((t) => `${t.name}:${t.status}`).sort();
+  console.log('transfers', ts.join(' '));
+  console.log('ok upload / traversal / token / checksum / 409');
+
+  // size enforcement + canceled queued file
+  pending = req(port, 'POST', `${API}/prepare-upload`, { info, files: {
+    big: { id: 'big', fileName: 'big.bin', size: 10, fileType: 'x' },
+    small: { id: 'small', fileName: 'small.bin', size: 10, fileType: 'x' },
+    skip: { id: 'skip', fileName: 'skip.bin', size: 3, fileType: 'x' },
+  } });
+  await decide(engine, true);
+  const sz = (await pending).body;
+  engine.cancel([...engine.transfers.values()].find((t) => t.name === 'skip.bin').id);
+  assert.strictEqual((await req(port, 'POST', `${API}/upload?sessionId=${sz.sessionId}&fileId=skip&token=${sz.files.skip}`, Buffer.from('abc'))).status, 403);
+  assert.ok(!fs.existsSync(path.join(tmp, 'dl', 'skip.bin')), 'canceled file not saved');
+  r = await req(port, 'POST', `${API}/upload?sessionId=${sz.sessionId}&fileId=big&token=${sz.files.big}`, Buffer.alloc(500000)).catch(() => ({ status: 'reset' }));
+  assert.ok(r.status === 400 || r.status === 'reset', 'oversize refused: ' + r.status);
+  await new Promise((x) => setTimeout(x, 200));
+  assert.ok(!fs.existsSync(path.join(tmp, 'dl', 'big.bin')) && !fs.existsSync(path.join(tmp, 'dl', 'big.bin.part')));
+  r = await req(port, 'POST', `${API}/upload?sessionId=${sz.sessionId}&fileId=small&token=${sz.files.small}`, Buffer.from('abc'));
+  assert.strictEqual(r.status, 400);
+  assert.strictEqual(engine.ls.session, null);
+  console.log('ok size limits / canceled file');
+
+  // cancel
+  pending = req(port, 'POST', `${API}/prepare-upload`, { info, files: { c: { id: 'c', fileName: 'c.bin', size: 10, fileType: 'x' } } });
+  await decide(engine, true);
+  r = await pending;
+  await req(port, 'POST', `${API}/cancel?sessionId=${r.body.sessionId}`);
+  assert.strictEqual(engine.ls.session, null);
+  assert.strictEqual([...engine.transfers.values()].find((t) => t.name === 'c.bin').status, 'canceled');
+  console.log('ok cancel');
+
+  // rate limit: message spam gets 429
+  let got429 = false;
+  for (let i = 0; i < 12; i++) {
+    const x = await req(port, 'POST', `${API}/prepare-upload`, { info, files: { m: { id: 'm', fileName: 'm.txt', size: 1, fileType: 'text/plain', preview: 'x' } } });
+    if (x.status === 429) got429 = true;
+  }
+  assert.ok(got429);
+  console.log('ok rate limit');
+  await engine.stop();
+
+  // multicast: announce from a fake phone, expect LocalFlow to register back over HTTPS
+  const e2 = new Engine({ dataDir: path.join(tmp, 'd2'), downloadsDir: path.join(tmp, 'dl2'), deviceName: 'PC2', discovery: false, localsend: { port: 0 } });
+  await e2.start(0);
+  const sel = require('selfsigned');
+  const pem = await sel.generate([{ name: 'commonName', value: 'x' }], { days: 1, keySize: 2048 });
+  let registered = null;
+  const fake = https.createServer({ cert: pem.cert, key: pem.private }, (rq, rs) => {
+    const c = []; rq.on('data', (x) => c.push(x)); rq.on('end', () => { registered = JSON.parse(Buffer.concat(c)); rs.end('{}'); });
+  });
+  await new Promise((r2) => fake.listen(0, '0.0.0.0', r2));
+  const addrs = require(path.join(ROOT, 'src', 'engine.js')).lanAddresses();
+  const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  await new Promise((r2) => sock.bind(0, r2));
+  if (addrs[0]) sock.setMulticastInterface(addrs[0].address);
+  sock.send(Buffer.from(JSON.stringify({ ...info, fingerprint: 'MCASTFP', port: fake.address().port, announce: true })), 53317, '224.0.0.167');
+  for (let i = 0; i < 60 && !registered; i++) await new Promise((r2) => setTimeout(r2, 100));
+  console.log('multicast: peer seen =', e2.ls.peers.has('MCASTFP'), '| register reply =', registered ? registered.alias : null);
+  sock.close(); fake.close(); await e2.stop();
+  console.log('ALL OK');
+  process.exit(0);
+})().catch((e) => { console.error('FAIL', e); process.exit(1); });

@@ -17,6 +17,7 @@ const MAX_MESSAGE_BYTES = 16 * 1024;
 const PEER_TTL_MS = 5 * 60 * 1000;
 const SESSION_IDLE_MS = 5 * 60 * 1000;
 const DECISION_TTL_MS = 2 * 60 * 1000;
+const RATE_MAX = 10;
 
 const rid = (n = 12) => crypto.randomBytes(n).toString('hex');
 const DEVICE_TYPES = new Set(['mobile', 'desktop', 'web', 'headless', 'server']);
@@ -83,6 +84,8 @@ class LocalSend {
     this.messages = [];
     this.session = null;
     this.sockets = [];
+    this.rate = new Map(); // ip -> request times
+    this.answered = new Map(); // fingerprint -> last time we answered its announce
   }
 
   // ---------- identity ----------
@@ -160,6 +163,8 @@ class LocalSend {
     for (const [k, p] of this.peers) if (now - p.lastSeen > PEER_TTL_MS) { this.peers.delete(k); changed = true; }
     const s = this.session;
     if (s && s.status === 'active' && now - s.lastActivity > SESSION_IDLE_MS) this.endSession('error', 'The sender stopped responding');
+    for (const [ip, list] of this.rate) if (!list.some((x) => now - x < 60000)) this.rate.delete(ip);
+    if (this.useMulticast) this.refreshMulticast();
     if (changed) this.engine.change();
   }
 
@@ -167,6 +172,7 @@ class LocalSend {
   startMulticast() {
     // One socket per LAN interface: on Windows the default route is often a virtual adapter.
     const addrs = require('./engine').lanAddresses().map((a) => a.address);
+    this.mcKey = addrs.join(',');
     const make = (iface) => {
       const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
       sock.on('error', (e) => { this.engine.logError(`LocalSend discovery (${iface || 'default'}): ${e.message}`); try { sock.close(); } catch { /* closed */ } });
@@ -186,8 +192,19 @@ class LocalSend {
       });
     };
     if (addrs.length) addrs.forEach(make); else make(undefined);
-    this.announceTimer = setInterval(() => this.announce(), 60000);
-    this.announceTimer.unref();
+    if (!this.announceTimer) {
+      this.announceTimer = setInterval(() => this.announce(), 60000);
+      this.announceTimer.unref();
+    }
+  }
+
+  // Wi-Fi may come up after LocalFlow starts (launch at login): rejoin the group on the new interfaces.
+  refreshMulticast() {
+    const key = require('./engine').lanAddresses().map((a) => a.address).join(',');
+    if (key === this.mcKey) return;
+    for (const s of this.sockets) { try { s.close(); } catch { /* closed */ } }
+    this.sockets = [];
+    this.startMulticast();
   }
 
   announceOn(sock, announce = true) {
@@ -203,7 +220,9 @@ class LocalSend {
     if (!info || typeof info !== 'object' || !info.fingerprint || info.fingerprint === this.fingerprint) return;
     const peer = normalizePeer(info, rinfo.address);
     this.addPeer(peer);
-    if (info.announce === true || info.announcement === true) {
+    // Each interface socket hears the same announce: answer it once.
+    if ((info.announce === true || info.announcement === true) && Date.now() - (this.answered.get(peer.fingerprint) || 0) > 2000) {
+      this.answered.set(peer.fingerprint, Date.now());
       // Answer over HTTP first; fall back to a multicast reply.
       this.request(peer, 'POST', `${API}/register`, this.info()).catch(() => this.announceOn(sock, false));
     }
@@ -262,7 +281,17 @@ class LocalSend {
     send(res, 404, { message: 'Not found' });
   }
 
+  // At most RATE_MAX requests (prompts or messages) per IP per minute.
+  limited(ip) {
+    const now = Date.now();
+    const list = (this.rate.get(ip) || []).filter((x) => now - x < 60000);
+    list.push(now);
+    this.rate.set(ip, list);
+    return list.length > RATE_MAX;
+  }
+
   async prepareUpload(req, res, ip) {
+    if (this.limited(ip)) { req.resume(); return send(res, 429, { message: 'Too many requests' }); }
     let body;
     try { body = await readBody(req, 8 * 1024 * 1024); } catch { return send(res, 400, { message: 'Invalid body' }); }
     const files = body && typeof body.files === 'object' && body.files ? body.files : null;
@@ -330,6 +359,7 @@ class LocalSend {
     const f = s.files.get(fileId);
     const tokenOk = f && token.length === f.token.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(f.token));
     if (!tokenOk || s.ip !== ip || f.state !== 'waiting') { req.resume(); return send(res, 403, { message: 'Invalid token or IP address' }); }
+    if (f.transfer.status === 'canceled') { f.state = 'failed'; req.resume(); send(res, 403, { message: 'Canceled' }); return this.checkDone(s); }
 
     const { safeRel, uniquePath } = require('./engine'); // lazy: engine.js requires this module
     const finalPath = uniquePath(this.engine.settings.downloadDir, safeRel(f.name));
@@ -343,7 +373,14 @@ class LocalSend {
     const hash = f.sha256 ? crypto.createHash('sha256') : null;
     const out = fs.createWriteStream(part);
     t.abort = () => req.destroy();
-    req.on('data', (c) => { s.lastActivity = Date.now(); hash?.update(c); this.engine.progress(t, c.length); });
+    let received = 0;
+    let oversize = false;
+    req.on('data', (c) => {
+      received += c.length;
+      // Never write more than the size the user approved.
+      if (received > f.size) { oversize = true; req.destroy(new Error('more data than declared')); return; }
+      s.lastActivity = Date.now(); hash?.update(c); this.engine.progress(t, c.length);
+    });
     pipeline(req, out, (err) => {
       const fail = (status, code, message) => {
         fs.unlink(part, () => {});
@@ -352,7 +389,9 @@ class LocalSend {
         send(res, code, { message });
         this.checkDone(s);
       };
+      if (oversize) return fail('error', 400, 'File is larger than announced');
       if (err) return fail(t.userCanceled || s.status === 'canceled' ? 'canceled' : 'error', 500, 'Connection lost');
+      if (received !== f.size) return fail('error', 400, 'File is smaller than announced');
       if (hash && hash.digest('hex') !== f.sha256) return fail('error', 422, 'Checksum mismatch');
       fs.rename(part, finalPath, (e) => {
         if (e) return fail('error', 500, e.message);
