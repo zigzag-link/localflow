@@ -414,6 +414,7 @@
             <p class="muted small">${t('ls.devicesHint')}</p>
             ${lsPeers.length ? `<div class="list">${lsPeers.map((p) => `<div class="item"><div class="avatar">${icon(p.deviceType === 'mobile' ? 'phone' : 'laptop')}</div>
               <div class="grow"><div class="title ellipsis">${esc(p.alias)}</div><div class="muted small mono">${esc(p.address)}:${p.port}${p.deviceModel ? ' · ' + esc(p.deviceModel) : ''}</div></div>
+              <button class="btn sm ghost" data-act="ls-fav" data-id="${esc(p.fingerprint)}" title="${t(isFav(p.fingerprint) ? 'ls.unfav' : 'ls.fav')}" aria-pressed="${isFav(p.fingerprint)}">${isFav(p.fingerprint) ? '★' : '☆'}</button>
               <button class="btn sm ghost" data-act="send-to" data-id="ls:${esc(p.fingerprint)}" title="${t('dev.sendTo')}">${icon('send')}</button></div>`).join('')}</div>`
               : `<div class="muted small">${t('ls.none')}</div>`}
             <div class="muted small" style="margin-top:12px">${t('ls.ipHint')}</div>
@@ -425,6 +426,20 @@
         </div>
         <div class="stack">${addPanel()}${diagCard()}</div>
       </div>`;
+  }
+
+  const isFav = (fp) => (S.settings.lsFavorites || []).some((x) => x.fingerprint === fp);
+
+  // Text to a LocalSend device; a PIN-protected receiver opens the PIN dialog and retries.
+  async function sendLsText(dev, text, pin) {
+    try {
+      await lf.call('ls:sendText', dev.fingerprint, text, pin);
+      lsDraft = ''; toast('success', t('ls.textSent'));
+    } catch (e) {
+      if (!/PIN_(REQUIRED|WRONG)/.test(e.message)) throw e;
+      dialog = { kind: 'lsPin', mode: 'text', dev, text, alias: dev.name, wrong: /PIN_WRONG/.test(e.message) };
+      renderModals();
+    }
   }
 
   function viewSettings() {
@@ -450,6 +465,14 @@
           <div class="field"><div>${t('set.chatAuto')}<div class="hint">${t('set.chatAutoHint')}</div></div>${sw('chatAutoAccept', s.chatAutoAccept)}</div>
           <div class="note" style="margin-top:8px">${icon('shield')} ${t('set.securityNote')}</div>
           <div class="note warn" style="margin-top:10px">${t('set.firewall')}<div style="margin-top:8px"><button class="btn sm" data-act="open-firewall">${t('set.firewallOpen')}</button></div></div>
+        </div>
+        <div class="card"><h2>${t('lsset.title')}</h2>
+          <div class="field"><div>${t('lsset.pin')}<div class="hint">${t('lsset.pinHint')}</div></div><input type="text" data-set-text="lsPin" value="${esc(s.lsPin)}" maxlength="32" placeholder="${t('lsset.pinOff')}" spellcheck="false" dir="ltr" style="width:140px"></div>
+          <div class="field"><div>${t('lsset.quick')}<div class="hint">${t('lsset.quickHint')}</div></div>${sel('lsQuickSave', s.lsQuickSave, [['off', t('lsset.quick.off')], ['favorites', t('lsset.quick.favorites')], ['all', t('lsset.quick.all')]])}</div>
+          ${s.lsQuickSave === 'all' ? `<div class="note warn" style="margin:6px 0">${t('lsset.quickAllWarn')}</div>` : ''}
+          ${s.lsFavorites.length ? `<div class="field"><div>${t('lsset.favorites')}</div><div class="row wrap">${s.lsFavorites.map((x) => `<span class="chip">${esc(x.alias || x.fingerprint.slice(0, 8))} <button class="btn sm ghost" data-act="ls-fav" data-id="${esc(x.fingerprint)}" title="${t('ls.unfav')}">×</button></span>`).join('')}</div></div>` : ''}
+          <div class="field"><div>${t('lsset.checksums')}<div class="hint">${t('lsset.checksumsHint')}</div></div>${sw('lsChecksums', s.lsChecksums)}</div>
+          ${S.localsend ? `<div class="muted small mono" style="margin-top:8px">${t('lsset.info', { p: S.localsend.port })} · ${esc(S.localsend.fingerprint.slice(0, 16))}…</div>` : ''}
         </div>
         <div class="card"><h2>${t('upd.title')}</h2>
           <div class="field"><div>${t('upd.address')}<div class="hint">${t('upd.hint')}</div></div><input type="text" data-set-text="updateUrl" value="${esc(s.updateUrl)}" placeholder="${t('upd.placeholder')}" spellcheck="false" dir="ltr"></div>
@@ -657,7 +680,7 @@
   function renderModals() {
     const host = $('#modals') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'modals' });
     const wiz = wizardOpen();
-    const key = JSON.stringify([S.pairRequests.map((r) => r.id), S.offers.map((o) => o.id), dialog, lang, wiz ? [wizard.step, S.health?.firewall, S.devices.length, S.qrUrl, S.settings.theme] : 0]);
+    const key = JSON.stringify([S.pairRequests.map((r) => r.id), S.offers.map((o) => o.id), dialog, S.localsend?.pinWait, lang, wiz ? [wizard.step, S.health?.firewall, S.devices.length, S.qrUrl, S.settings.theme] : 0]);
     if (key === lastModalKey) return;
     lastModalKey = key;
     const parts = [];
@@ -681,6 +704,15 @@
         <input type="text" id="rename-input" value="${esc(dialog.name)}" maxlength="40" style="width:100%;margin-top:10px" aria-label="${t('dev.renamePrompt')}">
         <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn primary" data-act="rename-save">${t('common.save')}</button></div></div></div>`);
     }
+    const pw = S.localsend?.pinWait;
+    const pinMode = dialog?.kind === 'lsPin' ? dialog : (pw && !dialog ? { kind: 'lsPin', mode: 'files', alias: pw.alias, wrong: pw.wrong } : null);
+    if (pinMode) {
+      parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('lspin.title')}</h3>
+        <p class="muted" style="margin:6px 0">${t('lspin.body', { name: esc(pinMode.alias) })}</p>
+        ${pinMode.wrong ? `<div class="note warn" style="margin:6px 0">${t('lspin.wrong')}</div>` : ''}
+        <input type="password" id="lspin-input" maxlength="32" style="width:100%;margin-top:10px" dir="ltr" autocomplete="off" aria-label="${t('lspin.title')}">
+        <div class="actions"><button class="btn" data-act="lspin-cancel">${t('common.cancel')}</button><button class="btn primary" data-act="lspin-ok">${icon('send')}${t('lspin.send')}</button></div></div></div>`);
+    }
     if (dialog?.kind === 'image') {
       parts.push(`<div class="modal-bg" data-act="dialog-close"><img class="lightbox" src="${fileUrl(dialog.path)}" alt=""></div>`);
     }
@@ -697,6 +729,7 @@
     if (wiz && !S.pairRequests.length && !S.offers.length) parts.unshift(wizardHtml());
     host.innerHTML = parts.join('');
     host.querySelector('#rename-input')?.focus();
+    host.querySelector('#lspin-input')?.focus();
     host.querySelector('#rename-input')?.select();
   }
 
@@ -816,7 +849,25 @@
       if (!dev || !text.trim()) return $('#ls-text')?.focus();
       lsDraft = text;
       busy.lsText = true; render();
-      try { await lf.call('ls:sendText', dev.fingerprint, text); lsDraft = ''; toast('success', t('ls.textSent')); } finally { busy.lsText = false; render(); }
+      try { await sendLsText(dev, text); } finally { busy.lsText = false; render(); }
+    },
+    'lspin-ok': async () => {
+      const pin = $('#lspin-input')?.value.trim();
+      if (!pin) return $('#lspin-input')?.focus();
+      const d = dialog?.kind === 'lsPin' ? dialog : null;
+      dialog = null; renderModals();
+      if (d) { busy.lsText = true; render(); try { await sendLsText(d.dev, d.text, pin); } finally { busy.lsText = false; render(); } } else await lf.call('ls:pin', pin);
+    },
+    'lspin-cancel': async () => {
+      if (dialog?.kind === 'lsPin') { dialog = null; renderModals(); return; }
+      await lf.call('ls:pin', null);
+    },
+    'ls-fav': async (el) => {
+      const fp = el.dataset.id;
+      const favs = S.settings.lsFavorites || [];
+      const peer = (S.localsend?.peers || []).find((p) => p.fingerprint === fp);
+      const next = favs.some((x) => x.fingerprint === fp) ? favs.filter((x) => x.fingerprint !== fp) : [...favs, { fingerprint: fp, alias: peer?.alias || '' }];
+      await lf.call('settings:set', { lsFavorites: next });
     },
     'ls-scan': async () => { const n = await lf.call('ls:scan'); toast('info', t('ls.found', { n })); },
     'ls-add': async () => {
@@ -924,6 +975,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.id === 'chat-input') { e.preventDefault(); chatSend().catch((err) => toast('error', errText(err))); }
     if (e.key === 'Enter' && e.target.id === 'rename-input') ACTIONS['rename-save']();
+    if (e.key === 'Enter' && e.target.id === 'lspin-input') ACTIONS['lspin-ok']().catch((err) => toast('error', errText(err)));
     if (e.key === 'Escape' && dialog) ACTIONS['dialog-close']();
   });
 
