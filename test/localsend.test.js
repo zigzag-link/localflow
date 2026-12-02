@@ -132,6 +132,41 @@ async function decide(engine, accept) {
   console.log('ok rate limit');
   await engine.stop();
 
+  // receive PIN + quick save (fresh engine so the rate limit above does not interfere)
+  const C = new Engine({ dataDir: path.join(tmp, 'C'), downloadsDir: path.join(tmp, 'dlC'), deviceName: 'PIN PC', discovery: false, localsend: { port: 0, multicast: false } });
+  await C.start(0);
+  C.setSettings({ lsPin: ' 1234 ' });
+  assert.strictEqual(C.settings.lsPin, '1234');
+  const msg = { info, files: { m: { id: 'm', fileName: 'm.txt', size: 2, fileType: 'text/plain', preview: 'hi' } } };
+  assert.strictEqual((await req(C.ls.port, 'POST', `${API}/prepare-upload`, msg)).status, 401, 'no PIN');
+  assert.strictEqual((await req(C.ls.port, 'POST', `${API}/prepare-upload?pin=9999`, msg)).status, 401, 'wrong PIN');
+  assert.strictEqual((await req(C.ls.port, 'POST', `${API}/prepare-upload?pin=1234`, msg)).status, 204, 'right PIN');
+  for (let i = 0; i < 5; i++) await req(C.ls.port, 'POST', `${API}/prepare-upload?pin=000${i}`, msg);
+  assert.strictEqual((await req(C.ls.port, 'POST', `${API}/prepare-upload?pin=1234`, msg)).status, 401, 'locked after 5 wrong tries');
+  C.ls.pinFails.clear(); C.ls.rate.clear();
+  C.setSettings({ lsPin: '' });
+  console.log('ok receive PIN');
+  // quick save: favorites only -> TESTFP is not a favorite, so it still asks
+  C.setSettings({ lsQuickSave: 'favorites', lsFavorites: [{ fingerprint: 'OTHER', alias: 'x' }] });
+  const qfile = { info, files: { q: { id: 'q', fileName: 'q.bin', size: 3, fileType: 'x' } } };
+  pending = req(C.ls.port, 'POST', `${API}/prepare-upload`, qfile);
+  await decide(C, false);
+  assert.strictEqual((await pending).status, 403);
+  // now a favorite -> accepted without a prompt
+  C.setSettings({ lsFavorites: [{ fingerprint: 'TESTFP', alias: 'Test Phone' }] });
+  r = await req(C.ls.port, 'POST', `${API}/prepare-upload`, qfile);
+  assert.strictEqual(r.status, 200, 'favorite auto-accepted');
+  assert.strictEqual((await req(C.ls.port, 'POST', `${API}/upload?sessionId=${r.body.sessionId}&fileId=q&token=${r.body.files.q}`, Buffer.from('abc'))).status, 200);
+  assert.strictEqual(fs.readFileSync(path.join(tmp, 'dlC', 'q.bin'), 'utf8'), 'abc');
+  C.setSettings({ lsQuickSave: 'all', lsFavorites: [] });
+  r = await req(C.ls.port, 'POST', `${API}/prepare-upload`, qfile);
+  assert.strictEqual(r.status, 200, 'quick save for everyone');
+  await req(C.ls.port, 'POST', `${API}/cancel?sessionId=${r.body.sessionId}`);
+  C.setSettings({ lsQuickSave: 'bogus' });
+  assert.strictEqual(C.settings.lsQuickSave, 'off');
+  await C.stop();
+  console.log('ok quick save (favorites / all)');
+
   // multicast: announce from a fake phone, expect LocalFlow to register back over HTTPS
   const e2 = new Engine({ dataDir: path.join(tmp, 'd2'), downloadsDir: path.join(tmp, 'dl2'), deviceName: 'PC2', discovery: false, localsend: { port: 0 } });
   await e2.start(0);
@@ -207,6 +242,44 @@ async function decide(engine, accept) {
   assert.strictEqual(B.ls.messages[0].from, 'Sender PC');
   await assert.rejects(A.ls.sendText(fpB, 'x'.repeat(17000)), /16 KB/);
   console.log('ok send text');
+
+  // send with PIN: pause, wrong PIN, right PIN, then remembered
+  B.ls.rate.clear(); // many requests from 127.0.0.1 in this test
+  B.setSettings({ lsPin: '4321' });
+  await A.ls.sendFiles(fpB, [path.join(src, 'single.pdf')]);
+  await waitFor(() => A.ls.pinWait && !A.ls.pinWait.wrong, 'PIN asked');
+  assert.strictEqual(A.snapshot().localsend.pinWait.alias, 'Receiver');
+  A.ls.submitPin('1111');
+  await waitFor(() => A.ls.pinWait && A.ls.pinWait.wrong, 'wrong PIN reported');
+  A.ls.submitPin('4321');
+  await decide(B, true);
+  await waitFor(() => outT()[outT().length - 1].status === 'done', 'sent with PIN');
+  await assert.rejects(A.ls.sendText(fpB, 'hi', '0000'), /PIN_WRONG/);
+  B.ls.pinFails.clear();
+  assert.strictEqual(await A.ls.sendText(fpB, 'with pin', '4321'), true);
+  assert.strictEqual(await A.ls.sendText(fpB, 'remembered'), true, 'PIN reused for the same device');
+  // cancel while waiting for a PIN
+  A.ls.pins.clear(); B.ls.rate.clear();
+  await A.ls.sendFiles(fpB, [path.join(src, 'single.pdf')]);
+  await waitFor(() => A.ls.pinWait, 'PIN asked again');
+  A.ls.submitPin(null);
+  assert.strictEqual(outT()[outT().length - 1].status, 'canceled');
+  B.setSettings({ lsPin: '' });
+  console.log('ok send with PIN');
+
+  // checksums: sender includes sha256 and receiver verifies it
+  B.ls.rate.clear();
+  A.setSettings({ lsChecksums: true });
+  let seen = null;
+  const origRoute = B.ls.route.bind(B.ls);
+  B.ls.route = (rq, rs) => { if (rq.url.startsWith(`${API}/prepare-upload`)) { const c = []; rq.on('data', (x) => c.push(x)); rq.on('end', () => { try { seen = JSON.parse(Buffer.concat(c)); } catch { /* */ } }); } return origRoute(rq, rs); };
+  await A.ls.sendFiles(fpB, [path.join(src, 'Trip', 'notes.txt')]);
+  await decide(B, true);
+  await waitFor(() => outT()[outT().length - 1].status === 'done', 'sent with checksum');
+  B.ls.route = origRoute;
+  const sum = Object.values(seen.files)[0].sha256;
+  assert.strictEqual(sum, crypto.createHash('sha256').update('notes').digest('hex'));
+  console.log('ok checksums');
 
   // scan finds B when it listens on the default port is not testable here (B uses a random port): just make sure it runs
   assert.strictEqual(typeof (await A.ls.scan()), 'number');

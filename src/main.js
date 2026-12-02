@@ -198,7 +198,8 @@ function registerIpc() {
   handle('ls:clearMessages', () => engine.ls?.clearMessages());
   const ls = () => { if (!engine.ls) throw new Error('LocalSend support could not start. See the error log.'); return engine.ls; };
   handle('ls:send', (fp, paths) => ls().sendFiles(fp, paths));
-  handle('ls:sendText', (fp, text) => ls().sendText(fp, text));
+  handle('ls:sendText', (fp, text, pin) => ls().sendText(fp, text, pin || undefined));
+  handle('ls:pin', (pin) => ls().submitPin(pin));
   handle('ls:scan', () => ls().scan());
   handle('ls:add', (address, port) => ls().addManual(address, port));
 }

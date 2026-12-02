@@ -125,6 +125,18 @@ function sameToken(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+// LocalSend receive policy: PIN ('' = off), quick save ('off' | 'favorites' | 'all'),
+// favorites [{ fingerprint, alias }], and whether we send SHA-256 checksums.
+function normalizeLsSettings(s) {
+  s.lsPin = typeof s.lsPin === 'string' ? s.lsPin.trim().slice(0, 32) : '';
+  if (!['off', 'favorites', 'all'].includes(s.lsQuickSave)) s.lsQuickSave = 'off';
+  s.lsFavorites = Array.isArray(s.lsFavorites)
+    ? s.lsFavorites.filter((x) => x && typeof x.fingerprint === 'string' && x.fingerprint).slice(0, 200)
+      .map((x) => ({ fingerprint: x.fingerprint.slice(0, 128), alias: String(x.alias || '').slice(0, 64) }))
+    : [];
+  if (typeof s.lsChecksums !== 'boolean') s.lsChecksums = false;
+}
+
 class Engine extends EventEmitter {
   constructor({ dataDir, downloadsDir, deviceName, version = '1.0.0', discovery = true, phoneDir, localsend = discovery ? {} : null }) {
     super();
@@ -145,6 +157,7 @@ class Engine extends EventEmitter {
     for (const k of ['notifications', 'saveHistory', 'chatAutoAccept', 'autoUpdate']) if (typeof s[k] !== 'boolean') s[k] = true;
     if (typeof s.updateUrl !== 'string') s.updateUrl = '';
     for (const k of ['autoAcceptTrusted', 'launchAtStartup', 'onboarded']) if (typeof s[k] !== 'boolean') s[k] = false;
+    normalizeLsSettings(s);
     this.settingsStore.save();
     fs.mkdirSync(s.downloadDir, { recursive: true });
 
@@ -229,9 +242,10 @@ class Engine extends EventEmitter {
   }
 
   setSettings(patch) {
-    const allowed = ['deviceName', 'downloadDir', 'language', 'theme', 'autoAcceptTrusted', 'notifications', 'launchAtStartup', 'saveHistory', 'onboarded', 'chatAutoAccept', 'updateUrl', 'autoUpdate'];
+    const allowed = ['deviceName', 'downloadDir', 'language', 'theme', 'autoAcceptTrusted', 'notifications', 'launchAtStartup', 'saveHistory', 'onboarded', 'chatAutoAccept', 'updateUrl', 'autoUpdate', 'lsPin', 'lsQuickSave', 'lsFavorites', 'lsChecksums'];
     const s = this.settings;
     for (const k of allowed) if (k in patch) s[k] = patch[k];
+    normalizeLsSettings(s);
     if (typeof s.deviceName !== 'string' || !s.deviceName.trim()) s.deviceName = os.hostname();
     s.deviceName = s.deviceName.trim().slice(0, 40);
     fs.mkdirSync(s.downloadDir, { recursive: true });
@@ -372,12 +386,13 @@ class Engine extends EventEmitter {
     this.change();
   }
 
-  // An offer from a sender outside LocalFlow pairing (LocalSend). Never auto-accepted.
-  addExternalOffer({ deviceName, files, total }) {
-    const o = { id: rid(8), deviceId: null, deviceName, files, total, external: true, status: 'pending', createdAt: Date.now() };
+  // An offer from a sender outside LocalFlow pairing (LocalSend). Only LocalSend's own
+  // quick-save setting (decided by the caller) skips the prompt.
+  addExternalOffer({ deviceName, files, total, accepted = false }) {
+    const o = { id: rid(8), deviceId: null, deviceName, files, total, external: true, status: accepted ? 'accepted' : 'pending', createdAt: Date.now() };
     this.offers.set(o.id, o);
     setTimeout(() => this.offers.delete(o.id), 3 * PENDING_TTL_MS).unref();
-    this.emit('attention', { type: 'offer', offer: o });
+    if (!accepted) this.emit('attention', { type: 'offer', offer: o });
     this.change();
     return o;
   }

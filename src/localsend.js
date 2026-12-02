@@ -83,6 +83,17 @@ function normalizePeer(info, address) {
   };
 }
 
+function prepareUrl(pin) {
+  return pin ? `${API}/prepare-upload?pin=${encodeURIComponent(pin)}` : `${API}/prepare-upload`;
+}
+
+function sha256File(file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    fs.createReadStream(file).on('data', (c) => h.update(c)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
+  });
+}
+
 class LocalSend {
   constructor(engine, { dataDir, port = LS_PORT, multicast = true }) {
     this.engine = engine;
@@ -95,6 +106,9 @@ class LocalSend {
     this.sockets = [];
     this.rate = new Map(); // ip -> request times
     this.answered = new Map(); // fingerprint -> last time we answered its announce
+    this.pinFails = new Map(); // ip -> { n, until } wrong receive-PIN guesses
+    this.pins = new Map(); // fingerprint -> PIN that worked for that receiver (memory only)
+    this.pinWait = null; // a file send paused until the user types the receiver's PIN
   }
 
   // ---------- identity ----------
@@ -173,6 +187,7 @@ class LocalSend {
     const s = this.session;
     if (s && s.status === 'active' && now - s.lastActivity > SESSION_IDLE_MS) this.endSession('error', 'The sender stopped responding');
     for (const [ip, list] of this.rate) if (!list.some((x) => now - x < 60000)) this.rate.delete(ip);
+    for (const [ip, f] of this.pinFails) if (f.until < now && now - f.last > 10 * 60000) this.pinFails.delete(ip);
     if (this.useMulticast) this.refreshMulticast();
     if (changed) this.engine.change();
   }
@@ -281,7 +296,7 @@ class LocalSend {
       if (body.fingerprint && body.fingerprint !== this.fingerprint) this.addPeer(normalizePeer(body, ip));
       return send(res, 200, this.info());
     }
-    if (p === `${API}/prepare-upload` && req.method === 'POST') return this.prepareUpload(req, res, ip);
+    if (p === `${API}/prepare-upload` && req.method === 'POST') return this.prepareUpload(req, res, ip, url);
     if (p === `${API}/upload` && req.method === 'POST') return this.upload(req, res, url, ip);
     if (p === `${API}/cancel` && req.method === 'POST') {
       const s = this.session;
@@ -300,8 +315,26 @@ class LocalSend {
     return list.length > RATE_MAX;
   }
 
-  async prepareUpload(req, res, ip) {
+  // Receive PIN (LocalSend's ?pin=): wrong guesses lock the address for a minute after 5 tries.
+  pinOk(ip, url) {
+    const pin = String(this.engine.settings.lsPin || '');
+    if (!pin) return true;
+    const f = this.pinFails.get(ip) || { n: 0, until: 0 };
+    if (f.until > Date.now()) return false;
+    const given = Buffer.from(String(url.searchParams.get('pin') || ''));
+    const want = Buffer.from(pin);
+    if (given.length === want.length && crypto.timingSafeEqual(given, want)) { this.pinFails.delete(ip); return true; }
+    if (given.length) { f.n++; f.last = Date.now(); if (f.n >= 5) { f.n = 0; f.until = Date.now() + 60000; } this.pinFails.set(ip, f); }
+    return false;
+  }
+
+  isFavorite(fingerprint) {
+    return (this.engine.settings.lsFavorites || []).some((x) => x.fingerprint === fingerprint);
+  }
+
+  async prepareUpload(req, res, ip, url) {
     if (this.limited(ip)) { req.resume(); return send(res, 429, { message: 'Too many requests' }); }
+    if (!this.pinOk(ip, url)) { req.resume(); return send(res, 401, { message: 'PIN required / Invalid PIN' }); }
     let body;
     try { body = await readBody(req, 8 * 1024 * 1024); } catch { return send(res, 400, { message: 'Invalid body' }); }
     const files = body && typeof body.files === 'object' && body.files ? body.files : null;
@@ -332,9 +365,12 @@ class LocalSend {
       if (st.bavail * st.bsize < total) return send(res, 403, { message: 'Not enough disk space' });
     } catch { /* free space unknown */ }
 
-    // Unauthenticated sender: always ask, regardless of auto-accept for paired devices.
+    // LocalSend senders are never covered by auto-accept for paired LocalFlow devices.
+    // Only the LocalSend "Quick save" setting (everyone, or favorites only) skips the prompt.
+    const quick = this.engine.settings.lsQuickSave;
+    const auto = quick === 'all' || (quick === 'favorites' && this.isFavorite(sender.fingerprint));
     const s = this.session = { id: rid(), ip, sender, status: 'pending', files: new Map(), lastActivity: Date.now() };
-    const offer = this.engine.addExternalOffer({ deviceName: `${sender.alias} (LocalSend)`, files: list.map((f) => ({ name: f.name, size: f.size })), total });
+    const offer = this.engine.addExternalOffer({ deviceName: `${sender.alias} (LocalSend)`, files: list.map((f) => ({ id: f.id, name: f.name, size: f.size })), total, accepted: auto });
     const decision = await new Promise((resolve) => {
       const timer = setInterval(() => { if (offer.status !== 'pending') done(offer.status); }, 200);
       const expire = setTimeout(() => done('expired'), DECISION_TTL_MS);
@@ -449,16 +485,19 @@ class LocalSend {
     return items.length;
   }
 
-  async sendText(fingerprint, text) {
+  async sendText(fingerprint, text, pin) {
     const peer = this.peer(fingerprint);
+    if (pin === undefined) pin = this.pins.get(fingerprint);
     text = String(text || '');
     if (!text.trim()) throw new Error('Empty message');
     const data = Buffer.from(text, 'utf8');
     if (data.length > MAX_MESSAGE_BYTES) throw new Error('Text is longer than 16 KB. Save it to a file and send the file.');
     const id = rid(8);
-    const r = await this.request(peer, 'POST', `${API}/prepare-upload`, {
+    const r = await this.request(peer, 'POST', prepareUrl(pin), {
       info: this.info(), files: { [id]: { id, fileName: `${id}.txt`, size: data.length, fileType: 'text/plain', preview: text } },
     }, DECISION_TTL_MS + 30000);
+    if (r.status === 401) { this.pins.delete(fingerprint); throw new Error(pin ? 'PIN_WRONG' : 'PIN_REQUIRED'); }
+    if (pin) this.pins.set(fingerprint, pin);
     if (r.status === 204) return true;
     if (r.status === 200 && r.body?.sessionId && r.body.files?.[id]) {
       // Older receivers ask for the bytes even though the text was in the preview.
@@ -468,6 +507,17 @@ class LocalSend {
     throw new Error(this.prepareError(r.status));
   }
 
+  // Answer to a paused send: a PIN retries it, null cancels it.
+  submitPin(pin) {
+    const w = this.pinWait;
+    if (!w) return false;
+    this.pinWait = null;
+    const pending = w.items.filter((i) => i.t.status === 'waiting');
+    if (pin == null || !String(pin).trim()) { for (const i of pending) this.engine.finish(i.t, 'canceled'); this.engine.change(); return false; }
+    this.runSend(w.peer, pending, String(pin).trim());
+    return true;
+  }
+
   prepareError(status) {
     return {
       401: 'This device requires a PIN', 403: 'The other device declined', 409: 'The other device is busy with another transfer',
@@ -475,7 +525,7 @@ class LocalSend {
     }[status] || `The other device answered with an error (${status})`;
   }
 
-  async runSend(peer, items) {
+  async runSend(peer, items, pin = this.pins.get(peer.fingerprint)) {
     const live = () => items.filter((i) => ['queued', 'waiting', 'active'].includes(i.t.status));
     const failAll = (msg) => live().forEach((i) => this.engine.finish(i.t, 'error', msg));
     const out = { peer, sessionId: null, current: null, canceled: false };
@@ -483,6 +533,7 @@ class LocalSend {
       if (out.canceled) return;
       out.canceled = true;
       out.current?.destroy();
+      if (this.pinWait?.items === items) { this.pinWait = null; }
       if (out.sessionId) this.request(peer, 'POST', `${API}/cancel?sessionId=${encodeURIComponent(out.sessionId)}`).catch(() => {});
       for (const i of items) if (['queued', 'waiting', 'active'].includes(i.t.status)) { i.t.userCanceled = true; this.engine.finish(i.t, 'canceled'); }
     };
@@ -492,11 +543,22 @@ class LocalSend {
       const files = {};
       for (const i of items) {
         const st = await fs.promises.stat(i.file.path);
-        files[i.id] = { id: i.id, fileName: i.file.name, size: i.file.size, fileType: mimeOf(i.file.name), sha256: null, preview: null, metadata: { modified: st.mtime.toISOString() } };
+        const sha256 = this.engine.settings.lsChecksums ? await sha256File(i.file.path) : null;
+        if (out.canceled) return;
+        files[i.id] = { id: i.id, fileName: i.file.name, size: i.file.size, fileType: mimeOf(i.file.name), sha256, preview: null, metadata: { modified: st.mtime.toISOString() } };
       }
-      const r = await this.request(peer, 'POST', `${API}/prepare-upload`, { info: this.info(), files }, DECISION_TTL_MS + 30000, (req) => { out.current = req; });
+      const r = await this.request(peer, 'POST', prepareUrl(pin), { info: this.info(), files }, DECISION_TTL_MS + 30000, (req) => { out.current = req; });
       out.current = null;
       if (out.canceled) return;
+      if (r.status === 401) {
+        // Pause until the user types the receiver's PIN (or cancels).
+        this.pins.delete(peer.fingerprint);
+        this.pinWait = { peer, items, wrong: !!pin };
+        this.engine.emit('attention', { type: 'lsPin' });
+        this.engine.change();
+        return;
+      }
+      if (pin) this.pins.set(peer.fingerprint, pin);
       if (r.status === 204) { live().forEach((i) => this.engine.finish(i.t, 'done')); return; }
       if (r.status !== 200 || !r.body?.sessionId) return failAll(this.prepareError(r.status));
       out.sessionId = r.body.sessionId;
@@ -615,6 +677,7 @@ class LocalSend {
       scanning: !!this.scanning,
       peers: [...this.peers.values()].map(({ fingerprint, alias, deviceModel, deviceType, address, port }) => ({ fingerprint, alias, deviceModel, deviceType, address, port })),
       messages: this.messages.slice(0, 50),
+      pinWait: this.pinWait ? { alias: this.pinWait.peer.alias, wrong: this.pinWait.wrong, count: this.pinWait.items.length } : null,
     };
   }
 
