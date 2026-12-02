@@ -1,0 +1,83 @@
+# LocalFlow
+
+**Your Files. Your Devices. No Internet.**
+
+LocalFlow is a Windows desktop app for moving files, folders and messages between your computer and your phones and other computers on the same Wi-Fi or LAN. Nothing is uploaded anywhere: transfers go straight from device to device.
+
+It works with an iPhone through the browser (no app to install), with other computers running LocalFlow, and with any device running [LocalSend](https://localsend.org) (Android, iOS, macOS, Linux, Windows).
+
+> LocalFlow is an independent project. It implements the published LocalSend protocol so the two apps can talk to each other. It is not affiliated with or endorsed by the LocalSend project.
+
+[العربية ↓](#بالعربية)
+
+## Features
+
+- **iPhone without an app:** scan the QR code on the Home screen with the iPhone Camera, approve the request, and send or receive files from Safari. Files queued on the PC wait for the phone to download them.
+- **Computer to computer:** LocalFlow computers find each other on the network and pair with a 6-digit code.
+- **Chat:** text, files and images with paired devices.
+- **LocalSend compatible (protocol v2.2):**
+  - Shows up in LocalSend on other devices and finds them (multicast discovery, network scan, or add by IP).
+  - Send and receive files, folders and text messages.
+  - Receive PIN, quick save (favorites only or everyone), favorites, SHA-256 checksums.
+  - Partial accept: tick which files to receive.
+- **Share via link:** create a link and QR code for selected files; any browser on the network can download them. Optional PIN, and you approve each browser.
+- Resume for interrupted transfers, transfer history, Arabic and English interface, light and dark themes, network and firewall diagnostics.
+
+## Security model
+
+- LocalFlow devices are paired with a one-time code and get their own token.
+- LocalSend devices are not authenticated (that is how the protocol works), so LocalFlow always asks before receiving from them. "Accept automatically from trusted devices" never applies to LocalSend senders; only LocalSend's own quick-save setting skips the prompt.
+- Received file names are sanitized so they cannot escape the download folder.
+- Traffic to LocalSend devices uses HTTPS with a self-signed certificate. The iPhone page and share links use plain HTTP inside your local network. Use LocalFlow on networks you trust.
+
+## Install
+
+Download `LocalFlow-Setup-<version>.exe` from the Releases page and run it. The installer is not code-signed, so Windows SmartScreen may warn you: click **More info**, then **Run anyway**. On first run, allow LocalFlow on **private networks** when Windows Firewall asks.
+
+## Build from source
+
+Requires Node.js 20 or newer.
+
+```sh
+npm install
+npm start          # run the app
+npm test           # run the tests
+npm run dist       # build the Windows installer into dist/
+```
+
+Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast on `224.0.0.167`).
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `src/main.js` | Electron main process: window, tray, IPC |
+| `src/engine.js` | Core engine: HTTP server, pairing, transfers, chat, settings |
+| `src/localsend.js` | LocalSend protocol: discovery, send and receive |
+| `src/share.js` | Share via link (browser download page) |
+| `src/diagnostics.js` | Network and firewall checks |
+| `src/updater.js` | Optional self-hosted updates |
+| `renderer/` | Desktop UI (`app.js`, translations in `i18n.js`) |
+| `phone/` | The page served to the iPhone |
+| `test/` | Tests (`node test/<name>.test.js`) |
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+## بالعربية
+
+**LocalFlow** برنامج لويندوز لنقل الملفات والمجلدات والرسائل بين الحاسوب والهواتف والحواسيب الأخرى على نفس شبكة Wi-Fi أو الشبكة المحلية، دون إنترنت ودون رفع أي شيء إلى خوادم خارجية.
+
+- **آيفون دون تطبيق:** امسح رمز QR من الشاشة الرئيسية بكاميرا الآيفون، ووافق على الطلب، ثم أرسل الملفات أو استقبلها من Safari.
+- **بين الحواسيب:** تتعرّف حواسيب LocalFlow على بعضها وتقترن برمز من 6 أرقام.
+- **متوافق مع LocalSend:** إرسال واستقبال الملفات والمجلدات والرسائل مع أي جهاز عليه LocalSend، مع رمز PIN، والحفظ السريع، والمفضلة، وبصمة التحقق، واختيار الملفات قبل القبول.
+- **المشاركة عبر رابط:** رابط ورمز QR لتنزيل ملفات محددة من أي متصفح على الشبكة، بموافقتك على كل متصفح.
+
+**التثبيت:** نزّل ملف `LocalFlow-Setup-<version>.exe` من صفحة Releases وشغّله. إذا ظهر تحذير ويندوز اضغط **More info** ثم **Run anyway**، واسمح للبرنامج بالشبكات الخاصة عند أول تشغيل.
+
+LocalFlow مشروع مستقل يطبّق بروتوكول LocalSend المنشور، وليس تابعًا لمشروع LocalSend.
+
+الترخيص: [MIT](LICENSE)

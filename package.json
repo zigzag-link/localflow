@@ -4,9 +4,11 @@
   "version": "1.4.0",
   "description": "Your Files. Your Devices. No Internet.",
   "author": "LocalFlow",
+  "license": "MIT",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node test/localsend.test.js && node test/share.test.js",
     "dist": "electron-builder --win nsis --x64"
   },
   "build": {
