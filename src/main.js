@@ -63,6 +63,8 @@ async function diskInfo() {
   return value;
 }
 
+let shareQr = { key: '', dataUrl: null };
+
 async function buildState() {
   const snap = engine.snapshot();
   const addrs = snap.addresses;
@@ -75,6 +77,11 @@ async function buildState() {
       qrCache = { key: snap.qrUrl, dataUrl: await QRCode.toDataURL(snap.qrUrl, { margin: 1, width: 360, errorCorrectionLevel: 'M', color: { dark: '#0B1226', light: '#FFFFFF' } }) };
     }
     snap.qr = qrCache.dataUrl;
+  }
+  if (snap.share && qrAddr) {
+    snap.shareUrl = `http://${qrAddr}:${snap.port}/share/${snap.share.token}/`;
+    if (shareQr.key !== snap.shareUrl) shareQr = { key: snap.shareUrl, dataUrl: await QRCode.toDataURL(snap.shareUrl, { margin: 1, width: 280, errorCorrectionLevel: 'M', color: { dark: '#0B1226', light: '#FFFFFF' } }) };
+    snap.shareQr = shareQr.dataUrl;
   }
   snap.disk = await diskInfo();
   snap.health = health;
@@ -200,6 +207,9 @@ function registerIpc() {
   handle('ls:send', (fp, paths) => ls().sendFiles(fp, paths));
   handle('ls:sendText', (fp, text, pin) => ls().sendText(fp, text, pin || undefined));
   handle('ls:pin', (pin) => ls().submitPin(pin));
+  handle('share:start', (paths, opts) => engine.share.start(paths, opts));
+  handle('share:stop', () => engine.share.stop());
+  handle('share:decide', (ip, accept) => engine.share.decide(ip, accept));
   handle('ls:scan', () => ls().scan());
   handle('ls:add', (address, port) => ls().addManual(address, port));
 }

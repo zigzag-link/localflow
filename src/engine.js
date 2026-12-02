@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { pipeline } = require('stream');
 const { EventEmitter } = require('events');
 const { LocalSend } = require('./localsend');
+const { Share } = require('./share');
 
 const DEFAULT_PORT = 53318;
 const MAX_HISTORY = 500;
@@ -144,6 +145,7 @@ class Engine extends EventEmitter {
     this.version = version;
     this.useDiscovery = discovery;
     this.ls = localsend ? new LocalSend(this, { dataDir, ...localsend }) : null;
+    this.share = new Share(this);
     this.phoneDir = phoneDir;
     this.settingsStore = new JsonStore(path.join(dataDir, 'settings.json'), {});
     this.devicesStore = new JsonStore(path.join(dataDir, 'devices.json'), []);
@@ -436,6 +438,7 @@ class Engine extends EventEmitter {
     if (method === 'GET' && p === '/api/hello') {
       return json(res, 200, { app: 'localflow', id: this.settings.deviceId, name: this.settings.deviceName, version: this.version });
     }
+    if (p.startsWith('/share/') && await this.share.route(req, res, url)) return;
     if (method === 'POST' && p === '/api/pair/request') return this.handlePairRequest(req, res);
     if (method === 'GET' && p === '/api/pair/status') {
       const r = this.pairRequests.get(url.searchParams.get('id'));
@@ -924,6 +927,7 @@ class Engine extends EventEmitter {
       code: this.code,
       codeExpiresIn: Math.max(0, this.codeExpires - now),
       addresses: lanAddresses(),
+      share: this.share.snapshot(),
       settings: { ...this.settings },
       devices: this.devices.map(({ token, ...d }) => ({ ...d, online: d.role === 'client' ? now - (d.lastSeen || 0) < 30000 : this.peers.has(d.id) })),
       peers: [...this.peers.values()],
