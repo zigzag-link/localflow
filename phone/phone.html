@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LocalFlow">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1226">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<title>LocalFlow</title>
+<style>
+:root{--bg:#f4f6fb;--surface:#fff;--surface2:#eef1f8;--text:#0b1226;--muted:#64708a;--border:#e2e7f2;--primary:#3b6cff;--primary2:#7c5cff;--ok:#12a150;--err:#e5484d;--shadow:0 6px 24px rgba(11,18,38,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1020;--surface:#121a30;--surface2:#19223c;--text:#eaf0ff;--muted:#8e9bb8;--border:#212c4b;--primary:#5b8cff;--primary2:#9279ff;--ok:#34c77b;--err:#ff6a6f;--shadow:0 6px 24px rgba(0,0,0,.35)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);padding-top:env(safe-area-inset-top)}
+button,input{font:inherit;color:inherit}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px calc(86px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;padding:18px 2px 14px}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--primary2));display:grid;place-items:center;color:#fff;box-shadow:0 8px 20px rgba(91,108,255,.4)}
+.logo svg,.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+header b{font-size:20px;display:block;line-height:1.1}header small{color:var(--muted)}
+.status{margin-inline-start:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(18,161,80,.18)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:18px;box-shadow:var(--shadow);margin-bottom:14px;animation:rise .3s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+h1{font-size:24px;margin:2px 0 6px}h2{font-size:17px;margin:0 0 10px}p{margin:0 0 12px;color:var(--muted)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:12px 18px;border-radius:16px;border:1px solid var(--border);background:var(--surface);font-weight:650;transition:transform .12s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;border:0;box-shadow:0 10px 24px rgba(91,108,255,.38)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.sm{width:auto;min-height:40px;padding:8px 14px;border-radius:12px;font-size:15px}
+.btn+.btn{margin-top:10px}
+input.text{width:100%;min-height:52px;border-radius:14px;border:1px solid var(--border);background:var(--surface2);padding:10px 14px;margin-bottom:12px}
+input.code{text-align:center;font-size:30px;letter-spacing:8px;font-weight:700;direction:ltr}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}.item:last-child{border-bottom:0}
+.thumb{width:48px;height:48px;border-radius:12px;background:var(--surface2);display:grid;place-items:center;overflow:hidden;flex:none;color:var(--primary)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.grow{flex:1;min-width:0}.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meta{font-size:13px;color:var(--muted)}
+.bar{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--primary),var(--primary2));transition:width .2s}
+.bar.ok i{background:var(--ok)}.bar.err i{background:var(--err)}
+.empty{text-align:center;color:var(--muted);padding:26px 8px}
+.note{background:var(--surface2);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--muted);margin-bottom:12px}
+nav{position:fixed;inset-inline:0;bottom:0;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--border);display:flex;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px;justify-content:center}
+nav button{flex:1;max-width:180px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:14px;color:var(--muted);font-size:12px;font-weight:600}
+nav button.on{color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
+#toasts{position:fixed;inset-inline:16px;top:calc(env(safe-area-inset-top) + 10px);display:flex;flex-direction:column;gap:8px;z-index:9;pointer-events:none}
+.toast{background:var(--text);color:var(--bg);padding:12px 16px;border-radius:14px;box-shadow:var(--shadow);animation:rise .25s ease;text-align:center}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--primary);animation:sp 0.9s linear infinite;display:inline-block}@keyframes sp{to{transform:rotate(360deg)}}
+.err{color:var(--err)}.ok{color:var(--ok)}
+.chat{display:flex;flex-direction:column;height:calc(100vh - 205px - env(safe-area-inset-bottom));height:calc(100dvh - 205px - env(safe-area-inset-bottom));min-height:260px}
+.clist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 10px;-webkit-overflow-scrolling:touch}
+.b{max-width:84%;padding:9px 13px 6px;border-radius:18px;border-end-start-radius:6px;background:var(--surface);border:1px solid var(--border);align-self:flex-start;word-break:break-word}
+.b.me{align-self:flex-end;background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;border:0;border-end-start-radius:18px;border-end-end-radius:6px}
+.b .t{white-space:pre-wrap;user-select:text;-webkit-user-select:text}.b a{color:inherit;text-decoration:underline}
+.b img.m{display:block;max-width:100%;max-height:260px;border-radius:12px;margin-bottom:5px}
+.b .f{display:flex;align-items:center;gap:10px;padding:2px 0}
+.b .mt{font-size:11px;opacity:.7;display:flex;justify-content:space-between;gap:12px;margin-top:3px;align-items:center}
+.b .cp{border:0;background:transparent;color:inherit;font-size:11px;opacity:.9;padding:2px 0}
+.day{align-self:center;font-size:12px;color:var(--muted);background:var(--surface2);padding:3px 12px;border-radius:99px;margin:6px 0 2px}
+.cin{display:flex;align-items:flex-end;gap:6px;padding-top:8px}
+.cin textarea{flex:1;resize:none;max-height:120px;min-height:46px;border-radius:22px;border:1px solid var(--border);background:var(--surface);padding:11px 16px;font:inherit;color:inherit;line-height:1.35}
+.ib{width:42px;height:42px;flex:none;border-radius:50%;border:0;background:var(--surface2);color:var(--primary);display:grid;place-items:center}
+.ib.send{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;width:46px;height:46px}
+.ib:active{transform:scale(.92)}
+.badge{position:absolute;top:2px;inset-inline-end:calc(50% - 22px);background:var(--err);color:#fff;border-radius:99px;font-size:11px;min-width:18px;padding:0 5px;line-height:18px;text-align:center}
+nav button{position:relative}
+#vw{position:fixed;inset:0;z-index:8;background:#05080f;display:flex;flex-direction:column;color:#fff}
+.vtop{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.vtop .x{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:22px;line-height:1}
+.vname{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
+.vbody img,.vbody video{max-width:100%;max-height:100%;border-radius:10px;object-fit:contain}
+.vfile{text-align:center;opacity:.9}.vfile svg{width:64px;height:64px}
+.vbar{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.vhint{font-size:13px;opacity:.75;text-align:center;min-height:18px}
+.b button.f{border:0;background:transparent;color:inherit;text-align:start;width:100%;font:inherit;padding:2px 0}
+.b img.m{cursor:zoom-in}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h14l-4-4"/><path d="M20 16H6l4 4"/></svg></div>
+    <div><b>LocalFlow</b><small id="pcname"></small></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="state"></span></div>
+  </header>
+  <main id="main"></main>
+</div>
+<nav id="nav" hidden></nav>
+<div id="toasts"></div>
+<div id="vw" hidden role="dialog" aria-modal="true"><div class="vtop"><button class="x" id="vx" aria-label="Close">&#10005;</button><div class="vname" id="vname"></div></div><div class="vbody" id="vbody"></div><div class="vbar"><div class="vhint" id="vhint"></div><button class="btn primary" id="vsave"></button></div></div>
+<input type="file" id="pickMedia" accept="image/*,video/*" multiple hidden>
+<input type="file" id="pickAny" multiple hidden>
+<input type="file" id="chatPhoto" accept="image/*,video/*" multiple hidden>
+<input type="file" id="chatCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="chatFile" multiple hidden>
+<script>
+'use strict';
+const L = {
+  en: {
+    connectTitle: 'Connect to your computer', connectSub: 'Enter the 6-digit code shown in LocalFlow on your computer, or scan its QR code with the Camera.',
+    yourName: 'Name of this iPhone', code: 'Pairing code', connect: 'Connect', waiting: 'Waiting for approval on the computer…',
+    denied: 'The computer declined the connection.', expired: 'The request expired. Try again.', wrongCode: 'Wrong or expired code.', tooMany: 'Too many attempts. Wait a minute.',
+    unreachable: 'Cannot reach the computer. Check that both are on the same Wi-Fi and LocalFlow is open.',
+    send: 'Send', receive: 'Receive', about: 'Connection', online: 'Connected', offline: 'Offline',
+    pickMedia: 'Choose photos & videos', pickFiles: 'Choose files', sendN: 'Send {n} files', clear: 'Clear',
+    sending: 'Sending…', waitApprove: 'Approve the transfer on your computer…', declined: 'The computer declined the files.',
+    done: 'Sent', failed: 'Failed', retry: 'Retry', allDone: 'All files were sent', someFailed: '{n} files failed',
+    nothingToSend: 'Pick photos, videos or files to send to the computer.', keepOpen: 'Keep this page open and the screen on until it finishes.',
+    receiveTitle: 'From your computer', receiveEmpty: 'Nothing waiting. On the computer open Send and choose this iPhone.',
+    download: 'Download', view: 'View / Save to Photos', viewHint: 'Tip: tap a file to open it here, then press Save and choose Save Image, Save Video or Save to Files. You stay in the app.',
+    connectedTo: 'Connected to {name}', disconnect: 'Disconnect this iPhone', disconnected: 'Disconnected',
+    noSpace: 'Not enough space on the computer.', pcOffline: 'Connection lost.',
+    chat: 'Chat', chatEmpty: 'Send a message, a photo or a file to your computer. Anything it sends you appears here.', chatPlaceholder: 'Message', copy: 'Copy', copied: 'Copied', newMsg: 'New message', camera: 'Camera', photos: 'Photos', files: 'Files', open: 'Open',
+    helpTitle: 'How it works', help1: 'Send: pick photos or files and tap Send. Approve on the computer if it asks.', help2: 'Chat: type a message, take a photo or attach a file. It appears on the computer at once.', help3: 'Receive: files the computer sends you wait here. For photos tap View, press and hold, then Add to Photos.', help4: 'Cannot connect? Check that both are on the same Wi-Fi and LocalFlow is open on the computer.',
+    save: 'Save', preparing: 'Preparing… {n}%', saved: 'Saved', saving: 'Saving…', imgHint: 'Tip: press and hold the picture, then choose Add to Photos. Or press Save.', closeLabel: 'Close',
+    reconnecting: 'Reconnecting…', installTitle: 'Add LocalFlow to your Home Screen', installBody: 'Tap Share, then “Add to Home Screen”. The first time you open it from the icon, type the 6-digit code shown on the computer. It keeps working as long as the computer keeps the same Wi-Fi address.', dismiss: 'Got it',
+  },
+  ar: {
+    connectTitle: 'اتصل بالكمبيوتر', connectSub: 'أدخل الرمز المكوّن من 6 أرقام الظاهر في LocalFlow على الكمبيوتر، أو امسح رمز QR بالكاميرا.',
+    yourName: 'اسم هذا الآيفون', code: 'رمز الاقتران', connect: 'اتصال', waiting: 'بانتظار الموافقة على الكمبيوتر…',
+    denied: 'رفض الكمبيوتر الاتصال.', expired: 'انتهت صلاحية الطلب. حاول مرة أخرى.', wrongCode: 'الرمز خاطئ أو منتهي.', tooMany: 'محاولات كثيرة. انتظر دقيقة.',
+    unreachable: 'تعذّر الوصول إلى الكمبيوتر. تأكد أن الجهازين على نفس شبكة Wi-Fi وأن LocalFlow مفتوح.',
+    send: 'إرسال', receive: 'استقبال', about: 'الاتصال', online: 'متصل', offline: 'غير متصل',
+    pickMedia: 'اختر صورًا وفيديوهات', pickFiles: 'اختر ملفات', sendN: 'إرسال {n} ملف', clear: 'مسح',
+    sending: 'جارٍ الإرسال…', waitApprove: 'وافق على النقل من الكمبيوتر…', declined: 'رفض الكمبيوتر الملفات.',
+    done: 'تم', failed: 'فشل', retry: 'إعادة المحاولة', allDone: 'تم إرسال كل الملفات', someFailed: 'فشل إرسال {n} ملف',
+    nothingToSend: 'اختر صورًا أو فيديوهات أو ملفات لإرسالها إلى الكمبيوتر.', keepOpen: 'أبقِ هذه الصفحة مفتوحة والشاشة شغّالة حتى ينتهي النقل.',
+    receiveTitle: 'من الكمبيوتر', receiveEmpty: 'لا يوجد شيء بالانتظار. على الكمبيوتر افتح «إرسال» واختر هذا الآيفون.',
+    download: 'تنزيل', view: 'عرض / حفظ في الصور', viewHint: 'نصيحة: اضغط على الملف ليفتح هنا، ثم اضغط حفظ واختر حفظ الصورة أو حفظ الفيديو أو الحفظ في الملفات. تبقى داخل التطبيق.',
+    connectedTo: 'متصل بـ {name}', disconnect: 'فصل هذا الآيفون', disconnected: 'تم الفصل',
+    noSpace: 'لا توجد مساحة كافية على الكمبيوتر.', pcOffline: 'انقطع الاتصال.',
+    chat: 'الدردشة', chatEmpty: 'أرسل رسالة أو صورة أو ملفًا إلى الكمبيوتر. وما يرسله لك يظهر هنا.', chatPlaceholder: 'رسالة', copy: 'نسخ', copied: 'تم النسخ', newMsg: 'رسالة جديدة', camera: 'الكاميرا', photos: 'الصور', files: 'الملفات', open: 'فتح',
+    helpTitle: 'كيف يعمل', help1: 'Send: اختر صورًا أو ملفات واضغط Send. وافق على الكمبيوتر إن سأل.', help2: 'Chat: اكتب رسالة أو صوّر أو أرفق ملفًا. تظهر على الكمبيوتر فورًا.', help3: 'Receive: الملفات التي يرسلها لك الكمبيوتر تنتظر هنا. للصور اضغط View ثم اضغط مطولًا واختر «إضافة إلى الصور».', help4: 'لا يتصل؟ تأكد أن الجهازين على نفس Wi-Fi وأن LocalFlow مفتوح على الكمبيوتر.',
+    save: 'حفظ', preparing: 'جارٍ التجهيز… {n}%', saved: 'تم الحفظ', saving: 'جارٍ الحفظ…', imgHint: 'نصيحة: اضغط مطولًا على الصورة واختر «إضافة إلى الصور». أو اضغط حفظ.', closeLabel: 'إغلاق',
+    reconnecting: 'جارٍ إعادة الاتصال…', installTitle: 'أضف LocalFlow إلى الشاشة الرئيسية', installBody: 'اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية». أول مرة تفتحه من الأيقونة اكتب الرمز المكوّن من 6 أرقام الظاهر على الكمبيوتر. يظل يعمل ما دام الكمبيوتر محتفظًا بنفس عنوان Wi-Fi.', dismiss: 'فهمت',
+  },
+};
+const lang = (navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
+document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+const t = (k, v = {}) => { let s = L[lang][k] || L.en[k] || k; for (const [a, b] of Object.entries(v)) s = s.replace('{' + a + '}', b); return s; };
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const ic = { chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', clip: '<path d="m21 11.5-8.6 8.6a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15 8"/>', up: '<path d="M12 19V5M5 12l7-7 7 7"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>', file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>' };
+const svg = (n) => `<svg class="ic" viewBox="0 0 24 24">${ic[n]}</svg>`;
+function fmt(n) { const u = ['B', 'KB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i]; }
+const isImg = (n) => /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(n);
+const isVid = (n) => /\.(mp4|mov|m4v)$/i.test(n);
+function toast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 3500); }
+function buzz(p = 15) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+
+let token = store.get('lf_token');
+let pcName = store.get('lf_pc') || '';
+let tab = 'send';
+let queue = []; // {file, status:'idle'|'wait'|'up'|'done'|'err', pct, error}
+let sending = false;
+let outbox = [];
+let online = false;
+let wake = null;
+const api = (path, opts = {}) => fetch(path, { ...opts, headers: { ...(opts.headers || {}), 'x-lf-token': token || '' } });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function setState(on) { online = on; $('#dot').className = 'dot' + (on ? ' on' : ''); $('#state').textContent = on ? t('online') : t('offline'); }
+
+// ---------- connect ----------
+function viewConnect(msg = '', busy = false) {
+  const pre = new URLSearchParams(location.search).get('c') || '';
+  $('#nav').hidden = true; setState(false);
+  $('#main').innerHTML = `<div class="card"><h1>${t('connectTitle')}</h1><p>${t('connectSub')}</p>
+    <label class="meta">${t('yourName')}</label><input class="text" id="devname" value="${esc(store.get('lf_name') || 'iPhone')}" maxlength="40">
+    <label class="meta">${t('code')}</label><input class="text code" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${esc(pre)}">
+    <button class="btn primary" id="go" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span>' : svg('link')}${busy ? t('waiting') : t('connect')}</button>
+    <p id="msg" class="err" style="margin:12px 0 0">${esc(msg)}</p></div>`;
+  $('#go').onclick = connect;
+  if (pre && !busy && !viewConnect.auto) { viewConnect.auto = true; history.replaceState(null, '', '/'); connect(); }
+}
+async function connect() {
+  const code = $('#code').value.trim(); const name = $('#devname').value.trim() || 'iPhone';
+  if (code.length !== 6) return $('#code').focus();
+  store.set('lf_name', name);
+  viewConnect('', true);
+  try {
+    const r = await fetch('/api/pair/request', { method: 'POST', body: JSON.stringify({ code, name }) });
+    if (r.status === 403) return viewConnect(t('wrongCode'));
+    if (r.status === 429) return viewConnect(t('tooMany'));
+    if (!r.ok) return viewConnect(t('unreachable'));
+    const { requestId } = await r.json();
+    for (let i = 0; i < 180; i++) {
+      await sleep(700);
+      const s = await (await fetch('/api/pair/status?id=' + requestId)).json();
+      if (s.status === 'approved') { token = s.token; pcName = s.name; store.set('lf_token', token); store.set('lf_pc', pcName); buzz([20, 40, 20]); return start(); }
+      if (s.status === 'denied') return viewConnect(t('denied'));
+      if (s.status === 'expired') return viewConnect(t('expired'));
+    }
+    viewConnect(t('expired'));
+  } catch { viewConnect(t('unreachable')); }
+}
+
+// ---------- main app ----------
+function renderNav() {
+  const nav = $('#nav'); nav.hidden = false;
+  nav.innerHTML = [['send', 'up', t('send')], ['chat', 'chat', t('chat') + (chat.unread && tab !== 'chat' ? `<b class="badge">${chat.unread}</b>` : '')], ['receive', 'down', t('receive') + (outbox.length ? ` (${outbox.length})` : '')], ['about', 'link', t('about')]]
+    .map(([k, i, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${svg(i)}<span>${l.replace(/<b[^>]*>.*<\/b>/, '')}</span>${(l.match(/<b[^>]*>.*<\/b>/) || [''])[0]}</button>`).join('');
+  nav.querySelectorAll('button').forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
+}
+function render() {
+  $('#pcname').textContent = pcName;
+  renderNav();
+  if (tab === 'send') return renderSend();
+  if (tab === 'chat') return renderChat();
+  if (tab === 'receive') return renderReceive();
+  $('#main').innerHTML = `<div class="card"><h1>${t('about')}</h1><p>${t('connectedTo', { name: esc(pcName) })}</p>
+    <button class="btn" id="dc">${t('disconnect')}</button></div>
+    <div class="card"><h2>${t('helpTitle')}</h2><p>${t('help1')}</p><p>${t('help2')}</p><p>${t('help3')}</p><p style="margin:0">${t('help4')}</p></div>`;
+  $('#dc').onclick = () => { token = null; store.set('lf_token', null); queue = []; chat.msgs = []; chat.since = 0; chat.unread = 0; try { chat.es && chat.es.close(); } catch {} chat.es = null; toast(t('disconnected')); viewConnect(); };
+}
+
+function renderSend() {
+  const pending = queue.filter((q) => q.status !== 'done').length;
+  const list = queue.map((q, i) => `<div class="item">
+    <div class="thumb" id="th${i}">${svg(isImg(q.file.name) ? 'img' : 'file')}</div>
+    <div class="grow"><div class="name">${esc(q.file.name)}</div>
+      <div class="meta ${q.status === 'err' ? 'err' : q.status === 'done' ? 'ok' : ''}">${fmt(q.file.size)}${q.status === 'wait' ? ' · ' + t('waitApprove') : q.status === 'done' ? ' · ' + t('done') : q.status === 'err' ? ' · ' + esc(q.error || t('failed')) : q.status === 'up' ? ' · ' + (q.note || Math.round(q.pct) + '%') : ''}</div>
+      <div class="bar ${q.status === 'done' ? 'ok' : q.status === 'err' ? 'err' : ''}" ${q.status === 'idle' ? 'hidden' : ''}><i style="width:${q.status === 'done' ? 100 : q.pct || 0}%"></i></div></div>
+    ${q.status === 'idle' && !sending ? `<button class="btn sm" data-rm="${i}" aria-label="remove">✕</button>` : ''}</div>`).join('');
+  const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const tip = !standalone && /iPhone|iPad/.test(navigator.userAgent) && !store.get('lf_tip');
+  $('#main').innerHTML = `${tip ? `<div class="card"><h2>${t('installTitle')}</h2><p>${t('installBody')}</p><button class="btn sm" id="tipok">${t('dismiss')}</button></div>` : ''}<div class="card">
+    <button class="btn primary" id="pm" ${sending ? 'disabled' : ''}>${svg('img')}${t('pickMedia')}</button>
+    <button class="btn" id="pf" ${sending ? 'disabled' : ''}>${svg('file')}${t('pickFiles')}</button></div>
+    ${queue.length ? `<div class="card">${sending ? `<div class="note">${t('keepOpen')}</div>` : ''}${list}
+      <div style="margin-top:12px">${sending || queue.some((q) => q.status === 'idle' || q.status === 'err') ? `<button class="btn primary" id="sendbtn" ${sending ? 'disabled' : ''}>${sending ? '<span class="spin"></span>' + t('sending') : svg('up') + (queue.some((q) => q.status === 'err') ? t('retry') : t('sendN', { n: queue.filter((q) => q.status === 'idle').length }))}</button>` : ''}
+      ${sending ? '' : `<button class="btn" id="clr">${t('clear')}</button>`}</div></div>` : `<div class="empty">${t('nothingToSend')}</div>`}`;
+  $('#tipok') && ($('#tipok').onclick = () => { store.set('lf_tip', '1'); render(); });
+  $('#pm').onclick = () => $('#pickMedia').click();
+  $('#pf').onclick = () => $('#pickAny').click();
+  $('#sendbtn') && ($('#sendbtn').onclick = sendAll);
+  $('#clr') && ($('#clr').onclick = () => { queue = []; render(); });
+  document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { queue.splice(+b.dataset.rm, 1); render(); });
+  queue.forEach((q, i) => { if (/^image\/(jpeg|png|gif|webp)$/.test(q.file.type) && q.file.size < 40e6) { const th = $('#th' + i); if (th && !th.dataset.done) { th.dataset.done = 1; const u = URL.createObjectURL(q.file); const im = new Image(); im.onload = () => { th.innerHTML = ''; th.appendChild(im); }; im.src = u; } } });
+}
+function addFiles(files) { for (const f of files) queue.push({ file: f, status: 'idle', pct: 0 }); if (tab !== 'send') tab = 'send'; render(); }
+$('#pickMedia').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+$('#pickAny').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+
+function patchRow() { if (tab === 'send') renderSend(); else if (tab === 'chat') renderChatList(); }
+
+async function sendAll() {
+  const items = queue.filter((q) => q.status === 'idle' || q.status === 'err');
+  if (!items.length || sending) return;
+  sending = true; items.forEach((q) => { q.status = 'wait'; q.pct = 0; q.error = null; }); render();
+  try { wake = await navigator.wakeLock?.request('screen'); } catch {}
+  try {
+    const r = await api('/api/offer', { method: 'POST', body: JSON.stringify({ files: items.map((q) => ({ name: q.file.name, size: q.file.size })) }) });
+    if (r.status === 401) { throw Object.assign(new Error('auth'), { auth: true }); }
+    if (r.status === 507) throw new Error(t('noSpace'));
+    if (!r.ok) throw new Error(t('failed'));
+    const offer = await r.json();
+    let status = offer.status;
+    for (let i = 0; status === 'pending' && i < 180; i++) { await sleep(700); status = (await (await api('/api/offer/status?id=' + offer.offerId)).json()).status; }
+    if (status !== 'accepted') throw new Error(status === 'denied' ? t('declined') : t('expired'));
+    for (const q of items) await upload(offer.offerId, q);
+    const failed = items.filter((q) => q.status === 'err').length;
+    buzz(failed ? [30, 40, 30] : 25);
+    toast(failed ? t('someFailed', { n: failed }) : t('allDone'));
+  } catch (e) {
+    if (e.auth) { token = null; store.set('lf_token', null); sending = false; return viewConnect(t('expired')); }
+    items.forEach((q) => { if (q.status === 'wait') { q.status = 'err'; q.error = e.message; } });
+    toast(e.message.includes('fetch') || e.name === 'TypeError' ? t('unreachable') : e.message);
+  } finally { sending = false; try { wake?.release(); } catch {} render(); }
+}
+
+function upload(offerId, q) {
+  q.status = 'up'; q.pct = 0; q.note = ''; patchRow();
+  const qs = `offer=${encodeURIComponent(offerId)}&name=${encodeURIComponent(q.file.name)}`;
+  const size = q.file.size;
+  const once = (offset) => new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/upload?${qs}&offset=${offset}`);
+    xhr.setRequestHeader('x-lf-token', token);
+    let last = 0;
+    xhr.upload.onprogress = (e) => {
+      q.note = ''; q.pct = size ? ((offset + (e.lengthComputable ? e.loaded : 0)) / size) * 100 : 100;
+      const now = Date.now(); if (now - last > 200) { last = now; patchRow(); }
+    };
+    xhr.onload = () => { let body = {}; try { body = JSON.parse(xhr.responseText); } catch {} resolve({ status: xhr.status, body }); };
+    xhr.onerror = xhr.ontimeout = xhr.onabort = () => resolve({ net: true });
+    xhr.send(offset ? q.file.slice(offset) : q.file);
+  });
+  // if the connection drops, ask the computer how much it kept and continue from there
+  return (async () => {
+    let offset = 0;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const r = await once(offset);
+      if (r.status === 200) { q.status = 'done'; q.pct = 100; q.note = ''; return patchRow(); }
+      if (r.status === 409) { offset = r.body.received || 0; continue; }
+      if (r.status && r.status !== 500) { q.status = 'err'; q.error = t('failed') + ' (' + r.status + ')'; return patchRow(); }
+      q.note = t('reconnecting'); patchRow();
+      await sleep(Math.min(1000 * (attempt + 1), 5000));
+      try { const s = await (await api(`/api/upload/status?${qs}`)).json(); offset = s.received || 0; } catch { /* still offline */ }
+    }
+    q.status = 'err'; q.error = t('pcOffline'); patchRow();
+  })();
+}
+
+// ---------- chat ----------
+const chat = { msgs: [], pending: [], unread: 0, since: 0, es: null, stick: true };
+const timeStr = (ts) => new Date(ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+const dayStr = (ts) => new Date(ts).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' });
+const linkify = (h) => h.replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const fileUrl = (id, inline) => `/api/chat/file/${id}?${inline ? 'inline=1&' : ''}token=${encodeURIComponent(token)}`;
+function copyText(txt) {
+  const ta = Object.assign(document.createElement('textarea'), { value: txt }); ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, 99999);
+  let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove();
+  if (ok) toast(t('copied'));
+}
+function bubble(m) {
+  const me = m.from === 'phone';
+  let body = '';
+  if (m.kind === 'text') body = `<div class="t" dir="auto">${linkify(esc(m.text))}</div>`;
+  else if (isImg(m.file.name)) body = `<img class="m" data-ov="${m.id}" loading="lazy" src="${fileUrl(m.id, true)}" alt="${esc(m.file.name)}"><div class="mt"><span>${esc(m.file.name)} · ${fmt(m.file.size)}</span></div>`;
+  else body = `<button class="f" data-ov="${m.id}"><span class="thumb" style="background:rgba(127,140,180,.2);color:inherit">${svg('file')}</span><span class="grow"><span class="name" style="display:block">${esc(m.file.name)}</span><span class="meta" style="color:inherit;opacity:.75">${fmt(m.file.size)} · ${t('save')}</span></span></button>`;
+  return `<div class="b ${me ? 'me' : ''}">${body}<div class="mt"><span>${timeStr(m.time)}</span>${m.kind === 'text' ? `<button class="cp" data-cp="${m.id}">${t('copy')}</button>` : ''}</div></div>`;
+}
+function pendingBubble(p) {
+  const q = p.q;
+  return `<div class="b me"><div class="f"><span class="grow"><span class="name" style="display:block">${esc(q.file.name)}</span>
+    <span class="meta" style="color:inherit;opacity:.8">${fmt(q.file.size)}${q.status === 'wait' ? ' · ' + t('waitApprove') : q.status === 'done' ? ' · ' + t('done') : q.status === 'err' ? ' · ' + esc(q.error || t('failed')) : ' · ' + (q.note || Math.round(q.pct) + '%')}</span></span>
+    ${q.status === 'err' ? `<button class="btn sm" data-retry="${p.id}" style="color:var(--text)">${t('retry')}</button>` : ''}</div>
+    <div class="bar" style="background:rgba(255,255,255,.3)"><i style="width:${q.status === 'done' ? 100 : q.pct || 0}%;background:#fff"></i></div></div>`;
+}
+function renderChat() {
+  $('#main').innerHTML = `<div class="chat"><div class="clist" id="clist"></div>
+    <div class="cin"><button class="ib" id="cCam" aria-label="${t('camera')}">${svg('cam')}</button><button class="ib" id="cPhoto" aria-label="${t('photos')}">${svg('img')}</button><button class="ib" id="cFile" aria-label="${t('files')}">${svg('clip')}</button>
+    <textarea id="ct" rows="1" placeholder="${t('chatPlaceholder')}"></textarea><button class="ib send" id="cSend" aria-label="${t('send')}">${svg('up')}</button></div></div>`;
+  const ta = $('#ct');
+  ta.value = chat.draft || '';
+  ta.oninput = () => { chat.draft = ta.value; ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; };
+  $('#cSend').onclick = chatSendText;
+  $('#cCam').onclick = () => $('#chatCam').click();
+  $('#cPhoto').onclick = () => $('#chatPhoto').click();
+  $('#cFile').onclick = () => $('#chatFile').click();
+  $('#clist').onscroll = (e) => { const l = e.target; chat.stick = l.scrollHeight - l.scrollTop - l.clientHeight < 80; };
+  chat.stick = true; chat.unread = 0; renderNav(); renderChatList(true);
+  ta.dispatchEvent(new Event('input'));
+}
+function renderChatList(force) {
+  const l = $('#clist'); if (!l) return;
+  let day = '';
+  const html = chat.msgs.length || chat.pending.length
+    ? chat.msgs.map((m) => { const d = new Date(m.time).toDateString(); const sep = d !== day ? `<div class="day">${esc(dayStr(m.time))}</div>` : ''; day = d; return sep + bubble(m); }).join('') + chat.pending.map(pendingBubble).join('')
+    : `<div class="empty" style="margin:auto">${t('chatEmpty')}</div>`;
+  if (!force && l.dataset.h === html) return;
+  l.dataset.h = html; l.innerHTML = html;
+  l.querySelectorAll('[data-ov]').forEach((b) => b.onclick = () => openChatFile(b.dataset.ov));
+  l.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => copyText(chat.msgs.find((m) => m.id === b.dataset.cp)?.text || ''));
+  l.querySelectorAll('[data-retry]').forEach((b) => b.onclick = () => { const p = chat.pending.find((x) => x.id === b.dataset.retry); chat.pending = chat.pending.filter((x) => x !== p); chatSendFiles([p.q.file]); });
+  l.querySelectorAll('img.m').forEach((im) => im.addEventListener('load', () => { if (chat.stick) l.scrollTop = l.scrollHeight; }));
+  if (force || chat.stick) l.scrollTop = l.scrollHeight;
+}
+function mergeMsgs(list) {
+  let fresh = 0;
+  for (const m of list) {
+    if (chat.msgs.some((x) => x.id === m.id)) continue;
+    chat.msgs.push(m); if (m.from === 'pc') fresh++;
+    chat.since = Math.max(chat.since, m.time);
+  }
+  chat.msgs.sort((a, b) => a.time - b.time);
+  return fresh;
+}
+async function loadChat() {
+  try {
+    const r = await api('/api/chat/messages?since=' + chat.since);
+    if (!r.ok) return;
+    const data = await r.json();
+    const fresh = mergeMsgs(data.messages);
+    notifyFresh(fresh, data.messages.filter((m) => m.from === 'pc').slice(-1)[0]);
+  } catch { /* offline */ }
+}
+function notifyFresh(n, last) {
+  if (!n) return;
+  if (tab === 'chat') { renderChatList(); return; }
+  chat.unread += n; renderNav(); buzz(20);
+  if (last) toast(t('newMsg') + ': ' + (last.kind === 'text' ? last.text.slice(0, 60) : last.file.name));
+}
+function openEvents() {
+  if (chat.es || !window.EventSource || !token) return;
+  const es = chat.es = new EventSource('/api/chat/events?token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    const fresh = mergeMsgs([m]);
+    notifyFresh(fresh, m);
+  };
+  es.onopen = () => loadChat();
+}
+async function chatSendText() {
+  const ta = $('#ct'); const text = ta.value.trim(); if (!text) return;
+  ta.value = ''; chat.draft = ''; ta.style.height = 'auto'; chat.stick = true;
+  try {
+    const r = await api('/api/chat/send', { method: 'POST', body: JSON.stringify({ text }) });
+    if (!r.ok) throw new Error(String(r.status));
+    mergeMsgs([await r.json()]); renderChatList(true); buzz(10);
+  } catch { ta.value = text; chat.draft = text; toast(t('unreachable')); }
+}
+async function chatSendFiles(files) {
+  const items = [...files].map((f) => ({ id: 'p' + Math.random().toString(36).slice(2), q: { file: f, status: 'wait', pct: 0 } }));
+  if (!items.length) return;
+  chat.pending.push(...items); chat.stick = true; renderChatList(true);
+  try {
+    const r = await api('/api/offer', { method: 'POST', body: JSON.stringify({ chat: true, files: items.map((i) => ({ name: i.q.file.name, size: i.q.file.size })) }) });
+    if (r.status === 507) throw new Error(t('noSpace'));
+    if (!r.ok) throw new Error(t('failed'));
+    const offer = await r.json();
+    let status = offer.status;
+    for (let i = 0; status === 'pending' && i < 180; i++) { await sleep(700); status = (await (await api('/api/offer/status?id=' + offer.offerId)).json()).status; }
+    if (status !== 'accepted') throw new Error(status === 'denied' ? t('declined') : t('expired'));
+    for (const it of items) await upload(offer.offerId, it.q);
+  } catch (e) {
+    items.forEach((it) => { if (it.q.status === 'wait') { it.q.status = 'err'; it.q.error = e.name === 'TypeError' ? t('unreachable') : e.message; } });
+  }
+  await loadChat();
+  chat.pending = chat.pending.filter((p) => p.q.status !== 'done');
+  renderChatList(true);
+  if (!chat.pending.length) buzz(15);
+}
+for (const id of ['chatPhoto', 'chatCam', 'chatFile']) $('#' + id).onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; chatSendFiles(f); };
+
+// ---------- viewer: opens files inside the page so the chat is never left ----------
+const viewer = { open: false };
+const MIMES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', pdf: 'application/pdf', txt: 'text/plain' };
+const mimeOf = (n) => MIMES[(n.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+const withToken = (u) => u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
+const BIG_FILE = 250 * 1024 * 1024; // above this we do not hold the file in memory; the browser downloads it instead
+
+function openChatFile(id) {
+  const m = chat.msgs.find((x) => x.id === id); if (!m) return;
+  openViewer({ name: m.file.name, size: m.file.size, url: `/api/chat/file/${id}?inline=1`, dlUrl: `/api/chat/file/${id}` });
+}
+function openOutboxFile(id) {
+  const o = outbox.find((x) => x.id === id); if (!o) return;
+  openViewer({ name: o.name, size: o.size, url: `/api/download/${id}?inline=1`, dlUrl: `/api/download/${id}`, ack: () => api('/api/outbox/ack', { method: 'POST', body: JSON.stringify({ id }) }) });
+}
+function openViewer(v) {
+  try { viewer.ctl && viewer.ctl.abort(); } catch {}
+  Object.assign(viewer, { open: true, file: null, ready: false, pct: 0, err: false, ack: null, ctl: null }, v);
+  viewer.kind = isImg(v.name) ? 'img' : isVid(v.name) ? 'vid' : 'file';
+  $('#vbody').innerHTML = viewer.kind === 'img' ? `<img src="${withToken(v.url)}" alt="">`
+    : viewer.kind === 'vid' ? `<video src="${withToken(v.url)}" controls playsinline preload="metadata"></video>`
+    : `<div class="vfile">${svg('file')}<div style="margin-top:8px">${fmt(v.size)}</div></div>`;
+  $('#vname').textContent = v.name;
+  $('#vhint').textContent = viewer.kind === 'img' ? t('imgHint') : '';
+  $('#vw').hidden = false; document.body.style.overflow = 'hidden';
+  history.pushState({ v: 1 }, ''); // the system Back gesture closes the viewer instead of leaving the app
+  updateViewer();
+  if (v.size <= BIG_FILE) prefetch();
+}
+function updateViewer() {
+  const b = $('#vsave'); if (!b) return;
+  const waiting = viewer.size <= BIG_FILE && !viewer.ready && !viewer.err;
+  b.disabled = waiting;
+  b.textContent = waiting ? t('preparing', { n: Math.round(viewer.pct) }) : t('save');
+}
+// The file is loaded in the background so that Save can open the share sheet right inside the tap
+// (iOS only allows that while the tap is fresh).
+async function prefetch() {
+  const ctl = viewer.ctl = new AbortController();
+  try {
+    const r = await api(viewer.url, { signal: ctl.signal });
+    if (!r.ok) throw new Error(String(r.status));
+    const total = Number(r.headers.get('content-length')) || viewer.size;
+    const reader = r.body.getReader(); const parts = []; let got = 0, last = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      parts.push(value); got += value.length; viewer.pct = total ? (got / total) * 100 : 0;
+      const now = Date.now(); if (now - last > 150) { last = now; updateViewer(); }
+    }
+    const blob = new Blob(parts, { type: mimeOf(viewer.name) });
+    viewer.file = new File([blob], viewer.name, { type: blob.type });
+    viewer.ready = true; viewer.pct = 100;
+  } catch (e) { if (e.name === 'AbortError') return; viewer.err = true; }
+  updateViewer();
+}
+// Plain-http pages (the usual LAN address) are not a "secure context", so iPhone Safari has no Web Share
+// and ignores iframe downloads. A link with a download attribute, clicked straight from the tap, saves the
+// file to the Files app on iOS and to Downloads elsewhere.
+function downloadFallback() {
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  if (viewer.file) {
+    a.href = URL.createObjectURL(viewer.file);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } else {
+    a.href = withToken(viewer.dlUrl);
+  }
+  a.download = viewer.name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 1000);
+  toast(t('saved'));
+  const ack = viewer.ack; viewer.ack = null;
+  if (ack) ack().then(() => pollOutbox()).catch(() => {});
+}
+function afterSave() {
+  toast(t('saved'));
+  const ack = viewer.ack; viewer.ack = null;
+  if (ack) ack().then(() => pollOutbox()).catch(() => {});
+}
+$('#vsave').onclick = () => {
+  const f = viewer.file;
+  if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+    navigator.share({ files: [f] }).then(afterSave, (e) => { if (!e || e.name !== 'AbortError') downloadFallback(); });
+  } else downloadFallback();
+};
+function closeViewer(fromPop) {
+  if (!viewer.open) return;
+  viewer.open = false;
+  try { viewer.ctl && viewer.ctl.abort(); } catch {}
+  const vid = $('#vbody').querySelector('video'); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
+  $('#vbody').innerHTML = ''; $('#vw').hidden = true; document.body.style.overflow = '';
+  if (!fromPop && history.state && history.state.v) history.back();
+}
+$('#vx').onclick = () => closeViewer(false);
+window.addEventListener('popstate', () => closeViewer(true));
+
+// ---------- receive ----------
+function renderReceive() {
+  const tokq = encodeURIComponent(token);
+  $('#main').innerHTML = `<div class="card"><h1>${t('receiveTitle')}</h1>${outbox.length ? `<div class="note">${t('viewHint')}</div>` : ''}
+    ${outbox.length ? outbox.map((o) => `<div class="item"><div class="thumb">${isImg(o.name) ? `<img loading="lazy" src="/api/download/${o.id}?inline=1&token=${tokq}" alt="">` : svg('file')}</div>
+      <div class="grow"><div class="name">${esc(o.name)}</div><div class="meta">${fmt(o.size)}</div></div>
+      <button class="btn sm primary" data-ov="${o.id}">${t('save')}</button></div>`).join('')
+      : `<div class="empty">${t('receiveEmpty')}</div>`}</div>`;
+  $('#main').querySelectorAll('[data-ov]').forEach((b) => b.onclick = () => openOutboxFile(b.dataset.ov));
+}
+async function pollOutbox() {
+  try {
+    const r = await api('/api/outbox');
+    if (r.status === 401) { token = null; store.set('lf_token', null); return viewConnect(t('expired')); }
+    const data = await r.json();
+    const same = JSON.stringify(data.files) === JSON.stringify(outbox);
+    outbox = data.files; setState(true);
+    if (!same && token) { renderNav(); if (tab === 'receive') renderReceive(); }
+  } catch { setState(false); }
+}
+
+let timer = null;
+async function start() {
+  $('#pcname').textContent = pcName;
+  try {
+    const r = await api('/api/me');
+    if (r.status === 401) { token = null; store.set('lf_token', null); return viewConnect(); }
+    pcName = (await r.json()).name; store.set('lf_pc', pcName);
+  } catch { setState(false); $('#main').innerHTML = `<div class="card"><p class="err">${t('unreachable')}</p><button class="btn" onclick="location.reload()">${t('retry')}</button></div>`; return; }
+  setState(true); render(); pollOutbox(); loadChat(); openEvents();
+  clearInterval(timer); timer = setInterval(() => { if (token && !document.hidden) pollOutbox(); }, 3000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token) { loadChat(); if (chat.es && chat.es.readyState === 2) { chat.es = null; openEvents(); } } });
+token ? start() : viewConnect();
+</script>
+</body>
+</html>

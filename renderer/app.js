@@ -1,0 +1,886 @@
+'use strict';
+(() => {
+  const P = {
+    logo: '<path d="M4 8h14l-4-4"/><path d="M20 16H6l4 4"/>',
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+    download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+    activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    devices: '<rect x="2" y="5" width="14" height="10" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="18" y="9" width="4" height="9" rx="1"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+    laptop: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 20h20"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    wifi: '<path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/>',
+    shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+    down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+    clip: '<path d="m21 11.5-8.6 8.6a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15 8"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',
+    drive: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M3 13l3-8h12l3 8M7 16.5h.01"/>',
+  };
+  const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let S = null;
+  let view = 'home';
+  let renderedView = null;
+  let renderedLang = null;
+  let queue = [];
+  let target = null;
+  let addTab = 'qr';
+  let dialog = null; // {kind:'rename'|'remove', id, name}
+  let busy = {};
+  let lastModalKey = '';
+  let diag = null; // {running, disk}
+  let wizard = { step: 0, dismissed: false };
+  let chatDevice = null;
+  let chatDraft = '';
+  let chatSig = '';
+  let chatKey = '';
+  let chatStick = true;
+
+  // ---------- i18n & formatting ----------
+  let lang = 'en';
+  const t = (k, v = {}) => {
+    let s = window.I18N[lang]?.[k] ?? window.I18N.en[k] ?? k;
+    for (const [a, b] of Object.entries(v)) s = s.replaceAll(`{${a}}`, b);
+    return s;
+  };
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return `⁦${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}⁩`;
+  }
+  function fmtDur(sec) {
+    sec = Math.round(sec);
+    if (sec < 60) return `⁦${sec}s⁩`;
+    if (sec < 3600) return `⁦${Math.floor(sec / 60)}m ${sec % 60}s⁩`;
+    return `⁦${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m⁩`;
+  }
+  function ago(ts) {
+    if (!ts) return t('dev.never');
+    const diff = (ts - Date.now()) / 1000;
+    const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+    const a = Math.abs(diff);
+    if (a < 60) return rtf.format(Math.round(diff), 'second');
+    if (a < 3600) return rtf.format(Math.round(diff / 60), 'minute');
+    if (a < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
+    return rtf.format(Math.round(diff / 86400), 'day');
+  }
+  const ext = (n) => (n.includes('.') ? n.split('.').pop().toLowerCase() : '');
+  const IMG = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+  const VID = ['mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm'];
+  const kindIcon = (it) => (it.isDir ? 'folder' : IMG.includes(ext(it.name)) || ext(it.name) === 'heic' ? 'image' : VID.includes(ext(it.name)) ? 'video' : 'file');
+  function fileUrl(p) {
+    const parts = p.replace(/\\/g, '/').split('/');
+    return 'file:///' + parts.map((s, i) => (i === 0 && /^[A-Za-z]:$/.test(s) ? s : encodeURIComponent(s))).join('/');
+  }
+
+  // ---------- items shared by several views ----------
+  function allItems() {
+    const map = new Map();
+    for (const h of S.history) map.set(h.id, h);
+    for (const x of S.transfers) map.set(x.id, x);
+    return [...map.values()].sort((a, b) => (b.endedAt || b.time || b.startedAt || 0) - (a.endedAt || a.time || a.startedAt || 0));
+  }
+  const isLive = (x) => ['active', 'queued', 'waiting', 'interrupted'].includes(x.status);
+
+  function thumb(it) {
+    const base = icon(kindIcon(it));
+    if (it.path && IMG.includes(ext(it.name))) return `${base}<img src="${fileUrl(it.path)}" alt="" loading="lazy" data-fb="1">`;
+    return base;
+  }
+
+  function emptyState(ic, text, action = '') {
+    return `<div class="empty"><div class="ring">${icon(ic, '')}</div><div>${esc(text)}</div>${action ? `<div style="margin-top:12px">${action}</div>` : ''}</div>`;
+  }
+
+  function transferRow(x) {
+    const live = isLive(x);
+    const pct = x.size ? Math.min(100, (x.done / x.size) * 100) : (x.status === 'done' ? 100 : 0);
+    const who = x.direction === 'in' ? t('xfer.from', { name: esc(x.peerName) }) : t('xfer.to', { name: esc(x.peerName) });
+    const cls = x.status === 'done' ? 'ok' : x.status === 'error' ? 'err' : '';
+    const chipCls = x.status === 'done' ? 'ok' : x.status === 'error' ? 'err' : x.status === 'canceled' ? 'off' : x.status === 'interrupted' ? 'warn' : '';
+    let detail = '';
+    if (x.status === 'interrupted') {
+      detail = t('xfer.of', { a: fmtBytes(x.done), b: fmtBytes(x.size) });
+    } else if (x.status === 'active') {
+      detail = `${t('xfer.of', { a: fmtBytes(x.done), b: fmtBytes(x.size) })} · ${fmtBytes(x.speed)}/s${x.eta != null ? ' · ' + t('xfer.left', { x: fmtDur(x.eta) }) : ''}`;
+    } else if (x.status === 'error') {
+      detail = esc(x.error || '');
+    } else {
+      detail = `${fmtBytes(x.size)}`;
+    }
+    const actions = [];
+    if (live) actions.push(`<button class="btn sm" data-act="cancel-xfer" data-id="${x.id}">${icon('x')}${t('xfer.cancel')}</button>`);
+    if (!live && x.canRetry && ['error', 'canceled'].includes(x.status)) actions.push(`<button class="btn sm" data-act="retry-xfer" data-id="${x.id}">${icon('refresh')}${t('xfer.retry')}</button>`);
+    if (x.status === 'done' && x.direction === 'in') actions.push(`<button class="btn sm ghost" data-act="show-item" data-path="${esc(x.savedPath || '')}">${icon('folder')}${t('recv.show')}</button>`);
+    return `<div class="item">
+      <div class="avatar ${cls}">${icon(x.direction === 'in' ? 'down' : 'up')}</div>
+      <div class="grow">
+        <div class="row"><div class="title ellipsis grow">${esc(x.name)}</div><span class="chip ${chipCls}">${t('xfer.status.' + x.status)}</span></div>
+        <div class="muted small ellipsis">${t(x.direction === 'in' ? 'xfer.in' : 'xfer.out')} ${who}${x.time || x.endedAt ? ' · ' + ago(x.endedAt || x.time) : ''}</div>
+        ${live ? `<div class="progress ${x.status === 'active' ? '' : 'stripe'}" style="margin:8px 0 4px"><i style="width:${x.status === 'active' || x.status === 'interrupted' ? pct : 100}%"></i></div>` : ''}
+        <div class="muted small ellipsis">${detail}</div>
+      </div>
+      <div class="row">${actions.join('')}</div>
+    </div>`;
+  }
+
+  // ---------- views ----------
+  function qrCard() {
+    if (!S.qr) return `<div class="note warn">${esc(t('home.noNetwork'))}</div>`;
+    const sel = S.addresses.length > 1
+      ? `<select data-change="qr-address">${S.addresses.map((a) => `<option value="${a.address}" ${a.address === S.qrAddress ? 'selected' : ''}>${esc(a.iface)} · ${a.address}</option>`).join('')}</select>`
+      : '';
+    return `<div class="qr-wrap">
+      <div class="qr"><img src="${S.qr}" alt="QR"></div>
+      <div class="grow">
+        <div class="muted small">${t('home.code')}</div>
+        <div class="code mono">${S.code}</div>
+        <div style="margin:8px 0 14px"><button class="btn sm" data-act="new-code">${icon('refresh')}${t('home.newCode')}</button></div>
+        <div class="muted small">${t('home.network')}</div>
+        ${sel}
+        <div class="mono small" style="margin-top:6px;user-select:text">${esc(S.address)}</div>
+      </div>
+    </div>
+    <ol class="steps"><li>${t('home.step1')}</li><li>${t('home.step2')}</li><li>${t('home.step3')}</li></ol>`;
+  }
+
+  function deviceRow(d, extra = '') {
+    const peer = d.role === 'peer';
+    return `<div class="item">
+      <div class="avatar">${icon(peer ? 'laptop' : 'phone')}</div>
+      <div class="grow"><div class="title ellipsis">${esc(d.name)}</div>
+        <div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')}</div></div>
+      ${extra}</div>`;
+  }
+
+  function viewHome() {
+    const trusted = S.devices;
+    const live = S.transfers.filter(isLive);
+    const recent = [...live, ...allItems().filter((x) => !isLive(x))].slice(0, 5);
+    const d = S.disk;
+    const used = d ? ((d.total - d.free) / d.total) * 100 : 0;
+    return `
+      ${S.health && ['missing', 'blocked'].includes(S.health.firewall) ? `<div class="card banner" style="margin-bottom:18px"><div class="row wrap">
+        <div class="avatar warn">${icon('shield')}</div>
+        <div class="grow"><div class="title">${t('health.title')}</div><div class="muted small">${t('health.body')}</div></div>
+        <button class="btn primary sm" data-act="diag-fix">${icon('shield')}${t('health.fix')}</button>
+        <button class="btn sm" data-act="diag-open">${t('health.check')}</button></div></div>` : ''}
+      ${S.update && S.update.status === 'downloaded' ? `<div class="card banner upd" style="margin-bottom:18px"><div class="row wrap">
+        <div class="avatar">${icon('refresh')}</div>
+        <div class="grow"><div class="title">${t('upd.banner', { v: esc(S.update.version || '') })}</div><div class="muted small">${t('upd.bannerBody')}</div></div>
+        <button class="btn primary sm" data-act="upd-install">${icon('refresh')}${t('upd.install')}</button></div></div>` : ''}
+      <div class="card hero" style="margin-bottom:18px">
+        <div class="row wrap">
+          <div class="grow">
+            <div class="row" style="margin-bottom:8px"><span class="chip">${icon('wifi')} ${S.addresses.length ? t('home.ready') : t('home.noNetwork')}</span></div>
+            <h2>${esc(S.settings.deviceName)}</h2>
+            <p>${esc(t('tagline'))}</p>
+          </div>
+          <button class="btn primary" data-act="nav" data-view="send">${icon('send')}${t('home.sendFiles')}</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="stack">
+          <div class="card"><h2>${t('home.pairTitle')}</h2>${qrCard()}</div>
+          <div class="drop">${icon('download')}<div style="margin-top:6px"><strong>${t('home.drop')}</strong></div></div>
+        </div>
+        <div class="stack">
+          <div class="card"><h2>${t('home.nearby')}</h2>
+            ${trusted.length || S.peers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, `<button class="btn sm" data-act="send-to" data-id="${dv.id}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}</div>` : emptyState('phone', t('home.nearbyEmpty'))}
+          </div>
+          <div class="card"><h2>${t('home.storage')}</h2>
+            ${d ? `<div class="row" style="margin-bottom:8px">${icon('drive')}<div class="grow small muted">${t('home.freeOf', { free: fmtBytes(d.free), total: fmtBytes(d.total) })}</div></div><div class="progress"><i style="width:${used}%"></i></div>` : ''}
+            <div class="muted small ellipsis mono" style="margin-top:10px">${t('home.saveTo', { path: esc(S.settings.downloadDir) })}</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:18px">
+        <div class="row"><h2 class="grow" style="margin:0">${t('home.recent')}</h2><button class="btn sm ghost" data-act="nav" data-view="transfers">${t('home.viewAll')}</button></div>
+        ${recent.length ? `<div class="list">${recent.map(transferRow).join('')}</div>` : emptyState('activity', t('home.recentEmpty'))}
+      </div>`;
+  }
+
+  function targets() {
+    return S.devices.map((d) => ({ ...d, label: d.role === 'peer' ? t('dev.computer') : t('dev.phone') }));
+  }
+
+  function viewSend() {
+    const tg = targets();
+    if (!target || !tg.find((x) => x.id === target)) target = tg.length === 1 ? tg[0].id : null;
+    const sel = tg.find((x) => x.id === target);
+    const total = queue.reduce((a, q) => a + q.size, 0);
+    const count = queue.length;
+    const out = S.outbox;
+    return `
+      <h1>${t('send.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <div class="grid2">
+        <div class="stack">
+          <div class="card">
+            <div class="row wrap" style="margin-bottom:12px">
+              <button class="btn primary" data-act="pick-files">${icon('plus')}${t('send.addFiles')}</button>
+              <button class="btn" data-act="pick-dirs">${icon('folder')}${t('send.addFolder')}</button>
+              <div class="grow"></div>
+              ${count ? `<button class="btn sm ghost" data-act="clear-queue">${t('send.clear')}</button>` : ''}
+            </div>
+            ${count ? `<div class="list">${queue.map((q, i) => `<div class="item">
+                <div class="avatar">${thumb(q)}</div>
+                <div class="grow"><div class="title ellipsis">${esc(q.name)}</div>
+                  <div class="muted small">${q.isDir ? t('send.folderMeta', { n: q.count }) : (ext(q.name) || 'file').toUpperCase()} · ${fmtBytes(q.size)}</div></div>
+                <button class="btn sm ghost" data-act="remove-queue" data-id="${i}" aria-label="${t('common.remove')}">${icon('x')}</button></div>`).join('')}</div>`
+              : `<div class="drop">${icon('download')}<div style="margin-top:6px"><strong>${t('send.dropHere')}</strong></div><div class="small">${t('send.dropSub')}</div></div>`}
+          </div>
+          <div class="card"><h2>${t('send.waiting')}</h2>
+            ${out.length ? `<div class="list">${out.map((o) => `<div class="item"><div class="avatar">${icon('file')}</div>
+              <div class="grow"><div class="title ellipsis">${esc(o.name)}</div><div class="muted small">${fmtBytes(o.size)}</div></div>
+              <button class="btn sm ghost" data-act="remove-outbox" data-id="${o.id}">${icon('x')}</button></div>`).join('')}</div>` : `<div class="muted small">${t('send.waitingEmpty')}</div>`}
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card"><h2>${t('send.to')}</h2>
+            ${tg.length ? tg.map((d) => `<button class="target ${d.id === target ? 'sel' : ''}" data-act="pick-target" data-id="${d.id}">
+              <div class="avatar">${icon(d.role === 'peer' ? 'laptop' : 'phone')}</div>
+              <div class="grow"><div class="title ellipsis">${esc(d.name)}</div><div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${d.label}</div></div>
+              ${d.id === target ? icon('check') : ''}</button>`).join('')
+              : emptyState('devices', t('send.noTargets'), `<button class="btn primary" data-act="nav" data-view="devices">${t('send.pairNow')}</button>`)}
+            ${sel ? `<div class="note" style="margin-top:6px">${t(sel.role === 'peer' ? 'send.peerHint' : 'send.phoneHint')}</div>` : ''}
+          </div>
+          <div class="card">
+            <div class="row"><div class="grow"><div class="title">${count ? t('send.total', { n: count, size: fmtBytes(total) }) : '—'}</div>
+              <div class="muted small">${sel ? esc(sel.name) : t('send.pickTarget')}</div></div>
+              <button class="btn primary" data-act="do-send" ${count && sel && !busy.send ? '' : 'disabled'}>${icon('send')}${t('send.button')}</button></div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function viewReceive() {
+    const recent = allItems().filter((x) => x.direction === 'in' && x.status === 'done').slice(0, 8);
+    return `
+      <h1>${t('recv.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <div class="grid2">
+        <div class="stack">
+          <div class="card"><h2>${t('recv.saveFolder')}</h2>
+            <div class="row"><div class="avatar">${icon('folder')}</div><div class="grow mono ellipsis" title="${esc(S.settings.downloadDir)}">${esc(S.settings.downloadDir)}</div></div>
+            <div class="row wrap" style="margin-top:14px">
+              <button class="btn" data-act="change-folder">${t('recv.change')}</button>
+              <button class="btn" data-act="open-folder">${icon('folder')}${t('recv.open')}</button></div>
+          </div>
+          <div class="card"><div class="row"><div class="grow"><div class="title">${t('recv.auto')}</div><div class="muted small">${t('recv.autoHint')}</div></div>
+            <label class="switch"><input type="checkbox" data-set="autoAcceptTrusted" ${S.settings.autoAcceptTrusted ? 'checked' : ''}><span></span></label></div></div>
+        </div>
+        <div class="stack">
+          <div class="card"><h2>${t('recv.incoming')}</h2>
+            ${S.offers.length ? S.offers.map((o) => `<div class="item"><div class="avatar">${icon('download')}</div>
+              <div class="grow"><div class="title">${t('recv.wants', { name: esc(o.deviceName), n: o.count, size: fmtBytes(o.total) })}</div><div class="muted small ellipsis">${o.names.map(esc).join(', ')}</div></div>
+              <button class="btn sm primary" data-act="offer-yes" data-id="${o.id}">${t('recv.accept')}</button>
+              <button class="btn sm" data-act="offer-no" data-id="${o.id}">${t('recv.decline')}</button></div>`).join('')
+              : `<div class="muted">${t('recv.waiting')}</div>`}
+          </div>
+          <div class="card"><h2>${t('recv.recent')}</h2>
+            ${recent.length ? `<div class="list">${recent.map(transferRow).join('')}</div>` : `<div class="muted small">${t('home.recentEmpty')}</div>`}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function viewTransfers() {
+    const items = allItems();
+    const live = items.filter(isLive);
+    const done = items.filter((x) => !isLive(x));
+    return `
+      <div class="row wrap"><div class="grow"><h1>${t('xfer.title')}</h1><p class="sub">${t('xfer.pauseNote')}</p></div>
+        <button class="btn" data-act="clear-xfer">${icon('trash')}${t('xfer.clear')}</button></div>
+      <div class="stack">
+        <div class="card"><h2>${t('xfer.active')}</h2>${live.length ? `<div class="list">${live.map(transferRow).join('')}</div>` : emptyState('activity', t('xfer.none'))}</div>
+        <div class="card"><div class="row"><h2 class="grow" style="margin:0">${t('xfer.history')}</h2><button class="btn sm ghost" data-act="clear-history">${t('xfer.clearHistory')}</button></div>
+          ${done.length ? `<div class="list">${done.slice(0, 100).map(transferRow).join('')}</div>` : `<div class="muted small" style="margin-top:8px">${t('xfer.historyEmpty')}</div>`}</div>
+        <div class="card"><h2>${t('xfer.errors')}</h2>
+          ${S.log.length ? `<div class="list">${S.log.map((l) => `<div class="item"><span class="chip err">${new Date(l.time).toLocaleTimeString(lang)}</span><div class="grow small ellipsis" title="${esc(l.msg)}">${esc(l.msg)}</div></div>`).join('')}</div>` : `<div class="muted small">${t('xfer.noErrors')}</div>`}</div>
+      </div>`;
+  }
+
+  function addPanel() {
+    const tabs = ['qr', 'manual', 'hotspot', 'usb'];
+    let body = '';
+    if (addTab === 'qr') body = qrCard();
+    if (addTab === 'manual') {
+      body = `<div class="note">${t('dev.manualIphone')}<div class="mono" style="margin-top:6px;font-weight:700;user-select:text">${esc(S.address || '—')}</div>
+        <div class="mono code" style="font-size:22px;letter-spacing:4px;margin-top:4px">${S.code}</div></div>
+        <h2 style="margin-top:18px">${t('dev.manualPc')}</h2>
+        <div class="row wrap">
+          <input type="text" id="m-ip" placeholder="${t('dev.ip')}" style="width:160px" inputmode="decimal">
+          <input type="number" id="m-port" value="${S.port}" style="width:90px" aria-label="${t('dev.port')}">
+          <input type="text" id="m-code" placeholder="${t('home.code')}" style="width:120px" maxlength="6" inputmode="numeric">
+          <button class="btn primary" data-act="manual-connect" ${busy.manual ? 'disabled' : ''}>${icon('wifi')}${busy.manual ? t('dev.pairing') : t('dev.connect')}</button>
+        </div>`;
+    }
+    if (addTab === 'hotspot') {
+      body = `<p style="margin-top:0">${t('dev.hotspotIntro')}</p><ul class="plain"><li>${t('dev.hotspotA')}</li><li>${t('dev.hotspotB')}</li><li>${t('dev.hotspotC')}</li></ul>
+        <div style="margin-top:14px"><button class="btn" data-act="open-hotspot">${icon('wifi')}${t('dev.hotspotOpen')}</button></div>`;
+    }
+    if (addTab === 'usb') {
+      body = `<div class="note warn">${t('dev.usbBody')}</div><ul class="plain"><li>${t('dev.usbList1')}</li><li>${t('dev.usbList2')}</li><li>${t('dev.usbList3')}</li></ul>`;
+    }
+    return `<div class="card"><h2>${t('dev.add')}</h2>
+      <div class="tabs" role="tablist">${tabs.map((k) => `<button class="tab ${k === addTab ? 'active' : ''}" role="tab" data-act="add-tab" data-id="${k}">${t('dev.tab.' + k)}</button>`).join('')}</div>${body}</div>`;
+  }
+
+  function diagItem(status, text, extra = '') {
+    const ic = status === 'ok' ? 'check' : status === 'warn' ? 'shield' : 'x';
+    return `<div class="item"><div class="avatar ${status === 'ok' ? 'ok' : status === 'warn' ? 'warn' : 'err'}">${icon(ic)}</div><div class="grow small">${text}</div>${extra}</div>`;
+  }
+
+  function diagCard() {
+    let body = `<p class="muted small" style="margin:0 0 12px">${t('diag.intro')}</p>`;
+    if (diag && !diag.running) {
+      const h = S.health || {};
+      const cat = h.category ? t('cat.' + h.category) : '';
+      const net = S.addresses.find((a) => a.address === S.qrAddress);
+      const items = [];
+      items.push(net ? diagItem('ok', t('diag.network.ok', { iface: esc(net.iface), addr: net.address })) : diagItem('fail', t('diag.network.fail')));
+      const fw = h.firewall || 'unknown';
+      const fixBtn = fw === 'missing' || fw === 'blocked' ? `<button class="btn sm primary" data-act="diag-fix">${t('diag.fix')}</button>` : '';
+      items.push(diagItem(fw === 'ok' ? 'ok' : fw === 'unknown' ? 'warn' : 'fail', t('diag.firewall.' + fw, { cat }), fixBtn));
+      if (h.category === 'public') items.push(diagItem('warn', t('diag.publicHint'), `<button class="btn sm" data-act="open-network">${t('diag.openNetwork')}</button>`));
+      items.push(S.port === 53318 ? diagItem('ok', t('diag.port.ok', { port: S.port })) : diagItem('warn', t('diag.port.warn', { port: S.port })));
+      const free = diag.disk ? diag.disk.free : null;
+      if (free != null) items.push(free > 1024 ** 3 ? diagItem('ok', t('diag.disk.ok', { free: fmtBytes(free) })) : diagItem('warn', t('diag.disk.warn', { free: fmtBytes(free) })));
+      body += `<div class="list">${items.join('')}</div>`;
+    }
+    return `<div class="card"><h2>${t('diag.title')}</h2>${body}
+      <div style="margin-top:12px"><button class="btn" data-act="diag-run" ${diag?.running ? 'disabled' : ''}>${icon('refresh')}${diag?.running ? t('diag.running') : t('diag.run')}</button></div></div>`;
+  }
+
+  function viewDevices() {
+    const trustedIds = new Set(S.devices.map((d) => d.id));
+    const nearby = S.peers.filter((p) => !trustedIds.has(p.id));
+    return `
+      <h1>${t('dev.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <div class="grid2">
+        <div class="stack">
+          <div class="card"><h2>${t('dev.trusted')}</h2>
+            ${S.devices.length ? `<div class="list">${S.devices.map((d) => `<div class="item">
+              <div class="avatar">${icon(d.role === 'peer' ? 'laptop' : 'phone')}</div>
+              <div class="grow"><div class="title ellipsis">${esc(d.name)}</div>
+                <div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')} · ${t('dev.lastSeen', { t: ago(d.lastSeen) })}</div>
+                <div class="muted small mono">${esc(d.address || '')}</div></div>
+              <button class="btn sm ghost" data-act="send-to" data-id="${d.id}" title="${t('dev.sendTo')}">${icon('send')}</button>
+              <button class="btn sm ghost" data-act="rename-dev" data-id="${d.id}" title="${t('dev.rename')}">${icon('edit')}</button>
+              <button class="btn sm ghost danger" data-act="remove-dev" data-id="${d.id}" title="${t('dev.remove')}">${icon('trash')}</button></div>`).join('')}</div>` : emptyState('shield', t('dev.none'))}
+          </div>
+          <div class="card"><h2>${t('dev.nearby')}</h2>
+            ${nearby.length ? nearby.map((p) => `<div class="item"><div class="avatar">${icon('laptop')}</div>
+              <div class="grow"><div class="title ellipsis">${esc(p.name)}</div><div class="muted small mono">${esc(p.address)}:${p.port}</div></div>
+              <input type="text" id="code-${p.id}" placeholder="${t('home.code')}" maxlength="6" style="width:96px" inputmode="numeric" aria-label="${t('dev.codeLabel')}">
+              <button class="btn sm primary" data-act="pair-peer" data-id="${p.id}" ${busy['p' + p.id] ? 'disabled' : ''}>${busy['p' + p.id] ? '…' : t('dev.pair')}</button></div>`).join('')
+              : `<div class="muted small">${t('dev.nearbyEmpty')}</div>`}
+          </div>
+        </div>
+        <div class="stack">${addPanel()}${diagCard()}</div>
+      </div>`;
+  }
+
+  function viewSettings() {
+    const s = S.settings;
+    const sw = (key, checked) => `<label class="switch"><input type="checkbox" data-set="${key}" ${checked ? 'checked' : ''}><span></span></label>`;
+    const sel = (key, val, opts) => `<select data-set="${key}">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    return `
+      <h1>${t('set.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <div class="stack">
+        <div class="card"><h2>${t('set.device')}</h2>
+          <div class="field"><div>${t('set.deviceName')}</div><input type="text" data-set-text="deviceName" value="${esc(s.deviceName)}" maxlength="40"></div>
+          <div class="field"><div>${t('set.folder')}</div><div class="row"><div class="grow mono ellipsis small" title="${esc(s.downloadDir)}">${esc(s.downloadDir)}</div><button class="btn sm" data-act="change-folder">${t('recv.change')}</button><button class="btn sm" data-act="open-folder">${icon('folder')}</button></div></div>
+          <div class="field"><div>${t('set.startup')}<div class="hint">${t('set.startupHint')}</div></div>${sw('launchAtStartup', s.launchAtStartup)}</div>
+          <div class="field"><div>${t('set.notifications')}</div>${sw('notifications', s.notifications)}</div>
+          <div class="field"><div>${t('set.saveHistory')}</div>${sw('saveHistory', s.saveHistory)}</div>
+        </div>
+        <div class="card"><h2>${t('set.appearance')}</h2>
+          <div class="field"><div>${t('set.language')}</div>${sel('language', s.language, [['auto', t('set.lang.auto')], ['ar', 'العربية'], ['en', 'English']])}</div>
+          <div class="field"><div>${t('set.theme')}</div>${sel('theme', s.theme, [['system', t('set.theme.system')], ['light', t('set.theme.light')], ['dark', t('set.theme.dark')]])}</div>
+        </div>
+        <div class="card"><h2>${t('set.security')}</h2>
+          <div class="field"><div>${t('recv.auto')}<div class="hint">${t('recv.autoHint')}</div></div>${sw('autoAcceptTrusted', s.autoAcceptTrusted)}</div>
+          <div class="field"><div>${t('set.chatAuto')}<div class="hint">${t('set.chatAutoHint')}</div></div>${sw('chatAutoAccept', s.chatAutoAccept)}</div>
+          <div class="note" style="margin-top:8px">${icon('shield')} ${t('set.securityNote')}</div>
+          <div class="note warn" style="margin-top:10px">${t('set.firewall')}<div style="margin-top:8px"><button class="btn sm" data-act="open-firewall">${t('set.firewallOpen')}</button></div></div>
+        </div>
+        <div class="card"><h2>${t('upd.title')}</h2>
+          <div class="field"><div>${t('upd.address')}<div class="hint">${t('upd.hint')}</div></div><input type="text" data-set-text="updateUrl" value="${esc(s.updateUrl)}" placeholder="${t('upd.placeholder')}" spellcheck="false" dir="ltr"></div>
+          <div class="field"><div>${t('upd.auto')}<div class="hint">${t('upd.autoHint')}</div></div>${sw('autoUpdate', s.autoUpdate)}</div>
+          <div class="row wrap" style="margin-top:10px"><div class="grow small">${updateStatusText()}<div class="muted small">${t('upd.current', { v: S.version })}</div></div>
+            ${S.update?.status === 'downloaded' ? `<button class="btn primary" data-act="upd-install">${icon('refresh')}${t('upd.install')}</button>` : `<button class="btn" data-act="upd-check" ${['checking', 'downloading'].includes(S.update?.status) ? 'disabled' : ''}>${icon('refresh')}${t('upd.check')}</button>`}</div>
+          ${S.update?.status === 'downloading' ? `<div class="progress" style="margin-top:10px"><i style="width:${S.update.percent || 0}%"></i></div>` : ''}
+          <div class="note warn" style="margin-top:12px">${t('upd.note')}</div>
+        </div>
+        <div class="card"><h2>${t('set.welcome')}</h2><button class="btn" data-act="show-welcome">${t('set.showWelcome')}</button></div>
+        <div class="card"><h2>${t('set.about')}</h2>
+          <div class="row"><div class="brand-mark" style="color:#fff">${icon('logo')}</div><div><div class="title">LocalFlow</div>
+            <div class="muted small">${t('set.version', { v: S.version })} · ${t('set.port', { p: S.port })}</div><div class="muted small">${esc(t('tagline'))}</div></div></div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- chat ----------
+  const chatDevices = () => S.devices.filter((d) => d.role === 'client');
+  const unreadTotal = () => Object.values(S.chatUnread || {}).reduce((x, y) => x + y, 0);
+  const hhmm = (ts) => new Date(ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  const dayLabel = (ts) => new Date(ts).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' });
+  const linkify = (escaped) => escaped.replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="#" data-act="open-url" data-url="${u}">${u}</a>`);
+  const chatMessages = () => S.chat.filter((m) => m.deviceId === chatDevice).sort((x, y) => x.time - y.time);
+
+  function msgHtml(m) {
+    const mine = m.from === 'pc';
+    let body = '';
+    if (m.kind === 'text') body = `<div class="mtext" dir="auto">${linkify(esc(m.text))}</div>`;
+    else {
+      const isImg = IMG.includes(ext(m.file.name));
+      body = isImg
+        ? `<img class="mimg" src="${fileUrl(m.file.path)}" alt="${esc(m.file.name)}" data-act="lightbox" data-path="${esc(m.file.path)}" data-fb="1">`
+        : '';
+      body += `<div class="mfile"><span class="avatar">${icon(kindIcon({ name: m.file.name }))}</span><span class="grow"><span class="title ellipsis" style="display:block">${esc(m.file.name)}</span><span class="muted small">${fmtBytes(m.file.size)}</span></span>
+        <button class="btn sm ghost" data-act="show-item" data-path="${esc(m.file.path)}" title="${t('recv.show')}">${icon('folder')}</button></div>`;
+    }
+    const tools = (m.kind === 'text' ? `<button class="mtool" data-act="chat-copy" data-id="${m.id}" title="${t('chat.copy')}">${icon('copy')}</button>` : '')
+      + `<button class="mtool" data-act="chat-del" data-id="${m.id}" title="${t('chat.delete')}">${icon('trash')}</button>`;
+    return `<div class="msg ${mine ? 'mine' : ''}"><div class="bubble">${body}<div class="mmeta"><span>${hhmm(m.time)}</span><span class="mtools">${tools}</span></div></div></div>`;
+  }
+
+  function chatListHtml() {
+    const msgs = chatMessages();
+    if (!msgs.length) return `<div class="empty" style="margin:auto"><div class="ring">${icon('chat')}</div><div>${t('chat.empty')}</div></div>`;
+    let day = '';
+    return msgs.map((m) => {
+      const d = new Date(m.time).toDateString();
+      const sep = d !== day ? `<div class="daysep"><span>${esc(dayLabel(m.time))}</span></div>` : '';
+      day = d;
+      return sep + msgHtml(m);
+    }).join('');
+  }
+
+  function viewChat() {
+    const devs = chatDevices();
+    if (!devs.length) return `<h1>${t('nav.chat')}</h1><p class="sub">${t('chat.hint')}</p><div class="card">${emptyState('devices', t('chat.noDevice'), `<button class="btn primary" data-act="nav" data-view="devices">${t('send.pairNow')}</button>`)}</div>`;
+    if (!chatDevice || !devs.find((d) => d.id === chatDevice)) chatDevice = devs[0].id;
+    const dev = devs.find((d) => d.id === chatDevice);
+    chatSig = ''; // force the list to be redrawn and scrolled to the end
+    return `<div class="chat-wrap card">
+      <div class="chat-head">
+        <div class="avatar">${icon('phone')}</div>
+        <div class="grow"><div class="title ellipsis">${esc(dev.name)}</div><div class="muted small"><span class="dot ${dev.online ? 'on' : ''}"></span> ${t(dev.online ? 'dev.online' : 'dev.offline')} · ${t('chat.hint')}</div></div>
+        ${devs.length > 1 ? `<select data-change="chat-device">${devs.map((d) => `<option value="${d.id}" ${d.id === chatDevice ? 'selected' : ''}>${esc(d.name)}${S.chatUnread[d.id] ? ' (' + S.chatUnread[d.id] + ')' : ''}</option>`).join('')}</select>` : ''}
+        <button class="btn sm ghost" data-act="chat-clear" title="${t('chat.clear')}">${icon('trash')}</button>
+      </div>
+      <div id="chat-list" class="chat-list"></div>
+      <div class="chat-input">
+        <button class="btn ghost" data-act="chat-attach" title="${t('chat.attach')}" aria-label="${t('chat.attach')}">${icon('clip')}</button>
+        <textarea id="chat-input" rows="1" placeholder="${t('chat.placeholder')}" aria-label="${t('chat.placeholder')}"></textarea>
+        <button class="btn primary" data-act="chat-send">${icon('send')}${t('chat.send')}</button>
+      </div></div>`;
+  }
+
+  const chatStructKey = () => JSON.stringify([lang, S.settings.theme, chatDevice, chatDevices().map((d) => [d.id, d.name, d.online])]);
+
+  function updateChatList() {
+    const list = $('#chat-list');
+    if (!list) return;
+    const msgs = chatMessages();
+    const sig = JSON.stringify(msgs.map((m) => m.id));
+    if (sig === chatSig) return;
+    const first = chatSig === '';
+    chatSig = sig;
+    list.innerHTML = chatListHtml();
+    if (first || chatStick) list.scrollTop = list.scrollHeight;
+    if (S.chatUnread[chatDevice] && document.hasFocus()) lf.call('chat:read', chatDevice).catch(() => {});
+  }
+
+  async function chatSend() {
+    const el = $('#chat-input');
+    const text = el.value.trim();
+    if (!text || !chatDevice) return;
+    el.value = ''; chatDraft = ''; el.style.height = '';
+    chatStick = true;
+    await lf.call('chat:sendText', chatDevice, text);
+  }
+
+  async function chatSendPaths(paths) {
+    if (!paths.length || !chatDevice) return;
+    chatStick = true;
+    await lf.call('chat:sendFiles', chatDevice, paths);
+  }
+
+  function readAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1]);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(file);
+    });
+  }
+
+  document.addEventListener('paste', async (e) => {
+    if (view !== 'chat' || !chatDevice || e.target.id !== 'chat-input') return;
+    const files = [...(e.clipboardData?.files || [])];
+    if (!files.length) return; // plain text paste is handled by the textarea
+    e.preventDefault();
+    try {
+      const paths = lf.pathsFromFiles(files);
+      if (paths.length === files.length) return await chatSendPaths(paths);
+      for (const f of files) {
+        if (!f.type.startsWith('image/')) continue;
+        chatStick = true;
+        await lf.call('chat:sendImage', chatDevice, await readAsBase64(f), f.type);
+      }
+    } catch (err) { toast('error', errText(err)); }
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'chat-input') return;
+    chatDraft = e.target.value;
+    e.target.style.height = 'auto';
+    e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px';
+  });
+  document.addEventListener('scroll', (e) => {
+    if (e.target.id === 'chat-list') chatStick = e.target.scrollHeight - e.target.scrollTop - e.target.clientHeight < 80;
+  }, true);
+  document.addEventListener('load', (e) => {
+    if (e.target.classList?.contains('mimg') && chatStick) { const l = $('#chat-list'); if (l) l.scrollTop = l.scrollHeight; }
+  }, true);
+
+  const errText = (e) => {
+    const m = (e && e.message) || '';
+    return window.I18N.en['err.' + m] ? t('err.' + m) : (m || t('err.generic'));
+  };
+
+  function viewHelp() {
+    const items = Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<details class="faq" ${n === 1 ? 'open' : ''}><summary>${t('help.q' + n)}</summary><p>${t('help.a' + n)}</p></details>`).join('');
+    return `<h1>${t('help.title')}</h1><p class="sub">${t('help.sub')}</p>
+      <div class="row wrap" style="margin-bottom:16px"><button class="btn primary" data-act="show-welcome">${icon('help')}${t('help.guide')}</button><button class="btn" data-act="diag-open">${icon('shield')}${t('help.check')}</button></div>
+      <div class="card">${items}</div>`;
+  }
+
+  function updateStatusText() {
+    const u = S.update || { status: 'idle' };
+    if (u.status === 'error') {
+      const code = String(u.error || '').replace(/^update-/, '');
+      const msg = ['no-url', 'dev'].includes(code) ? t('upd.err.' + code) : t('upd.status.error', { e: esc(u.error || '') });
+      return `<span class="err-text">${msg}</span>`;
+    }
+    if (u.status === 'idle') return t(u.url ? 'upd.status.idleSet' : 'upd.status.idle');
+    if (u.status === 'downloading') return t('upd.status.downloading', { v: esc(u.version || ''), pct: Math.round(u.percent || 0) });
+    if (u.status === 'downloaded') return t('upd.status.downloaded', { v: esc(u.version || '') });
+    return t('upd.status.' + u.status) + (u.status === 'uptodate' && u.checkedAt ? ' · ' + ago(u.checkedAt) : '');
+  }
+
+  const VIEWS = { home: viewHome, send: viewSend, chat: viewChat, help: viewHelp, receive: viewReceive, transfers: viewTransfers, devices: viewDevices, settings: viewSettings };
+  const NAV = [['home', 'home'], ['send', 'send'], ['chat', 'chat'], ['receive', 'download'], ['transfers', 'activity'], ['devices', 'devices'], ['help', 'help'], ['settings', 'settings']];
+
+  // ---------- welcome wizard ----------
+  const wizardOpen = () => !S.settings.onboarded && !wizard.dismissed && S.devices.length === 0 || wizard.forced;
+  function wizardHtml() {
+    const steps = 4;
+    const h = S.health || {};
+    let body = '';
+    if (wizard.step === 0) {
+      body = `<div class="brand-mark" style="width:64px;height:64px;border-radius:18px;margin-bottom:14px">${icon('logo')}</div>
+        <h3>${t('wiz.title0')}</h3><p class="muted" style="margin:6px 0 14px">${t('wiz.body0')}</p>
+        ${['wiz.point1', 'wiz.point2', 'wiz.point3'].map((k) => `<div class="row" style="margin:8px 0"><span class="chip ok">${icon('check')}</span><span>${t(k)}</span></div>`).join('')}`;
+    } else if (wizard.step === 1) {
+      const ok = h.firewall === 'ok';
+      const need = h.firewall === 'missing' || h.firewall === 'blocked';
+      body = `<h3>${t('wiz.title1')}</h3><div class="row" style="margin:14px 0"><div class="avatar ${ok ? 'ok' : need ? 'warn' : ''}">${icon(ok ? 'check' : 'shield')}</div>
+        <div class="grow">${t(ok ? 'wiz.ok' : need ? 'wiz.fix' : 'wiz.unknown')}</div></div>
+        ${need ? `<button class="btn primary" data-act="diag-fix">${icon('shield')}${t('wiz.allow')}</button>` : ''}`;
+    } else if (wizard.step === 2) {
+      const dv = S.devices[0];
+      body = `<h3>${t('wiz.title2')}</h3>${dv ? `<div class="row" style="margin:16px 0"><div class="avatar ok">${icon('check')}</div><div class="title">${t('wiz.connected', { name: esc(dv.name) })}</div></div>`
+        : `${S.qr ? `<div class="qr-wrap" style="margin-top:12px"><div class="qr"><img src="${S.qr}" alt="QR"></div><div class="grow"><div class="muted small">${t('home.code')}</div><div class="code mono">${S.code}</div></div></div><ol class="steps"><li>${t('home.step1')}</li><li>${t('home.step2')}</li><li>${t('home.step3')}</li></ol>` : `<div class="note warn">${t('home.noNetwork')}</div>`}
+        <div class="row muted small" style="margin-top:10px"><span class="dot"></span>${t('wiz.waiting')}</div>`}`;
+    } else {
+      body = `<div class="avatar ok" style="width:56px;height:56px;margin-bottom:12px">${icon('check')}</div><h3>${t('wiz.title3')}</h3><p class="muted">${t('wiz.body3')}</p>`;
+    }
+    const dots = Array.from({ length: steps }, (_, i) => `<i style="width:${i === wizard.step ? 22 : 8}px;height:8px;border-radius:9px;background:${i === wizard.step ? 'var(--primary)' : 'var(--border)'};display:inline-block;transition:width .2s"></i>`).join(' ');
+    return `<div class="modal-bg"><div class="modal wizard" role="dialog" aria-modal="true">${body}
+      <div class="row" style="margin-top:22px"><div class="grow">${dots}</div>
+        ${wizard.step === 0 ? `<button class="btn ghost" data-act="wiz-skip">${t('wiz.skip')}</button>` : `<button class="btn ghost" data-act="wiz-back">${t('wiz.back')}</button>`}
+        ${wizard.step < steps - 1 ? `<button class="btn primary" data-act="wiz-next">${t('wiz.next')}</button>` : `<button class="btn primary" data-act="wiz-finish">${t('wiz.finish')}</button>`}
+      </div></div></div>`;
+  }
+
+  // ---------- modals ----------
+  function renderModals() {
+    const host = $('#modals') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'modals' });
+    const wiz = wizardOpen();
+    const key = JSON.stringify([S.pairRequests.map((r) => r.id), S.offers.map((o) => o.id), dialog, lang, wiz ? [wizard.step, S.health?.firewall, S.devices.length, S.qrUrl, S.settings.theme] : 0]);
+    if (key === lastModalKey) return;
+    lastModalKey = key;
+    const parts = [];
+    for (const r of S.pairRequests) {
+      parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('modal.pairTitle')}</h3>
+        <div class="row" style="margin:12px 0"><div class="avatar">${icon(r.kind === 'desktop' ? 'laptop' : 'phone')}</div><div class="title">${esc(r.name)}</div></div>
+        <p class="muted" style="margin:0">${t('modal.pairBody', { name: esc(r.name) })}</p>
+        <div class="actions"><button class="btn" data-act="pair-no" data-id="${r.id}">${t('modal.deny')}</button><button class="btn primary" data-act="pair-yes" data-id="${r.id}">${icon('check')}${t('modal.approve')}</button></div></div></div>`);
+    }
+    if (!S.pairRequests.length) {
+      for (const o of S.offers) {
+        parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('modal.incomingTitle')}</h3>
+          <p style="margin:6px 0">${t('recv.wants', { name: esc(o.deviceName), n: o.count, size: fmtBytes(o.total) })}</p>
+          <div class="muted small ellipsis">${o.names.map(esc).join(', ')}</div>
+          <div class="actions"><button class="btn" data-act="offer-no" data-id="${o.id}">${t('recv.decline')}</button><button class="btn primary" data-act="offer-yes" data-id="${o.id}">${icon('check')}${t('recv.accept')}</button></div></div></div>`);
+        break;
+      }
+    }
+    if (dialog?.kind === 'rename') {
+      parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('dev.rename')}</h3>
+        <input type="text" id="rename-input" value="${esc(dialog.name)}" maxlength="40" style="width:100%;margin-top:10px" aria-label="${t('dev.renamePrompt')}">
+        <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn primary" data-act="rename-save">${t('common.save')}</button></div></div></div>`);
+    }
+    if (dialog?.kind === 'image') {
+      parts.push(`<div class="modal-bg" data-act="dialog-close"><img class="lightbox" src="${fileUrl(dialog.path)}" alt=""></div>`);
+    }
+    if (dialog?.kind === 'clearChat') {
+      parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('chat.clear')}</h3>
+        <p class="muted">${t('chat.clearConfirm', { name: esc(dialog.name) })}</p>
+        <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn danger" data-act="chat-clear-confirm">${icon('trash')}${t('chat.clear')}</button></div></div></div>`);
+    }
+    if (dialog?.kind === 'remove') {
+      parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('dev.remove')}</h3>
+        <p class="muted">${t('dev.removeConfirm', { name: esc(dialog.name) })}</p>
+        <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn danger" data-act="remove-confirm">${icon('trash')}${t('dev.remove')}</button></div></div></div>`);
+    }
+    if (wiz && !S.pairRequests.length && !S.offers.length) parts.unshift(wizardHtml());
+    host.innerHTML = parts.join('');
+    host.querySelector('#rename-input')?.focus();
+    host.querySelector('#rename-input')?.select();
+  }
+
+  // ---------- render ----------
+  function applyPrefs() {
+    const s = S.settings;
+    lang = s.language === 'auto' ? (String(S.systemLocale).toLowerCase().startsWith('ar') ? 'ar' : 'en') : s.language;
+    const h = document.documentElement;
+    h.dataset.theme = s.theme;
+    h.lang = lang;
+    h.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    $('#drop-text').textContent = t('home.drop');
+  }
+
+  function sidebarHtml() {
+    const live = S.transfers.filter(isLive).length;
+    const badge = (n) => (n ? `<span class="badge">${n}</span>` : '');
+    return `<aside class="sidebar">
+        <div class="brand"><div class="brand-mark">${icon('logo')}</div><div><b>LocalFlow</b><small>${t('home.network')}: ${S.addresses.length ? 'Wi-Fi / LAN' : '—'}</small></div></div>
+        ${NAV.map(([k, ic]) => `<button class="nav ${k === view ? 'active' : ''}" data-act="nav" data-view="${k}">${icon(ic)}<span>${t('nav.' + k)}</span>${k === 'transfers' ? badge(live) : k === 'receive' ? badge(S.offers.length) : k === 'chat' ? badge(view === 'chat' && document.hasFocus() ? 0 : unreadTotal()) : ''}</button>`).join('')}
+        <div class="spacer"></div><div class="foot">${esc(S.settings.deviceName)}<br>v${S.version}</div>
+      </aside>`;
+  }
+
+  function render() {
+    if (!S) return;
+    applyPrefs();
+    renderModals();
+    const app = $('#app');
+    // Chat keeps its input and scroll position: only the message list and the sidebar badges are refreshed.
+    if (view === 'chat' && renderedView === 'chat' && renderedLang === lang && $('#chat-list') && chatStructKey() === chatKey) {
+      updateChatList();
+      const sb = app.querySelector('.sidebar');
+      if (sb) sb.outerHTML = sidebarHtml();
+      return;
+    }
+    const a = document.activeElement;
+    const typing = a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox';
+    if (typing && renderedView === view && renderedLang === lang) return; // never rebuild a page while the user is typing in it
+    const main = app.querySelector('main');
+    const scroll = main && renderedView === view ? main.scrollTop : 0;
+    if (view === 'chat' && S.chatUnread[chatDevice] === undefined && !chatDevice) chatDevice = chatDevices()[0]?.id || null;
+    app.innerHTML = `<div class="shell">${sidebarHtml()}
+      <main class="${view === 'chat' ? 'chat-mode' : ''}"><div class="view ${renderedView !== view ? 'enter' : ''}">${VIEWS[view]()}</div></main></div>`;
+    const m = app.querySelector('main');
+    if (m && view !== 'chat') m.scrollTop = scroll;
+    if (view === 'chat') {
+      chatKey = chatStructKey();
+      const input = $('#chat-input');
+      if (input) { input.value = chatDraft; input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; if (renderedView !== 'chat') input.focus(); }
+      updateChatList();
+    }
+    renderedView = view;
+    renderedLang = lang;
+  }
+
+  function toast(kind, text) {
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.textContent = text;
+    $('#toasts').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  // ---------- actions ----------
+  async function addToQueue(paths) {
+    if (!paths.length) return;
+    const items = await lf.call('files:describe', paths);
+    for (const it of items) if (!queue.find((q) => q.path === it.path)) queue.push(it);
+    view = 'send';
+    render();
+  }
+
+  const nav = (v) => { view = v; render(); };
+  const ACTIONS = {
+    nav: (el) => nav(el.dataset.view),
+    'add-tab': (el) => { addTab = el.dataset.id; render(); },
+    'new-code': () => lf.call('code:rotate'),
+    'upd-check': () => lf.call('update:check'),
+    'upd-install': () => lf.call('update:install'),
+    'chat-send': () => chatSend(),
+    'chat-attach': async () => chatSendPaths(await lf.call('dialog:files')),
+    'chat-copy': async (el) => {
+      const m = S.chat.find((x) => x.id === el.dataset.id);
+      if (!m) return;
+      try { await navigator.clipboard.writeText(m.text); } catch {
+        const ta = Object.assign(document.createElement('textarea'), { value: m.text });
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      toast('success', t('chat.copied'));
+    },
+    'chat-del': (el) => lf.call('chat:delete', el.dataset.id),
+    'chat-clear': () => { const d = chatDevices().find((x) => x.id === chatDevice); dialog = { kind: 'clearChat', name: d?.name || '' }; renderModals(); },
+    'chat-clear-confirm': async () => { dialog = null; renderModals(); await lf.call('chat:clear', chatDevice); },
+    'lightbox': (el) => { dialog = { kind: 'image', path: el.dataset.path }; renderModals(); },
+    'open-url': (el) => lf.call('shell:openUrl', el.dataset.url),
+    'wiz-next': () => { wizard.step = Math.min(3, wizard.step + 1); renderModals(); },
+    'wiz-back': () => { wizard.step = Math.max(0, wizard.step - 1); renderModals(); },
+    'wiz-skip': async () => { wizard.dismissed = true; wizard.forced = false; await lf.call('settings:set', { onboarded: true }); },
+    'wiz-finish': async () => { wizard.dismissed = true; wizard.forced = false; await lf.call('settings:set', { onboarded: true }); },
+    'show-welcome': () => { wizard = { step: 0, dismissed: false, forced: true }; renderModals(); },
+    'open-network': () => lf.call('shell:network'),
+    'diag-open': async () => { view = 'devices'; render(); await ACTIONS['diag-run'](); },
+    'diag-run': async () => {
+      diag = { running: true }; render();
+      try { const r = await lf.call('diag:run'); diag = { running: false, disk: r.disk }; } catch (e) { diag = null; throw e; }
+      render();
+    },
+    'diag-fix': async () => {
+      const r = await lf.call('diag:fix');
+      toast(r.granted ? 'success' : 'error', t(r.granted ? 'diag.fixed' : 'diag.fixCancelled'));
+      if (diag) diag = { ...diag, running: false };
+      render();
+    },
+    'pick-files': async () => addToQueue(await lf.call('dialog:files')),
+    'pick-dirs': async () => addToQueue(await lf.call('dialog:dirs')),
+    'remove-queue': (el) => { queue.splice(Number(el.dataset.id), 1); render(); },
+    'clear-queue': () => { queue = []; render(); },
+    'pick-target': (el) => { target = el.dataset.id; render(); },
+    'send-to': (el) => { target = el.dataset.id; view = 'send'; render(); },
+    'do-send': async () => {
+      const dev = S.devices.find((d) => d.id === target);
+      if (!dev || !queue.length) return toast('error', t(dev ? 'send.pickFiles' : 'send.pickTarget'));
+      busy.send = true; render();
+      try {
+        const paths = queue.map((q) => q.path);
+        if (dev.role === 'peer') { await lf.call('send:peer', dev.id, paths); toast('success', t('send.started')); view = 'transfers'; } else { await lf.call('send:phone', dev.id, paths); toast('success', t('send.queuedPhone')); }
+        queue = [];
+      } finally { busy.send = false; render(); }
+    },
+    'remove-outbox': (el) => lf.call('outbox:remove', el.dataset.id),
+    'change-folder': async () => { const p = await lf.call('dialog:folder'); if (p) { await lf.call('settings:set', { downloadDir: p }); toast('success', t('set.saved')); } },
+    'open-folder': () => lf.call('shell:openFolder'),
+    'show-item': (el) => lf.call('shell:showItem', el.dataset.path),
+    'open-hotspot': () => lf.call('shell:hotspot'),
+    'open-firewall': () => lf.call('shell:firewall'),
+    'pair-yes': (el) => lf.call('pair:resolve', el.dataset.id, true),
+    'pair-no': (el) => lf.call('pair:resolve', el.dataset.id, false),
+    'offer-yes': (el) => lf.call('offer:resolve', el.dataset.id, true),
+    'offer-no': (el) => lf.call('offer:resolve', el.dataset.id, false),
+    'cancel-xfer': (el) => lf.call('transfer:cancel', el.dataset.id),
+    'retry-xfer': (el) => lf.call('transfer:retry', el.dataset.id),
+    'clear-xfer': () => lf.call('transfer:clear'),
+    'clear-history': () => lf.call('history:clear'),
+    'rename-dev': (el) => { const d = S.devices.find((x) => x.id === el.dataset.id); dialog = { kind: 'rename', id: d.id, name: d.name }; renderModals(); },
+    'rename-save': async () => { const v = $('#rename-input').value; const id = dialog.id; dialog = null; await lf.call('device:rename', id, v); renderModals(); },
+    'remove-dev': (el) => { const d = S.devices.find((x) => x.id === el.dataset.id); dialog = { kind: 'remove', id: d.id, name: d.name }; renderModals(); },
+    'remove-confirm': async () => { const id = dialog.id; dialog = null; await lf.call('device:remove', id); renderModals(); },
+    'dialog-close': () => { dialog = null; renderModals(); },
+    'pair-peer': async (el) => {
+      const p = S.peers.find((x) => x.id === el.dataset.id);
+      const code = $(`#code-${p.id}`)?.value.trim();
+      if (!code) return $(`#code-${p.id}`)?.focus();
+      busy['p' + p.id] = true; render();
+      try { const info = await lf.call('peer:pair', p.address, p.port, code); toast('success', t('dev.paired', { name: info.name })); } finally { delete busy['p' + p.id]; render(); }
+    },
+    'manual-connect': async () => {
+      const ip = $('#m-ip').value.trim(); const port = $('#m-port').value; const code = $('#m-code').value.trim();
+      if (!ip || !code) return;
+      busy.manual = true; render();
+      try { const info = await lf.call('peer:pair', ip, port, code); toast('success', t('dev.paired', { name: info.name })); } finally { busy.manual = false; render(); }
+    },
+  };
+
+  document.addEventListener('click', async (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    try { await ACTIONS[el.dataset.act]?.(el); } catch (err) { toast('error', errText(err)); }
+  });
+
+  async function onChange(e) {
+    const el = e.target;
+    try {
+      if (el.dataset.set) {
+        await lf.call('settings:set', { [el.dataset.set]: el.type === 'checkbox' ? el.checked : el.value });
+      } else if (el.dataset.setText) {
+        await lf.call('settings:set', { [el.dataset.setText]: el.value });
+        toast('success', t('set.saved'));
+      } else if (el.dataset.change === 'chat-device') {
+        chatDevice = el.value; chatSig = ''; chatKey = ''; el.blur();
+      } else if (el.dataset.change === 'qr-address') {
+        await lf.call('qr:address', el.value);
+      }
+    } catch (err) { toast('error', errText(err)); }
+    render();
+  }
+  document.addEventListener('change', onChange);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.id === 'chat-input') { e.preventDefault(); chatSend().catch((err) => toast('error', errText(err))); }
+    if (e.key === 'Enter' && e.target.id === 'rename-input') ACTIONS['rename-save']();
+    if (e.key === 'Escape' && dialog) ACTIONS['dialog-close']();
+  });
+
+  // ---------- drag & drop ----------
+  let dragDepth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  window.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('#drop-overlay').hidden = false; });
+  window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('#drop-overlay').hidden = true; });
+  window.addEventListener('drop', async (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; $('#drop-overlay').hidden = true;
+    try {
+      const paths = lf.pathsFromFiles(e.dataTransfer.files);
+      if (view === 'chat' && chatDevice) await chatSendPaths(paths); else await addToQueue(paths);
+    } catch (err) { toast('error', errText(err)); }
+  });
+
+  // images that cannot be decoded (e.g. HEIC) are hidden; the icon or file row beside them stays
+  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && e.target.dataset.fb) e.target.style.display = 'none'; }, true);
+
+  // ---------- boot ----------
+  lf.onState((s) => { S = s; render(); });
+  lf.onToast((x) => { if (x.chat && view === 'chat') return; toast(x.kind, x.text); });
+  lf.onNav((v) => { view = v; render(); });
+  lf.call('state:get').then((s) => { S = s; render(); });
+})();
