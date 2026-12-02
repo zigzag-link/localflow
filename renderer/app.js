@@ -49,6 +49,7 @@
   let chatDevice = null;
   let chatDraft = '';
   let lsDraft = '';
+  let shareAuto = false;
   let chatSig = '';
   let chatKey = '';
   let chatStick = true;
@@ -229,6 +230,33 @@
     return [...S.devices.map((d) => ({ ...d, label: d.role === 'peer' ? t('dev.computer') : t('dev.phone') })), ...ls];
   }
 
+  // "Share via link": any browser on the network downloads the files from LocalFlow's HTTP port.
+  function shareCard(count) {
+    const sh = S.share;
+    if (!sh) {
+      return `<div class="card"><h2>${t('share.title')}</h2>
+        <p class="muted small" style="margin-top:0">${t('share.hint')}</p>
+        <div class="row wrap"><input type="text" id="ls-share-pin" maxlength="32" placeholder="${t('share.pinPh')}" style="width:150px" dir="ltr" autocomplete="off">
+          <label class="row small" style="gap:6px"><input type="checkbox" data-act="share-auto" ${shareAuto ? 'checked' : ''}>${t('share.auto')}</label>
+          <div class="grow"></div>
+          <button class="btn" data-act="share-start" ${count ? '' : 'disabled'}>${icon('send')}${t('share.create')}</button></div>
+        ${shareAuto ? `<div class="note warn" style="margin-top:8px">${t('share.autoWarn')}</div>` : ''}</div>`;
+    }
+    const vis = sh.visitors;
+    return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${t('share.active')}</h2><button class="btn sm danger" data-act="share-stop">${icon('x')}${t('share.stop')}</button></div>
+      <div class="row wrap" style="margin-top:10px;align-items:flex-start">
+        ${S.shareQr ? `<img src="${S.shareQr}" alt="" style="width:140px;height:140px;border-radius:10px;background:#fff">` : ''}
+        <div class="grow" style="min-width:200px">
+          <div class="muted small">${t('share.openOn')}</div>
+          <div class="mono small" style="word-break:break-all;margin:4px 0 8px" dir="ltr">${esc(S.shareUrl || '')}</div>
+          <button class="btn sm" data-act="share-copy">${t('share.copy')}</button>
+          <div class="muted small" style="margin-top:8px">${t('share.files', { n: sh.files.length, size: fmtBytes(sh.files.reduce((a, f) => a + f.size, 0)) })}${sh.hasPin ? ' · ' + t('share.withPin') : ''}${sh.autoAccept ? ' · ' + t('share.autoOn') : ''}</div>
+        </div></div>
+      ${vis.length ? `<div class="list" style="margin-top:10px">${vis.map((v) => `<div class="item"><div class="avatar">${icon('laptop')}</div>
+        <div class="grow"><div class="title mono small" dir="ltr">${esc(v.ip)}</div><div class="muted small">${t('share.st.' + v.status)} · ${t('share.downloads', { n: v.downloads })}</div></div></div>`).join('')}</div>` : ''}
+    </div>`;
+  }
+
   function viewSend() {
     const tg = targets();
     if (!target || !tg.find((x) => x.id === target)) target = tg.length === 1 ? tg[0].id : null;
@@ -254,6 +282,7 @@
                 <button class="btn sm ghost" data-act="remove-queue" data-id="${i}" aria-label="${t('common.remove')}">${icon('x')}</button></div>`).join('')}</div>`
               : `<div class="drop">${icon('download')}<div style="margin-top:6px"><strong>${t('send.dropHere')}</strong></div><div class="small">${t('send.dropSub')}</div></div>`}
           </div>
+          ${shareCard(count)}
           <div class="card"><h2>${t('send.waiting')}</h2>
             ${out.length ? `<div class="list">${out.map((o) => `<div class="item"><div class="avatar">${icon('file')}</div>
               <div class="grow"><div class="title ellipsis">${esc(o.name)}</div><div class="muted small">${fmtBytes(o.size)}</div></div>
@@ -680,7 +709,7 @@
   function renderModals() {
     const host = $('#modals') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'modals' });
     const wiz = wizardOpen();
-    const key = JSON.stringify([S.pairRequests.map((r) => r.id), S.offers.map((o) => o.id), dialog, S.localsend?.pinWait, lang, wiz ? [wizard.step, S.health?.firewall, S.devices.length, S.qrUrl, S.settings.theme] : 0]);
+    const key = JSON.stringify([S.pairRequests.map((r) => r.id), S.offers.map((o) => o.id), dialog, S.localsend?.pinWait, (S.share?.visitors || []).filter((v) => v.status === 'pending').map((v) => v.ip), lang, wiz ? [wizard.step, S.health?.firewall, S.devices.length, S.qrUrl, S.settings.theme] : 0]);
     if (key === lastModalKey) return;
     lastModalKey = key;
     const parts = [];
@@ -703,6 +732,12 @@
       parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('dev.rename')}</h3>
         <input type="text" id="rename-input" value="${esc(dialog.name)}" maxlength="40" style="width:100%;margin-top:10px" aria-label="${t('dev.renamePrompt')}">
         <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn primary" data-act="rename-save">${t('common.save')}</button></div></div></div>`);
+    }
+    const sv = (S.share?.visitors || []).find((v) => v.status === 'pending');
+    if (sv && !S.pairRequests.length) {
+      parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('share.reqTitle')}</h3>
+        <p class="muted" style="margin:6px 0">${t('share.reqBody', { ip: esc(sv.ip) })}</p>
+        <div class="actions"><button class="btn" data-act="share-no" data-id="${esc(sv.ip)}">${t('recv.decline')}</button><button class="btn primary" data-act="share-yes" data-id="${esc(sv.ip)}">${icon('check')}${t('recv.accept')}</button></div></div></div>`);
     }
     const pw = S.localsend?.pinWait;
     const pinMode = dialog?.kind === 'lsPin' ? dialog : (pw && !dialog ? { kind: 'lsPin', mode: 'files', alias: pw.alias, wrong: pw.wrong } : null);
@@ -843,6 +878,22 @@
       toast('success', t('chat.copied'));
     },
     'ls-clear': () => lf.call('ls:clearMessages'),
+    'share-auto': (el) => { shareAuto = el.checked; render(); },
+    'share-start': async () => {
+      if (!queue.length) return toast('error', t('send.pickFiles'));
+      await lf.call('share:start', queue.map((q) => q.path), { pin: $('#ls-share-pin')?.value || '', autoAccept: shareAuto });
+      toast('success', t('share.started'));
+    },
+    'share-stop': () => lf.call('share:stop'),
+    'share-yes': (el) => lf.call('share:decide', el.dataset.id, true),
+    'share-no': (el) => lf.call('share:decide', el.dataset.id, false),
+    'share-copy': async () => {
+      try { await navigator.clipboard.writeText(S.shareUrl); } catch {
+        const ta = Object.assign(document.createElement('textarea'), { value: S.shareUrl });
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      toast('success', t('chat.copied'));
+    },
     'ls-text': async () => {
       const dev = targets().find((d) => d.id === target && d.role === 'ls');
       const text = $('#ls-text')?.value || '';
