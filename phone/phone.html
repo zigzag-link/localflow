@@ -225,10 +225,8 @@ function render() {
 function renderSend() {
   const pending = queue.filter((q) => q.status !== 'done').length;
   const list = queue.map((q, i) => `<div class="item">
-    <div class="thumb" id="th${i}">${svg(isImg(q.file.name) ? 'img' : 'file')}</div>
-    <div class="grow"><div class="name">${esc(q.file.name)}</div>
-      <div class="meta ${q.status === 'err' ? 'err' : q.status === 'done' ? 'ok' : ''}">${fmt(q.file.size)}${q.status === 'wait' ? ' · ' + t('waitApprove') : q.status === 'done' ? ' · ' + t('done') : q.status === 'err' ? ' · ' + esc(q.error || t('failed')) : q.status === 'up' ? ' · ' + (q.note || Math.round(q.pct) + '%') : ''}</div>
-      <div class="bar ${q.status === 'done' ? 'ok' : q.status === 'err' ? 'err' : ''}" ${q.status === 'idle' ? 'hidden' : ''}><i style="width:${q.status === 'done' ? 100 : q.pct || 0}%"></i></div></div>
+    <div class="thumb" data-th="${i}">${q.thumb ? `<img src="${q.thumb}" alt="">` : svg(isImg(q.file.name) ? 'img' : 'file')}</div>
+    <div class="grow" id="ri${i}">${rowInfo(q)}</div>
     ${q.status === 'idle' && !sending ? `<button class="btn sm" data-rm="${i}" aria-label="remove">✕</button>` : ''}</div>`).join('');
   const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   const tip = !standalone && /iPhone|iPad/.test(navigator.userAgent) && !store.get('lf_tip');
@@ -242,15 +240,74 @@ function renderSend() {
   $('#pm').onclick = () => $('#pickMedia').click();
   $('#pf').onclick = () => $('#pickAny').click();
   $('#sendbtn') && ($('#sendbtn').onclick = sendAll);
-  $('#clr') && ($('#clr').onclick = () => { queue = []; render(); });
-  document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { queue.splice(+b.dataset.rm, 1); render(); });
-  queue.forEach((q, i) => { if (/^image\/(jpeg|png|gif|webp)$/.test(q.file.type) && q.file.size < 40e6) { const th = $('#th' + i); if (th && !th.dataset.done) { th.dataset.done = 1; const u = URL.createObjectURL(q.file); const im = new Image(); im.onload = () => { th.innerHTML = ''; th.appendChild(im); }; im.src = u; } } });
+  $('#clr') && ($('#clr').onclick = () => { queue = []; thumbJobs.length = 0; render(); });
+  document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { dropThumb(queue[+b.dataset.rm]); queue.splice(+b.dataset.rm, 1); render(); });
+  watchThumbs();
 }
+function rowInfo(q) {
+  return `<div class="name">${esc(q.file.name)}</div>
+      <div class="meta ${q.status === 'err' ? 'err' : q.status === 'done' ? 'ok' : ''}">${fmt(q.file.size)}${q.status === 'wait' ? ' · ' + t('waitApprove') : q.status === 'done' ? ' · ' + t('done') : q.status === 'err' ? ' · ' + esc(q.error || t('failed')) : q.status === 'up' ? ' · ' + (q.note || Math.round(q.pct) + '%') : ''}</div>
+      <div class="bar ${q.status === 'done' ? 'ok' : q.status === 'err' ? 'err' : ''}" ${q.status === 'idle' ? 'hidden' : ''}><i style="width:${q.status === 'done' ? 100 : q.pct || 0}%"></i></div>`;
+}
+// A full-size photo is decoded once, drawn into a small canvas and let go, so hundreds of photos
+// never sit in memory at once. Only rows that scroll into view get a thumbnail.
+const thumbJobs = [];
+let thumbBusy = false;
+let thumbObs = null;
+const canThumb = (q) => /^image\/(jpeg|png|gif|webp)$/.test(q.file.type) && q.file.size < 40e6;
+function watchThumbs() {
+  if (thumbObs) thumbObs.disconnect();
+  if (!window.IntersectionObserver) return;
+  thumbObs = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      thumbObs.unobserve(e.target);
+      const q = queue[+e.target.dataset.th];
+      if (q && !q.thumb && !q.thumbQueued && canThumb(q)) { q.thumbQueued = true; thumbJobs.push(q); }
+    }
+    nextThumb();
+  }, { rootMargin: '300px' });
+  document.querySelectorAll('[data-th]').forEach((el) => { const q = queue[+el.dataset.th]; if (q && !q.thumb && canThumb(q)) thumbObs.observe(el); });
+}
+function nextThumb() {
+  if (thumbBusy) return;
+  const q = thumbJobs.shift();
+  if (!q) return;
+  if (!queue.includes(q)) return nextThumb();
+  thumbBusy = true;
+  const u = URL.createObjectURL(q.file);
+  const im = new Image();
+  const done = () => { URL.revokeObjectURL(u); im.src = ''; thumbBusy = false; setTimeout(nextThumb, 0); };
+  im.onload = () => {
+    try {
+      const k = 96 / Math.max(im.naturalWidth, im.naturalHeight, 1);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * Math.min(1, k)));
+      c.height = Math.max(1, Math.round(im.naturalHeight * Math.min(1, k)));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      q.thumb = c.toDataURL('image/jpeg', 0.7);
+      c.width = c.height = 0;
+      const i = queue.indexOf(q);
+      const th = document.querySelector(`[data-th="${i}"]`);
+      if (th) th.innerHTML = `<img src="${q.thumb}" alt="">`;
+    } catch { /* keep the icon */ }
+    done();
+  };
+  im.onerror = done;
+  im.src = u;
+}
+function dropThumb(q) { if (q) { q.thumb = null; q.thumbQueued = false; } }
 function addFiles(files) { for (const f of files) queue.push({ file: f, status: 'idle', pct: 0 }); if (tab !== 'send') tab = 'send'; render(); }
 $('#pickMedia').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 $('#pickAny').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 
-function patchRow() { if (tab === 'send') renderSend(); else if (tab === 'chat') renderChatList(); }
+function patchRow(q) {
+  if (tab === 'send') {
+    const i = q ? queue.indexOf(q) : -1;
+    const el = i >= 0 && $('#ri' + i);
+    if (el) el.innerHTML = rowInfo(q); else renderSend();
+  } else if (tab === 'chat') renderChatList();
+}
 
 async function sendAll() {
   const items = queue.filter((q) => q.status === 'idle' || q.status === 'err');
@@ -278,7 +335,7 @@ async function sendAll() {
 }
 
 function upload(offerId, q) {
-  q.status = 'up'; q.pct = 0; q.note = ''; patchRow();
+  q.status = 'up'; q.pct = 0; q.note = ''; patchRow(q);
   const qs = `offer=${encodeURIComponent(offerId)}&name=${encodeURIComponent(q.file.name)}`;
   const size = q.file.size;
   const once = (offset) => new Promise((resolve) => {
@@ -288,7 +345,7 @@ function upload(offerId, q) {
     let last = 0;
     xhr.upload.onprogress = (e) => {
       q.note = ''; q.pct = size ? ((offset + (e.lengthComputable ? e.loaded : 0)) / size) * 100 : 100;
-      const now = Date.now(); if (now - last > 200) { last = now; patchRow(); }
+      const now = Date.now(); if (now - last > 200) { last = now; patchRow(q); }
     };
     xhr.onload = () => { let body = {}; try { body = JSON.parse(xhr.responseText); } catch {} resolve({ status: xhr.status, body }); };
     xhr.onerror = xhr.ontimeout = xhr.onabort = () => resolve({ net: true });
@@ -299,14 +356,14 @@ function upload(offerId, q) {
     let offset = 0;
     for (let attempt = 0; attempt < 8; attempt++) {
       const r = await once(offset);
-      if (r.status === 200) { q.status = 'done'; q.pct = 100; q.note = ''; return patchRow(); }
+      if (r.status === 200) { q.status = 'done'; q.pct = 100; q.note = ''; return patchRow(q); }
       if (r.status === 409) { offset = r.body.received || 0; continue; }
-      if (r.status && r.status !== 500) { q.status = 'err'; q.error = t('failed') + ' (' + r.status + ')'; return patchRow(); }
-      q.note = t('reconnecting'); patchRow();
+      if (r.status && r.status !== 500) { q.status = 'err'; q.error = t('failed') + ' (' + r.status + ')'; return patchRow(q); }
+      q.note = t('reconnecting'); patchRow(q);
       await sleep(Math.min(1000 * (attempt + 1), 5000));
       try { const s = await (await api(`/api/upload/status?${qs}`)).json(); offset = s.received || 0; } catch { /* still offline */ }
     }
-    q.status = 'err'; q.error = t('pcOffline'); patchRow();
+    q.status = 'err'; q.error = t('pcOffline'); patchRow(q);
   })();
 }
 
