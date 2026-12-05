@@ -4,7 +4,7 @@
 const { EventEmitter } = require('events');
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
-const FIRST_CHECK_DELAY_MS = 20 * 1000;
+const FIRST_CHECK_DELAY_MS = 5 * 1000;
 
 function isLocalHost(h) {
   if (h === 'localhost' || h === '[::1]') return true;
@@ -50,7 +50,7 @@ class Updater extends EventEmitter {
     this.state = { status: 'idle', version: null, percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, error: null, checkedAt: 0 };
     this.url = '';
     this.au.on('checking-for-update', () => this.set({ status: 'checking', error: null }));
-    this.au.on('update-available', (i) => this.set({ status: 'downloading', version: i.version, percent: 0 }));
+    this.au.on('update-available', (i) => { this.set({ status: 'downloading', version: i.version, percent: 0 }); this.emit('available', i); });
     this.au.on('update-not-available', () => this.set({ status: 'uptodate', checkedAt: Date.now(), version: null }));
     this.au.on('download-progress', (p) => this.set({ status: 'downloading', percent: p.percent, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond }));
     this.au.on('update-downloaded', (i) => { this.set({ status: 'downloaded', version: i.version, percent: 100, checkedAt: Date.now() }); this.emit('downloaded', i); });

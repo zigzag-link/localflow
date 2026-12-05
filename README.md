@@ -28,6 +28,7 @@ It works with an iPhone through the browser (no app to install), with other comp
 - LocalFlow devices are paired with a one-time code and get their own token.
 - LocalSend devices are not authenticated (that is how the protocol works), so LocalFlow always asks before receiving from them. "Accept automatically from trusted devices" never applies to LocalSend senders; only LocalSend's own quick-save setting skips the prompt.
 - Received file names are sanitized so they cannot escape the download folder.
+- The only internet access is the update check against this repository's GitHub Releases. Clear the update address in Settings to turn it off.
 - Traffic to LocalSend devices uses HTTPS with a self-signed certificate. The iPhone page and share links use plain HTTP inside your local network. Use LocalFlow on networks you trust.
 
 ## Install
@@ -56,7 +57,7 @@ Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast o
 | `src/localsend.js` | LocalSend protocol: discovery, send and receive |
 | `src/share.js` | Share via link (browser download page) |
 | `src/diagnostics.js` | Network and firewall checks |
-| `src/updater.js` | Optional self-hosted updates |
+| `src/updater.js` | Update checks (GitHub Releases by default) |
 | `renderer/` | Desktop UI (`app.js`, translations in `i18n.js`) |
 | `phone/` | The page served to the iPhone |
 | `test/` | Tests (`node test/<name>.test.js`) |

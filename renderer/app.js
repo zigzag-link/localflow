@@ -191,6 +191,10 @@
         <div class="avatar">${icon('refresh')}</div>
         <div class="grow"><div class="title">${t('upd.banner', { v: esc(S.update.version || '') })}</div><div class="muted small">${t('upd.bannerBody')}</div></div>
         <button class="btn primary sm" data-act="upd-install">${icon('refresh')}${t('upd.install')}</button></div></div>` : ''}
+      ${S.update && S.update.status === 'downloading' && S.update.version ? `<div class="card banner upd" style="margin-bottom:18px"><div class="row wrap">
+        <div class="avatar">${icon('refresh')}</div>
+        <div class="grow"><div class="title">${t('upd.found', { v: esc(S.update.version) })}</div><div class="muted small">${t('upd.status.downloading', { v: esc(S.update.version), pct: Math.round(S.update.percent || 0) })}</div>
+          <div class="progress" style="margin-top:8px"><i style="width:${S.update.percent || 0}%"></i></div></div></div></div>` : ''}
       <div class="card hero" style="margin-bottom:18px">
         <div class="row wrap">
           <div class="grow">
@@ -837,12 +841,12 @@
     renderedLang = lang;
   }
 
-  function toast(kind, text) {
+  function toast(kind, text, ms = 4000) {
     const el = document.createElement('div');
     el.className = `toast ${kind}`;
     el.textContent = text;
     $('#toasts').appendChild(el);
-    setTimeout(() => el.remove(), 4000);
+    setTimeout(() => el.remove(), ms);
   }
 
   // ---------- actions ----------
@@ -1063,7 +1067,15 @@
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && e.target.dataset.fb) e.target.style.display = 'none'; }, true);
 
   // ---------- boot ----------
-  lf.onState((s) => { S = s; render(); });
+  let lastUpd = '';
+  lf.onState((s) => {
+    S = s;
+    const u = S.update || {};
+    const k = u.version && (u.status === 'downloading' || u.status === 'downloaded') ? u.status + u.version : '';
+    if (k && k !== lastUpd) toast(u.status === 'downloaded' ? 'success' : 'info', t(u.status === 'downloaded' ? 'upd.banner' : 'upd.found', { v: u.version }), 10000);
+    lastUpd = k;
+    render();
+  });
   lf.onToast((x) => { if (x.chat && view === 'chat') return; toast(x.kind, x.text); });
   lf.onNav((v) => { view = v; render(); });
   lf.call('state:get').then((s) => { S = s; render(); });

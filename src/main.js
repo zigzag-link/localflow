@@ -250,14 +250,16 @@ app.whenReady().then(async () => {
   updater = new Updater({ version: require('../package.json').version, getSettings: () => engine.settings, isPackaged: app.isPackaged });
   try { updater.configure(engine.settings.updateUrl); } catch { engine.settings.updateUrl = ''; }
   updater.on('change', () => engine.change());
-  updater.on('downloaded', (info) => {
-    toast('success', `LocalFlow ${info.version}`);
-    if (engine.settings.notifications && Notification.isSupported()) {
-      const n = new Notification({ title: 'LocalFlow', body: `${info.version}`, icon: ICON });
-      n.on('click', () => { showWindow(); win?.webContents.send('nav', 'settings'); });
-      n.show();
-    }
-  });
+  const updNote = (en, ar) => {
+    if (!engine.settings.notifications || !Notification.isSupported()) return;
+    const l = engine.settings.language;
+    const isAr = l === 'ar' || (l === 'auto' && app.getLocale().startsWith('ar'));
+    const n = new Notification({ title: 'LocalFlow', body: isAr ? ar : en, icon: ICON });
+    n.on('click', () => { showWindow(); win?.webContents.send('nav', 'home'); });
+    n.show();
+  };
+  updater.on('available', (info) => updNote(`Version ${info.version} is available. Downloading it now…`, `يتوفر الإصدار ${info.version}. جارٍ تنزيله الآن…`));
+  updater.on('downloaded', (info) => updNote(`Version ${info.version} is ready. Open LocalFlow and click "Restart and install".`, `الإصدار ${info.version} جاهز. افتح LocalFlow واضغط "إعادة التشغيل والتثبيت".`));
   updater.startAuto();
   refreshHealth();
   setInterval(refreshHealth, 90000).unref();

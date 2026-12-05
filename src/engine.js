@@ -18,6 +18,7 @@ const CODE_TTL_MS = 5 * 60 * 1000;
 const PENDING_TTL_MS = 2 * 60 * 1000;
 const RESUME_WINDOW_MS = 10 * 60 * 1000;
 const CHAT_MAX = 2000;
+const DEFAULT_UPDATE_URL = 'zigzag-link/localflow';
 const PHONE_ASSETS = new Set(['/apple-touch-icon.png', '/icon-192.png', '/icon-512.png']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -158,6 +159,7 @@ class Engine extends EventEmitter {
     if (!s.theme) s.theme = 'system';
     for (const k of ['notifications', 'saveHistory', 'chatAutoAccept', 'autoUpdate']) if (typeof s[k] !== 'boolean') s[k] = true;
     if (typeof s.updateUrl !== 'string') s.updateUrl = '';
+    if (!s.updateDefaultApplied) { if (!s.updateUrl) s.updateUrl = DEFAULT_UPDATE_URL; s.updateDefaultApplied = true; }
     for (const k of ['autoAcceptTrusted', 'launchAtStartup', 'onboarded']) if (typeof s[k] !== 'boolean') s[k] = false;
     normalizeLsSettings(s);
     this.settingsStore.save();
