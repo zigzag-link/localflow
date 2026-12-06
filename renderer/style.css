@@ -158,6 +158,14 @@ ul.plain { margin: 8px 0 0; padding-inline-start: 18px; color: var(--muted); }
 .toast.success { border-inline-start: 4px solid var(--success); }
 .toast.error { border-inline-start: 4px solid var(--danger); }
 @keyframes toast { from { transform: translateY(12px); opacity: 0; } }
+#upd-card { position: fixed; top: 16px; inset-inline-end: 20px; z-index: 85; }
+.updcard { width: 340px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 14px 16px 16px; animation: toast .25s ease; }
+.updcard-head { display: flex; align-items: center; gap: 10px; }
+.updcard-ic { width: 28px; height: 28px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex: none; }
+.updcard-title { flex: 1; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.updcard-body { margin: 14px 0 0; font-weight: 600; }
+.updcard .progress { margin-top: 10px; height: 6px; }
+.updcard-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; border: 2px solid var(--bg); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

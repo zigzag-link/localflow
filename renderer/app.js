@@ -187,14 +187,6 @@
         <div class="grow"><div class="title">${t('health.title')}</div><div class="muted small">${t('health.body')}</div></div>
         <button class="btn primary sm" data-act="diag-fix">${icon('shield')}${t('health.fix')}</button>
         <button class="btn sm" data-act="diag-open">${t('health.check')}</button></div></div>` : ''}
-      ${S.update && S.update.status === 'downloaded' ? `<div class="card banner upd" style="margin-bottom:18px"><div class="row wrap">
-        <div class="avatar">${icon('refresh')}</div>
-        <div class="grow"><div class="title">${t('upd.banner', { v: esc(S.update.version || '') })}</div><div class="muted small">${t('upd.bannerBody')}</div></div>
-        <button class="btn primary sm" data-act="upd-install">${icon('refresh')}${t('upd.install')}</button></div></div>` : ''}
-      ${S.update && S.update.status === 'downloading' && S.update.version ? `<div class="card banner upd" style="margin-bottom:18px"><div class="row wrap">
-        <div class="avatar">${icon('refresh')}</div>
-        <div class="grow"><div class="title">${t('upd.found', { v: esc(S.update.version) })}</div><div class="muted small">${t('upd.status.downloading', { v: esc(S.update.version), pct: Math.round(S.update.percent || 0) })}</div>
-          <div class="progress" style="margin-top:8px"><i style="width:${S.update.percent || 0}%"></i></div></div></div></div>` : ''}
       <div class="card hero" style="margin-bottom:18px">
         <div class="row wrap">
           <div class="grow">
@@ -809,6 +801,7 @@
     renderPending = false;
     applyPrefs();
     renderModals();
+    renderUpdateCard();
     const app = $('#app');
     // Chat keeps its input and scroll position: only the message list and the sidebar badges are refreshed.
     if (view === 'chat' && renderedView === 'chat' && renderedLang === lang && $('#chat-list') && chatStructKey() === chatKey) {
@@ -841,12 +834,43 @@
     renderedLang = lang;
   }
 
-  function toast(kind, text, ms = 4000) {
+  function toast(kind, text) {
     const el = document.createElement('div');
     el.className = `toast ${kind}`;
     el.textContent = text;
     $('#toasts').appendChild(el);
-    setTimeout(() => el.remove(), ms);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  // Corner card when a new version is found: shows the download, then enables "Update".
+  // Closing it hides it until the next step (download finished) or the next launch.
+  let updDismissed = '';
+  let updKey = '';
+  function notesUrl(u) {
+    const m = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/releases\/latest\/download\/$/.exec(u.url || '');
+    return m ? `https://github.com/${m[1]}/${m[2]}/releases/tag/v${encodeURIComponent(u.version)}` : null;
+  }
+  function renderUpdateCard() {
+    const u = S.update || {};
+    const live = u.version && (u.status === 'downloading' || u.status === 'downloaded');
+    const step = live ? u.status + ' ' + u.version : '';
+    const show = live && updDismissed !== step;
+    const ready = u.status === 'downloaded';
+    const key = show ? [step, Math.round(u.percent || 0), lang].join('|') : '';
+    if (key === updKey) return;
+    updKey = key;
+    const host = $('#upd-card');
+    if (!show) { host.innerHTML = ''; return; }
+    const notes = notesUrl(u);
+    host.innerHTML = `<div class="updcard" role="dialog" aria-label="${esc(t('upd.cardTitle'))}">
+      <div class="updcard-head"><span class="updcard-ic">${icon('download')}</span><span class="updcard-title">${t('upd.cardTitle')}</span>
+        <button class="btn sm ghost" data-act="upd-dismiss" aria-label="${esc(t('common.close'))}">${icon('x')}</button></div>
+      <div class="updcard-body">${t('upd.cardBody', { v: esc(u.version) })}</div>
+      ${ready ? '' : `<div class="muted small" style="margin-top:6px">${t('upd.status.downloading', { v: esc(u.version), pct: Math.round(u.percent || 0) })}</div>
+        <div class="progress"><i style="width:${u.percent || 0}%"></i></div>`}
+      <div class="updcard-actions">
+        ${notes ? `<button class="btn sm" data-act="upd-notes" data-url="${esc(notes)}">${icon('file')}${t('upd.whatsNew')}</button>` : ''}
+        <button class="btn sm primary" data-act="upd-install" ${ready ? '' : 'disabled'}>${icon('download')}${t('upd.update')}</button></div></div>`;
   }
 
   // ---------- actions ----------
@@ -865,6 +889,8 @@
     'new-code': () => lf.call('code:rotate'),
     'upd-check': () => lf.call('update:check'),
     'upd-install': () => lf.call('update:install'),
+    'upd-notes': (el) => lf.call('shell:openUrl', el.dataset.url),
+    'upd-dismiss': () => { const u = S.update || {}; updDismissed = u.status + ' ' + u.version; render(); },
     'chat-send': () => chatSend(),
     'chat-attach': async () => chatSendPaths(await lf.call('dialog:files')),
     'chat-copy': async (el) => {
@@ -1067,15 +1093,7 @@
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && e.target.dataset.fb) e.target.style.display = 'none'; }, true);
 
   // ---------- boot ----------
-  let lastUpd = '';
-  lf.onState((s) => {
-    S = s;
-    const u = S.update || {};
-    const k = u.version && (u.status === 'downloading' || u.status === 'downloaded') ? u.status + u.version : '';
-    if (k && k !== lastUpd) toast(u.status === 'downloaded' ? 'success' : 'info', t(u.status === 'downloaded' ? 'upd.banner' : 'upd.found', { v: u.version }), 10000);
-    lastUpd = k;
-    render();
-  });
+  lf.onState((s) => { S = s; render(); });
   lf.onToast((x) => { if (x.chat && view === 'chat') return; toast(x.kind, x.text); });
   lf.onNav((v) => { view = v; render(); });
   lf.call('state:get').then((s) => { S = s; render(); });
