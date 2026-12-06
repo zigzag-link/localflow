@@ -1,7 +1,7 @@
 'use strict';
 window.I18N = {
   en: {
-    tagline: 'Your Files. Your Devices. No Internet.',
+    tagline: 'Your Files. Your Devices. No Internet.', 'splash.tagline': 'Your files from Windows to iPhone and Android in a second',
     'ls.badge': 'LocalSend', 'ls.messages': 'Messages from LocalSend', 'ls.clear': 'Clear',
     'ls.devices': 'LocalSend devices', 'ls.devicesHint': 'Phones and computers running LocalSend on this network. No pairing needed: they approve each transfer.',
     'ls.none': 'No LocalSend devices found. Open LocalSend on the other device, or scan the network.',
@@ -145,7 +145,7 @@ window.I18N = {
     'err.generic': 'Something went wrong',
   },
   ar: {
-    tagline: 'ملفاتك. أجهزتك. بدون إنترنت.',
+    tagline: 'ملفاتك. أجهزتك. بدون إنترنت.', 'splash.tagline': 'ملفاتك من الويندوز للآيفون والأندرويد في ثانية',
     'ls.badge': 'LocalSend', 'ls.messages': 'رسائل من LocalSend', 'ls.clear': 'مسح',
     'ls.devices': 'أجهزة LocalSend', 'ls.devicesHint': 'هواتف وكمبيوترات تشغّل LocalSend على هذه الشبكة. لا حاجة للاقتران: يوافق الطرف الآخر على كل عملية نقل.',
     'ls.none': 'لم يتم العثور على أجهزة LocalSend. افتح LocalSend على الجهاز الآخر، أو ابحث في الشبكة.',

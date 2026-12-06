@@ -1096,5 +1096,14 @@
   lf.onState((s) => { S = s; render(); });
   lf.onToast((x) => { if (x.chat && view === 'chat') return; toast(x.kind, x.text); });
   lf.onNav((v) => { view = v; render(); });
-  lf.call('state:get').then((s) => { S = s; render(); });
+  lf.call('state:get').then((s) => {
+    S = s; render();
+    // splash: tagline in the app's language, then fade out once the bar fills
+    const tl = $('#splash-tagline');
+    tl.textContent = t('splash.tagline');
+    tl.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    tl.classList.add('on');
+    setTimeout(() => $('#splash').classList.add('gone'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 600 : 1900);
+    setTimeout(() => $('#splash').remove(), 2600);
+  });
 })();
