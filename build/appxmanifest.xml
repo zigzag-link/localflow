@@ -46,11 +46,12 @@
     </Application>
   </Applications>
   <Extensions>
-    <!-- The install folder changes with every Store update, so a rule made by hand would stop matching -->
+    <!-- The install folder changes with every Store update, so a rule made by hand would stop matching.
+         Public too: that is what Windows calls many home Wi-Fi networks. -->
     <desktop2:Extension Category="windows.firewallRules">
       <desktop2:FirewallRules Executable="${executable}">
-        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="domainAndPrivate" />
-        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="domainAndPrivate" />
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="all" />
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="all" />
       </desktop2:FirewallRules>
     </desktop2:Extension>
   </Extensions>
