@@ -248,27 +248,25 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   assert.deepStrictEqual((await cancelOffer(landing)).body, { ok: true, saved: ['1'] }, 'the same answer when it is asked again');
 
   // stopped when every byte of a file has come in but not all of it is written: it is dropped, not kept
-  // behind the phone's back
+  // behind the phone's back. With a full write buffer (the second one) the end of the request is still
+  // unread too, and the Stop has to end the upload all the same
   const realCreate = fs.createWriteStream;
-  let writeNow;
-  fs.createWriteStream = (p, o) => {
-    const out = realCreate(p, o);
-    const write = out._write;
-    out._write = (c, enc, cb) => { writeNow = () => write.call(out, c, enc, cb); };
-    return out;
-  };
-  const tail = (await req(port, 'POST', '/api/offer', { token, json: { files: [{ name: 'tail.bin', size: 5000 }] } })).body.offerId;
-  const tailUp = req(port, 'POST', `/api/upload?offer=${tail}&name=tail.bin&offset=0&n=0`, { token, body: bytes }).catch(() => null);
-  await until(() => writeNow && e.offers.get(tail).files[0].transfer.done === 5000, 'all of tail.bin is in');
-  fs.createWriteStream = realCreate;
-  const tailStop = cancelOffer(tail);
-  await until(() => e.offers.get(tail).status === 'canceled', 'the computer has heard the Stop');
-  writeNow();
-  assert.deepStrictEqual((await tailStop).body, { ok: true, saved: [] });
-  assert.notStrictEqual(((await tailUp) || {}).status, 200, 'the phone is not told that it arrived');
-  await until(noParts, 'nothing is left of it');
-  assert.ok(!fs.existsSync(path.join(dl, 'tail.bin')), 'and it is not saved');
-  assert.deepStrictEqual(records('tail.bin'), ['canceled']);
+  for (const [name, highWaterMark] of [['tail.bin', 65536], ['tail2.bin', 1000]]) {
+    const held = [];
+    const later = (f) => (...args) => held.push(() => f(...args));
+    fs.createWriteStream = (p, o) => realCreate(p, { ...o, highWaterMark, fs: { open: fs.open, close: fs.close, write: later(fs.write), writev: later(fs.writev) } });
+    const tail = (await req(port, 'POST', '/api/offer', { token, json: { files: [{ name, size: 5000 }] } })).body.offerId;
+    const tailUp = req(port, 'POST', `/api/upload?offer=${tail}&name=${name}&offset=0&n=0`, { token, body: bytes }).catch(() => null);
+    await until(() => held.length && e.offers.get(tail).files[0].transfer.done === 5000, 'all of it is in: ' + name);
+    fs.createWriteStream = realCreate;
+    const tailStop = cancelOffer(tail);
+    await until(() => e.offers.get(tail).status === 'canceled', 'the computer has heard the Stop');
+    held.forEach((write) => write());
+    assert.deepStrictEqual((await Promise.race([tailStop, sleep(3000)]) || {}).body, { ok: true, saved: [] }, 'the Stop is answered: ' + name);
+    assert.notStrictEqual(((await tailUp) || {}).status, 200, 'the phone is not told that it arrived');
+    assert.ok(noParts() && !fs.existsSync(path.join(dl, name)), 'nothing is left of it, and it is not saved');
+    assert.deepStrictEqual(records(name), ['canceled']);
+  }
 
   // a phone that is removed while it is sending: that ends like a Stop, and so does the question about files
   // it wanted to send
@@ -404,7 +402,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   assert.strictEqual((onFile() || []).length, 3, 'the waiting list is written out on stop');
   await stopping;
   const onDisk = JSON.parse(fs.readFileSync(path.join(tmp, 'd', 'history.json'), 'utf8'));
-  assert.strictEqual(onDisk.length, N + 22, 'history flushed on stop');
+  assert.strictEqual(onDisk.length, N + 23, 'history flushed on stop');
 
   // after a restart: the same files under the same ids, so a phone page that stayed open carries on
   const e2 = open();
