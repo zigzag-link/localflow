@@ -151,7 +151,7 @@ main{max-width:560px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.muted{color
 .card{background:#141d36;border-radius:14px;padding:16px;margin-top:16px}
 .f{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #222d4d}.f:first-child{border-top:0}
 .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-a.b,button{background:#5b6cff;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;text-decoration:none;cursor:pointer}
+a.b,button{background:#b04664;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;text-decoration:none;cursor:pointer}
 input{background:#0b1226;color:#e8ecf6;border:1px solid #2c3760;border-radius:10px;padding:9px;font-size:16px;width:140px}
 .err{color:#ff8a8a}</style></head><body><main>
 <h1>__NAME__</h1><div class="muted" id="sub"></div><div class="card" id="box"></div></main>

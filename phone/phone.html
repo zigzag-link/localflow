@@ -13,15 +13,15 @@
 <link rel="icon" href="/icon-192.png">
 <title>LocalFlow</title>
 <style>
-:root{--bg:#f4f6fb;--surface:#fff;--surface2:#eef1f8;--text:#0b1226;--muted:#64708a;--border:#e2e7f2;--primary:#3b6cff;--primary2:#7c5cff;--ok:#12a150;--err:#e5484d;--shadow:0 6px 24px rgba(11,18,38,.08)}
-@media (prefers-color-scheme:dark){:root{--bg:#0a1020;--surface:#121a30;--surface2:#19223c;--text:#eaf0ff;--muted:#8e9bb8;--border:#212c4b;--primary:#5b8cff;--primary2:#9279ff;--ok:#34c77b;--err:#ff6a6f;--shadow:0 6px 24px rgba(0,0,0,.35)}}
+:root{--bg:#f4f6fb;--surface:#fff;--surface2:#eef1f8;--text:#0b1226;--muted:#64708a;--border:#e2e7f2;--primary:#662032;--primary2:#8c3049;--fill:#662032;--fill2:#8c3049;--ok:#12a150;--err:#e5484d;--shadow:0 6px 24px rgba(11,18,38,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1020;--surface:#121a30;--surface2:#19223c;--text:#eaf0ff;--muted:#8e9bb8;--border:#212c4b;--primary:#dba1af;--primary2:#c98094;--fill:#b04664;--fill2:#b94b69;--ok:#34c77b;--err:#ff6a6f;--shadow:0 6px 24px rgba(0,0,0,.35)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);padding-top:env(safe-area-inset-top)}
 button,input{font:inherit;color:inherit}
 .app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px calc(86px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:12px;padding:18px 2px 14px}
-.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--primary2));display:grid;place-items:center;color:#fff;box-shadow:0 8px 20px rgba(91,108,255,.4)}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--fill),var(--fill2));display:grid;place-items:center;color:#fff;box-shadow:0 8px 20px rgba(102,32,50,.3)}
 .logo svg,.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 header b{font-size:20px;display:block;line-height:1.1}header small{color:var(--muted)}
 .status{margin-inline-start:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
@@ -31,7 +31,7 @@ header b{font-size:20px;display:block;line-height:1.1}header small{color:var(--m
 h1{font-size:24px;margin:2px 0 6px}h2{font-size:17px;margin:0 0 10px}p{margin:0 0 12px;color:var(--muted)}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:12px 18px;border-radius:16px;border:1px solid var(--border);background:var(--surface);font-weight:650;transition:transform .12s,opacity .2s}
 .btn:active{transform:scale(.97)}
-.btn.primary{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;border:0;box-shadow:0 10px 24px rgba(91,108,255,.38)}
+.btn.primary{background:linear-gradient(135deg,var(--fill),var(--fill2));color:#fff;border:0;box-shadow:0 10px 24px rgba(102,32,50,.28)}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .btn.sm{width:auto;min-height:40px;padding:8px 14px;border-radius:12px;font-size:15px}
 .btn+.btn{margin-top:10px}
@@ -55,7 +55,7 @@ nav button.on{color:var(--primary);background:color-mix(in srgb,var(--primary) 1
 .chat{display:flex;flex-direction:column;height:calc(100vh - 205px - env(safe-area-inset-bottom));height:calc(100dvh - 205px - env(safe-area-inset-bottom));min-height:260px}
 .clist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 10px;-webkit-overflow-scrolling:touch}
 .b{max-width:84%;padding:9px 13px 6px;border-radius:18px;border-end-start-radius:6px;background:var(--surface);border:1px solid var(--border);align-self:flex-start;word-break:break-word}
-.b.me{align-self:flex-end;background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;border:0;border-end-start-radius:18px;border-end-end-radius:6px}
+.b.me{align-self:flex-end;background:linear-gradient(135deg,var(--fill),var(--fill2));color:#fff;border:0;border-end-start-radius:18px;border-end-end-radius:6px}
 .b .t{white-space:pre-wrap;user-select:text;-webkit-user-select:text}.b a{color:inherit;text-decoration:underline}
 .b img.m{display:block;max-width:100%;max-height:260px;border-radius:12px;margin-bottom:5px}
 .b .f{display:flex;align-items:center;gap:10px;padding:2px 0}
@@ -65,7 +65,7 @@ nav button.on{color:var(--primary);background:color-mix(in srgb,var(--primary) 1
 .cin{display:flex;align-items:flex-end;gap:6px;padding-top:8px}
 .cin textarea{flex:1;resize:none;max-height:120px;min-height:46px;border-radius:22px;border:1px solid var(--border);background:var(--surface);padding:11px 16px;font:inherit;color:inherit;line-height:1.35}
 .ib{width:42px;height:42px;flex:none;border-radius:50%;border:0;background:var(--surface2);color:var(--primary);display:grid;place-items:center}
-.ib.send{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;width:46px;height:46px}
+.ib.send{background:linear-gradient(135deg,var(--fill),var(--fill2));color:#fff;width:46px;height:46px}
 .ib:active{transform:scale(.92)}
 .badge{position:absolute;top:2px;inset-inline-end:calc(50% - 22px);background:var(--err);color:#fff;border-radius:99px;font-size:11px;min-width:18px;padding:0 5px;line-height:18px;text-align:center}
 nav button{position:relative}
