@@ -9,6 +9,9 @@ const { Updater, normalizeUpdateUrl } = require('./updater');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
+// Installed from the Microsoft Store: the Store updates the app, and Windows Settings holds the startup switch.
+const STORE = !!process.windowsStore;
+
 let win = null;
 let tray = null;
 let engine = null;
@@ -85,6 +88,7 @@ async function buildState() {
   }
   snap.disk = await diskInfo();
   snap.health = health;
+  snap.store = STORE;
   snap.update = updater ? { ...updater.state, url: updater.url } : null;
   snap.systemLocale = app.getLocale();
   snap.systemDark = nativeTheme.shouldUseDarkColors;
@@ -110,7 +114,7 @@ function handle(name, fn) {
 }
 
 function applyAutostart() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || STORE) return;
   app.setLoginItemSettings({ openAtLogin: !!engine.settings.launchAtStartup, args: ['--hidden'] });
 }
 
@@ -156,6 +160,7 @@ function registerIpc() {
   handle('shell:showItem', (p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); else shell.openPath(engine.settings.downloadDir); });
   handle('shell:hotspot', () => shell.openExternal('ms-settings:network-mobilehotspot'));
   handle('shell:firewall', () => shell.openExternal('ms-settings:windowsdefender'));
+  handle('shell:startup', () => shell.openExternal('ms-settings:startupapps'));
   handle('pair:resolve', (id, approve) => engine.resolvePair(id, approve));
   handle('offer:resolve', (id, accept, fileIds) => engine.resolveOffer(id, accept, fileIds));
   handle('transfer:cancel', (id) => engine.cancel(id));
@@ -255,20 +260,22 @@ app.whenReady().then(async () => {
     } catch { return null; }
   };
   engine.on('change', push);
-  updater = new Updater({ version: require('../package.json').version, getSettings: () => engine.settings, isPackaged: app.isPackaged });
-  try { updater.configure(engine.settings.updateUrl); } catch { engine.settings.updateUrl = ''; }
-  updater.on('change', () => engine.change());
-  const updNote = (en, ar) => {
-    if (!engine.settings.notifications || !Notification.isSupported()) return;
-    const l = engine.settings.language;
-    const isAr = l === 'ar' || (l === 'auto' && app.getLocale().startsWith('ar'));
-    const n = new Notification({ title: 'LocalFlow', body: isAr ? ar : en, icon: ICON });
-    n.on('click', () => { showWindow(); win?.webContents.send('nav', 'home'); });
-    n.show();
-  };
-  updater.on('available', (info) => updNote(`Version ${info.version} is available. Downloading it now…`, `يتوفر الإصدار ${info.version}. جارٍ تنزيله الآن…`));
-  updater.on('downloaded', (info) => updNote(`Version ${info.version} is ready. Open LocalFlow and click "Restart and install".`, `الإصدار ${info.version} جاهز. افتح LocalFlow واضغط "إعادة التشغيل والتثبيت".`));
-  updater.startAuto();
+  if (!STORE) {
+    updater = new Updater({ version: require('../package.json').version, getSettings: () => engine.settings, isPackaged: app.isPackaged });
+    try { updater.configure(engine.settings.updateUrl); } catch { engine.settings.updateUrl = ''; }
+    updater.on('change', () => engine.change());
+    const updNote = (en, ar) => {
+      if (!engine.settings.notifications || !Notification.isSupported()) return;
+      const l = engine.settings.language;
+      const isAr = l === 'ar' || (l === 'auto' && app.getLocale().startsWith('ar'));
+      const n = new Notification({ title: 'LocalFlow', body: isAr ? ar : en, icon: ICON });
+      n.on('click', () => { showWindow(); win?.webContents.send('nav', 'home'); });
+      n.show();
+    };
+    updater.on('available', (info) => updNote(`Version ${info.version} is available. Downloading it now…`, `يتوفر الإصدار ${info.version}. جارٍ تنزيله الآن…`));
+    updater.on('downloaded', (info) => updNote(`Version ${info.version} is ready. Open LocalFlow and click "Restart and install".`, `الإصدار ${info.version} جاهز. افتح LocalFlow واضغط "إعادة التشغيل والتثبيت".`));
+    updater.startAuto();
+  }
   refreshHealth();
   setInterval(refreshHealth, 90000).unref();
   nativeTheme.on('updated', push);

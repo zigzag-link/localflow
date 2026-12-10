@@ -8,8 +8,9 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js",
-    "dist": "electron-builder --win nsis --x64"
+    "test": "node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js && node test/diagnostics.test.js",
+    "dist": "electron-builder --win nsis --x64",
+    "dist:store": "electron-builder --win appx --x64 -c.toolsets.winCodeSign=1.1.0"
   },
   "build": {
     "appId": "app.localflow.desktop",
@@ -46,6 +47,22 @@
       "deleteAppDataOnUninstall": false,
       "uninstallDisplayName": "LocalFlow",
       "artifactName": "LocalFlow-Setup-${version}.${ext}"
+    },
+    "appx": {
+      "applicationId": "LocalFlow",
+      "identityName": "ibrahimelmahdy.LocalFlowShare",
+      "publisher": "CN=C48C0734-8430-476B-9B59-3A62FFC87176",
+      "publisherDisplayName": "ibrahim elmahdy",
+      "displayName": "LocalFlow Share",
+      "backgroundColor": "transparent",
+      "languages": [
+        "en-US",
+        "ar"
+      ],
+      "customManifestPath": "appxmanifest.xml",
+      "minVersion": "10.0.19041.0",
+      "maxVersionTested": "10.0.26100.0",
+      "artifactName": "LocalFlow-Store-${version}.msix"
     },
     "publish": [
       {
