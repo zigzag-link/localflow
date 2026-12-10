@@ -30,6 +30,7 @@ It works with an iPhone through the browser (no app to install), with other comp
 - Received file names are sanitized so they cannot escape the download folder.
 - The only internet access is the update check against this repository's GitHub Releases. Clear the update address in Settings to turn it off.
 - Traffic to LocalSend devices uses HTTPS with a self-signed certificate. The iPhone page and share links use plain HTTP inside your local network. Use LocalFlow on networks you trust.
+- What LocalFlow stores and shares is described in the [privacy policy](PRIVACY.md).
 
 ## Install
 

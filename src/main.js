@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, Tray, Menu, nativeImage, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, Tray, Menu, nativeImage, nativeTheme, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
@@ -235,6 +235,9 @@ function createTray() {
 app.on('second-instance', showWindow);
 
 app.whenReady().then(async () => {
+  // With any language set here, Electron may download its spelling dictionary from a Google server.
+  // Turning the checker off (spellcheck: false, setSpellCheckerEnabled) does not stop that download.
+  session.defaultSession.setSpellCheckerLanguages([]);
   engine = new Engine({
     dataDir: app.getPath('userData'),
     downloadsDir: path.join(app.getPath('downloads'), 'LocalFlow'),
