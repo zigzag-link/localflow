@@ -481,7 +481,7 @@
         <div class="card"><h2>${t('set.device')}</h2>
           <div class="field"><div>${t('set.deviceName')}</div><input type="text" data-set-text="deviceName" aria-label="${esc(t('set.deviceName'))}" value="${esc(s.deviceName)}" maxlength="40"></div>
           <div class="field"><div>${t('set.folder')}</div><div class="row"><div class="grow mono ellipsis small" title="${esc(s.downloadDir)}">${esc(s.downloadDir)}</div><button class="btn sm" data-act="change-folder">${t('recv.change')}</button><button class="btn sm" data-act="open-folder" aria-label="${esc(t('recv.open'))}">${icon('folder')}</button></div></div>
-          <div class="field"><div>${t('set.startup')}<div class="hint">${t('set.startupHint')}</div></div>${sw('launchAtStartup', s.launchAtStartup, t('set.startup'))}</div>
+          <div class="field"><div>${t('set.startup')}<div class="hint">${t('set.startupHint')}</div></div>${S.store ? `<div><button class="btn sm" data-act="open-startup">${t('set.startupOpen')}</button></div>` : sw('launchAtStartup', s.launchAtStartup, t('set.startup'))}</div>
           <div class="field"><div>${t('set.notifications')}</div>${sw('notifications', s.notifications, t('set.notifications'))}</div>
           <div class="field"><div>${t('set.saveHistory')}</div>${sw('saveHistory', s.saveHistory, t('set.saveHistory'))}</div>
         </div>
@@ -503,14 +503,14 @@
           <div class="field"><div>${t('lsset.checksums')}<div class="hint">${t('lsset.checksumsHint')}</div></div>${sw('lsChecksums', s.lsChecksums, t('lsset.checksums'))}</div>
           ${S.localsend ? `<div class="muted small mono" style="margin-top:8px">${t('lsset.info', { p: S.localsend.port })} · ${esc(S.localsend.fingerprint.slice(0, 16))}…</div>` : ''}
         </div>
-        <div class="card"><h2>${t('upd.title')}</h2>
+        ${S.store ? '' : `<div class="card"><h2>${t('upd.title')}</h2>
           <div class="field"><div>${t('upd.address')}<div class="hint">${t('upd.hint')}</div></div><input type="text" data-set-text="updateUrl" aria-label="${esc(t('upd.address'))}" value="${esc(s.updateUrl)}" placeholder="${t('upd.placeholder')}" spellcheck="false" dir="ltr"></div>
           <div class="field"><div>${t('upd.auto')}<div class="hint">${t('upd.autoHint')}</div></div>${sw('autoUpdate', s.autoUpdate, t('upd.auto'))}</div>
           <div class="row wrap" style="margin-top:10px"><div class="grow small">${updateStatusText()}<div class="muted small">${t('upd.current', { v: S.version })}</div></div>
             ${S.update?.status === 'downloaded' ? `<button class="btn primary" data-act="upd-install">${icon('refresh')}${t('upd.install')}</button>` : `<button class="btn" data-act="upd-check" ${['checking', 'downloading'].includes(S.update?.status) ? 'disabled' : ''}>${icon('refresh')}${t('upd.check')}</button>`}</div>
           ${S.update?.status === 'downloading' ? `<div class="progress" style="margin-top:10px"><i style="width:${S.update.percent || 0}%"></i></div>` : ''}
           <div class="note warn" style="margin-top:12px">${t('upd.note')}</div>
-        </div>
+        </div>`}
         <div class="card"><h2>${t('set.welcome')}</h2><button class="btn" data-act="show-welcome">${t('set.showWelcome')}</button></div>
         <div class="card"><h2>${t('set.about')}</h2>
           <div class="row"><div class="brand-mark" style="color:#fff">${icon('logo')}</div><div><div class="title">LocalFlow</div>
@@ -651,7 +651,7 @@
   };
 
   function viewHelp() {
-    const items = Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<details class="faq" ${n === 1 ? 'open' : ''}><summary>${t('help.q' + n)}</summary><p>${t('help.a' + n)}</p></details>`).join('');
+    const items = Array.from({ length: 10 }, (_, i) => i + 1).filter((n) => !(S.store && n === 9)).map((n) => `<details class="faq" ${n === 1 ? 'open' : ''}><summary>${t('help.q' + n)}</summary><p>${t('help.a' + n)}</p></details>`).join('');
     return `<h1>${t('help.title')}</h1><p class="sub">${t('help.sub')}</p>
       <div class="row wrap" style="margin-bottom:16px"><button class="btn primary" data-act="show-welcome">${icon('help')}${t('help.guide')}</button><button class="btn" data-act="diag-open">${icon('shield')}${t('help.check')}</button></div>
       <div class="card">${items}</div>`;
@@ -1042,6 +1042,7 @@
     'show-item': (el) => lf.call('shell:showItem', el.dataset.path),
     'open-hotspot': () => lf.call('shell:hotspot'),
     'open-firewall': () => lf.call('shell:firewall'),
+    'open-startup': () => lf.call('shell:startup'),
     'pair-yes': (el) => lf.call('pair:resolve', el.dataset.id, true),
     'pair-no': (el) => lf.call('pair:resolve', el.dataset.id, false),
     'offer-yes': (el) => {

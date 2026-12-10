@@ -44,7 +44,10 @@ npm install
 npm start          # run the app
 npm test           # run the tests
 npm run dist       # build the Windows installer into dist/
+npm run dist:store # build the Microsoft Store package (.msix) into dist/
 ```
+
+The Store package needs the app identity from Partner Center (Product management > Product identity). Put it in `build.appx` in `package.json`: `identityName`, `publisher` and `publisherDisplayName`. Microsoft signs the package, so no certificate is needed. Windows only sees the first three numbers of the version: `1.4.5-beta.10` and `1.4.5` are both `1.4.5.0` there. The Store updates this build, so the update settings are hidden in it.
 
 Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast on `224.0.0.167`).
 
