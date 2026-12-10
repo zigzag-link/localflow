@@ -50,10 +50,10 @@
     },
     "appx": {
       "applicationId": "LocalFlow",
-      "identityName": "REPLACE-WITH-PARTNER-CENTER-NAME",
-      "publisher": "CN=REPLACE-WITH-PARTNER-CENTER-PUBLISHER",
-      "publisherDisplayName": "REPLACE-WITH-PARTNER-CENTER-PUBLISHER-NAME",
-      "displayName": "LocalFlow",
+      "identityName": "ibrahimelmahdy.LocalFlowShare",
+      "publisher": "CN=C48C0734-8430-476B-9B59-3A62FFC87176",
+      "publisherDisplayName": "ibrahim elmahdy",
+      "displayName": "LocalFlow Share",
       "backgroundColor": "transparent",
       "languages": [
         "en-US",
