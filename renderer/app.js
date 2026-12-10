@@ -62,12 +62,12 @@
     for (const [a, b] of Object.entries(v)) s = s.replaceAll(`{${a}}`, b);
     return s;
   };
-  function fmtBytes(n) {
+  function fmtBytes(n, suffix = '') {
     n = Number(n) || 0;
     const u = ['B', 'KB', 'MB', 'GB', 'TB'];
     let i = 0;
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-    return `⁦${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}⁩`;
+    return `⁦${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}${suffix}⁩`;
   }
   function fmtDur(sec) {
     sec = Math.round(sec);
@@ -123,7 +123,7 @@
     if (x.status === 'interrupted') {
       detail = t('xfer.of', { a: fmtBytes(x.done), b: fmtBytes(x.size) });
     } else if (x.status === 'active') {
-      detail = `${t('xfer.of', { a: fmtBytes(x.done), b: fmtBytes(x.size) })} · ${fmtBytes(x.speed)}/s${x.eta != null ? ' · ' + t('xfer.left', { x: fmtDur(x.eta) }) : ''}`;
+      detail = `${t('xfer.of', { a: fmtBytes(x.done), b: fmtBytes(x.size) })} · ${fmtBytes(x.speed, '/s')}${x.eta != null ? ' · ' + t('xfer.left', { x: fmtDur(x.eta) }) : ''}`;
     } else if (x.status === 'error') {
       detail = esc(x.error || '');
     } else {
@@ -149,7 +149,7 @@
   function qrCard() {
     if (!S.qr) return `<div class="note warn">${esc(t('home.noNetwork'))}</div>`;
     const sel = S.addresses.length > 1
-      ? `<select data-change="qr-address">${S.addresses.map((a) => `<option value="${a.address}" ${a.address === S.qrAddress ? 'selected' : ''}>${esc(a.iface)} · ${a.address}</option>`).join('')}</select>`
+      ? `<select data-change="qr-address" aria-label="${esc(t('home.network'))}">${S.addresses.map((a) => `<option value="${a.address}" ${a.address === S.qrAddress ? 'selected' : ''}>${esc(a.iface)} · ${a.address}</option>`).join('')}</select>`
       : '';
     return `<div class="qr-wrap">
       <div class="qr"><img src="${S.qr}" alt="QR"></div>
@@ -233,7 +233,7 @@
     if (!sh) {
       return `<div class="card"><h2>${t('share.title')}</h2>
         <p class="muted small" style="margin-top:0">${t('share.hint')}</p>
-        <div class="row wrap"><input type="text" id="ls-share-pin" maxlength="32" placeholder="${t('share.pinPh')}" style="width:150px" dir="ltr" autocomplete="off">
+        <div class="row wrap"><input type="text" id="ls-share-pin" maxlength="32" placeholder="${t('share.pinPh')}" aria-label="${esc(t('share.pinPh'))}" style="width:150px" dir="ltr" autocomplete="off">
           <label class="row small" style="gap:6px"><input type="checkbox" data-act="share-auto" ${shareAuto ? 'checked' : ''}>${t('share.auto')}</label>
           <div class="grow"></div>
           <button class="btn" data-act="share-start" ${count ? '' : 'disabled'}>${icon('send')}${t('share.create')}</button></div>
@@ -262,7 +262,7 @@
     const count = queue.length;
     const out = S.outbox;
     return `
-      <h1>${t('send.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <h1>${t('send.title')}</h1>
       <div class="grid2">
         <div class="stack">
           <div class="card">
@@ -280,10 +280,10 @@
               : `<div class="drop">${icon('download')}<div style="margin-top:6px"><strong>${t('send.dropHere')}</strong></div><div class="small">${t('send.dropSub')}</div></div>`}
           </div>
           ${shareCard(count)}
-          <div class="card"><h2>${t('send.waiting')}</h2>
+          <div class="card"><div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">${t('send.waiting')}</h2>${out.length ? `<button class="btn sm ghost" data-act="clear-outbox">${t('send.clear')}</button>` : ''}</div>
             ${out.length ? `<div class="list">${out.map((o) => `<div class="item"><div class="avatar">${icon('file')}</div>
               <div class="grow"><div class="title ellipsis">${esc(o.name)}</div><div class="muted small">${fmtBytes(o.size)}</div></div>
-              <button class="btn sm ghost" data-act="remove-outbox" data-id="${o.id}">${icon('x')}</button></div>`).join('')}</div>` : `<div class="muted small">${t('send.waitingEmpty')}</div>`}
+              <button class="btn sm ghost" data-act="remove-outbox" data-id="${o.id}" aria-label="${t('common.remove')}">${icon('x')}</button></div>`).join('')}</div>` : `<div class="muted small">${t('send.waitingEmpty')}</div>`}
           </div>
         </div>
         <div class="stack">
@@ -296,7 +296,7 @@
             ${sel ? `<div class="note" style="margin-top:6px">${t(sel.role === 'ls' ? 'ls.sendHint' : sel.role === 'peer' ? 'send.peerHint' : 'send.phoneHint')}</div>` : ''}
           </div>
           ${sel && sel.role === 'ls' ? `<div class="card"><h2>${t('ls.text')}</h2>
-            <textarea id="ls-text" rows="3" maxlength="16000" placeholder="${t('ls.textPh')}" style="width:100%;box-sizing:border-box;resize:vertical">${esc(lsDraft)}</textarea>
+            <textarea id="ls-text" aria-label="${esc(t('ls.text'))}" rows="3" maxlength="16000" placeholder="${t('ls.textPh')}" style="width:100%;box-sizing:border-box;resize:vertical">${esc(lsDraft)}</textarea>
             <div class="row" style="margin-top:10px"><div class="grow"></div><button class="btn" data-act="ls-text" ${busy.lsText ? 'disabled' : ''}>${icon('chat')}${t('ls.textSend')}</button></div></div>` : ''}
           <div class="card">
             <div class="row"><div class="grow"><div class="title">${count ? t('send.total', { n: count, size: fmtBytes(total) }) : '—'}</div>
@@ -311,7 +311,7 @@
     const recent = allItems().filter((x) => x.direction === 'in' && x.status === 'done').slice(0, 8);
     const lsMsgs = S.localsend?.messages || [];
     return `
-      <h1>${t('recv.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <h1>${t('recv.title')}</h1>
       <div class="grid2">
         <div class="stack">
           <div class="card"><h2>${t('recv.saveFolder')}</h2>
@@ -321,7 +321,7 @@
               <button class="btn" data-act="open-folder">${icon('folder')}${t('recv.open')}</button></div>
           </div>
           <div class="card"><div class="row"><div class="grow"><div class="title">${t('recv.auto')}</div><div class="muted small">${t('recv.autoHint')}</div></div>
-            <label class="switch"><input type="checkbox" data-set="autoAcceptTrusted" ${S.settings.autoAcceptTrusted ? 'checked' : ''}><span></span></label></div></div>
+            <label class="switch"><input type="checkbox" data-set="autoAcceptTrusted" aria-label="${esc(t('recv.auto'))}" ${S.settings.autoAcceptTrusted ? 'checked' : ''}><span></span></label></div></div>
         </div>
         <div class="stack">
           <div class="card"><h2>${t('recv.incoming')}</h2>
@@ -367,9 +367,9 @@
         <div class="mono code" style="font-size:22px;letter-spacing:4px;margin-top:4px">${S.code}</div></div>
         <h2 style="margin-top:18px">${t('dev.manualPc')}</h2>
         <div class="row wrap">
-          <input type="text" id="m-ip" placeholder="${t('dev.ip')}" style="width:160px" inputmode="decimal">
+          <input type="text" id="m-ip" placeholder="${t('dev.ip')}" aria-label="${esc(t('dev.ip'))}" style="width:160px" inputmode="decimal">
           <input type="number" id="m-port" value="${S.port}" style="width:90px" aria-label="${t('dev.port')}">
-          <input type="text" id="m-code" placeholder="${t('home.code')}" style="width:120px" maxlength="6" inputmode="numeric">
+          <input type="text" id="m-code" placeholder="${t('home.code')}" aria-label="${esc(t('home.code'))}" style="width:120px" maxlength="6" inputmode="numeric">
           <button class="btn primary" data-act="manual-connect" ${busy.manual ? 'disabled' : ''}>${icon('wifi')}${busy.manual ? t('dev.pairing') : t('dev.connect')}</button>
         </div>`;
     }
@@ -415,7 +415,7 @@
     const nearby = S.peers.filter((p) => !trustedIds.has(p.id));
     const lsPeers = S.localsend?.peers || [];
     return `
-      <h1>${t('dev.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <h1>${t('dev.title')}</h1>
       <div class="grid2">
         <div class="stack">
           <div class="card"><h2>${t('dev.trusted')}</h2>
@@ -445,7 +445,7 @@
               : `<div class="muted small">${t('ls.none')}</div>`}
             <div class="muted small" style="margin-top:12px">${t('ls.ipHint')}</div>
             <div class="row wrap" style="margin-top:6px">
-              <input type="text" id="ls-ip" placeholder="${t('dev.ip')}" style="width:160px" inputmode="decimal">
+              <input type="text" id="ls-ip" placeholder="${t('dev.ip')}" aria-label="${esc(t('dev.ip'))}" style="width:160px" inputmode="decimal">
               <input type="number" id="ls-port" value="53317" style="width:90px" aria-label="${t('dev.port')}">
               <button class="btn" data-act="ls-add" ${busy.lsAdd ? 'disabled' : ''}>${icon('plus')}${t('ls.add')}</button></div>
           </div>
@@ -455,6 +455,9 @@
   }
 
   const isFav = (fp) => (S.settings.lsFavorites || []).some((x) => x.fingerprint === fp);
+
+  // Asks before a delete that cannot be undone, then makes the same IPC call as before.
+  const askConfirm = (tk, bk, channel, ...args) => { dialog = { kind: 'confirm', tk, bk, channel, args }; renderModals(); };
 
   // Text to a LocalSend device; a PIN-protected receiver opens the PIN dialog and retries.
   async function sendLsText(dev, text, pin) {
@@ -470,39 +473,39 @@
 
   function viewSettings() {
     const s = S.settings;
-    const sw = (key, checked) => `<label class="switch"><input type="checkbox" data-set="${key}" ${checked ? 'checked' : ''}><span></span></label>`;
-    const sel = (key, val, opts) => `<select data-set="${key}">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const sw = (key, checked, label) => `<label class="switch"><input type="checkbox" data-set="${key}" aria-label="${esc(label)}" ${checked ? 'checked' : ''}><span></span></label>`;
+    const sel = (key, val, label, opts) => `<select data-set="${key}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     return `
-      <h1>${t('set.title')}</h1><p class="sub">${esc(t('tagline'))}</p>
+      <h1>${t('set.title')}</h1>
       <div class="stack">
         <div class="card"><h2>${t('set.device')}</h2>
-          <div class="field"><div>${t('set.deviceName')}</div><input type="text" data-set-text="deviceName" value="${esc(s.deviceName)}" maxlength="40"></div>
-          <div class="field"><div>${t('set.folder')}</div><div class="row"><div class="grow mono ellipsis small" title="${esc(s.downloadDir)}">${esc(s.downloadDir)}</div><button class="btn sm" data-act="change-folder">${t('recv.change')}</button><button class="btn sm" data-act="open-folder">${icon('folder')}</button></div></div>
-          <div class="field"><div>${t('set.startup')}<div class="hint">${t('set.startupHint')}</div></div>${sw('launchAtStartup', s.launchAtStartup)}</div>
-          <div class="field"><div>${t('set.notifications')}</div>${sw('notifications', s.notifications)}</div>
-          <div class="field"><div>${t('set.saveHistory')}</div>${sw('saveHistory', s.saveHistory)}</div>
+          <div class="field"><div>${t('set.deviceName')}</div><input type="text" data-set-text="deviceName" aria-label="${esc(t('set.deviceName'))}" value="${esc(s.deviceName)}" maxlength="40"></div>
+          <div class="field"><div>${t('set.folder')}</div><div class="row"><div class="grow mono ellipsis small" title="${esc(s.downloadDir)}">${esc(s.downloadDir)}</div><button class="btn sm" data-act="change-folder">${t('recv.change')}</button><button class="btn sm" data-act="open-folder" aria-label="${esc(t('recv.open'))}">${icon('folder')}</button></div></div>
+          <div class="field"><div>${t('set.startup')}<div class="hint">${t('set.startupHint')}</div></div>${sw('launchAtStartup', s.launchAtStartup, t('set.startup'))}</div>
+          <div class="field"><div>${t('set.notifications')}</div>${sw('notifications', s.notifications, t('set.notifications'))}</div>
+          <div class="field"><div>${t('set.saveHistory')}</div>${sw('saveHistory', s.saveHistory, t('set.saveHistory'))}</div>
         </div>
         <div class="card"><h2>${t('set.appearance')}</h2>
-          <div class="field"><div>${t('set.language')}</div>${sel('language', s.language, [['auto', t('set.lang.auto')], ['ar', 'العربية'], ['en', 'English']])}</div>
-          <div class="field"><div>${t('set.theme')}</div>${sel('theme', s.theme, [['system', t('set.theme.system')], ['light', t('set.theme.light')], ['dark', t('set.theme.dark')]])}</div>
+          <div class="field"><div>${t('set.language')}</div>${sel('language', s.language, t('set.language'), [['auto', t('set.lang.auto')], ['ar', 'العربية'], ['en', 'English']])}</div>
+          <div class="field"><div>${t('set.theme')}</div>${sel('theme', s.theme, t('set.theme'), [['system', t('set.theme.system')], ['light', t('set.theme.light')], ['dark', t('set.theme.dark')]])}</div>
         </div>
         <div class="card"><h2>${t('set.security')}</h2>
-          <div class="field"><div>${t('recv.auto')}<div class="hint">${t('recv.autoHint')}</div></div>${sw('autoAcceptTrusted', s.autoAcceptTrusted)}</div>
-          <div class="field"><div>${t('set.chatAuto')}<div class="hint">${t('set.chatAutoHint')}</div></div>${sw('chatAutoAccept', s.chatAutoAccept)}</div>
+          <div class="field"><div>${t('recv.auto')}<div class="hint">${t('recv.autoHint')}</div></div>${sw('autoAcceptTrusted', s.autoAcceptTrusted, t('recv.auto'))}</div>
+          <div class="field"><div>${t('set.chatAuto')}<div class="hint">${t('set.chatAutoHint')}</div></div>${sw('chatAutoAccept', s.chatAutoAccept, t('set.chatAuto'))}</div>
           <div class="note" style="margin-top:8px">${icon('shield')} ${t('set.securityNote')}</div>
           <div class="note warn" style="margin-top:10px">${t('set.firewall')}<div style="margin-top:8px"><button class="btn sm" data-act="open-firewall">${t('set.firewallOpen')}</button></div></div>
         </div>
         <div class="card"><h2>${t('lsset.title')}</h2>
-          <div class="field"><div>${t('lsset.pin')}<div class="hint">${t('lsset.pinHint')}</div></div><input type="text" data-set-text="lsPin" value="${esc(s.lsPin)}" maxlength="32" placeholder="${t('lsset.pinOff')}" spellcheck="false" dir="ltr" style="width:140px"></div>
-          <div class="field"><div>${t('lsset.quick')}<div class="hint">${t('lsset.quickHint')}</div></div>${sel('lsQuickSave', s.lsQuickSave, [['off', t('lsset.quick.off')], ['favorites', t('lsset.quick.favorites')], ['all', t('lsset.quick.all')]])}</div>
+          <div class="field"><div>${t('lsset.pin')}<div class="hint">${t('lsset.pinHint')}</div></div><input type="text" data-set-text="lsPin" aria-label="${esc(t('lsset.pin'))}" value="${esc(s.lsPin)}" maxlength="32" placeholder="${t('lsset.pinOff')}" spellcheck="false" dir="ltr" style="width:140px"></div>
+          <div class="field"><div>${t('lsset.quick')}<div class="hint">${t('lsset.quickHint')}</div></div>${sel('lsQuickSave', s.lsQuickSave, t('lsset.quick'), [['off', t('lsset.quick.off')], ['favorites', t('lsset.quick.favorites')], ['all', t('lsset.quick.all')]])}</div>
           ${s.lsQuickSave === 'all' ? `<div class="note warn" style="margin:6px 0">${t('lsset.quickAllWarn')}</div>` : ''}
           ${s.lsFavorites.length ? `<div class="field"><div>${t('lsset.favorites')}</div><div class="row wrap">${s.lsFavorites.map((x) => `<span class="chip">${esc(x.alias || x.fingerprint.slice(0, 8))} <button class="btn sm ghost" data-act="ls-fav" data-id="${esc(x.fingerprint)}" title="${t('ls.unfav')}">×</button></span>`).join('')}</div></div>` : ''}
-          <div class="field"><div>${t('lsset.checksums')}<div class="hint">${t('lsset.checksumsHint')}</div></div>${sw('lsChecksums', s.lsChecksums)}</div>
+          <div class="field"><div>${t('lsset.checksums')}<div class="hint">${t('lsset.checksumsHint')}</div></div>${sw('lsChecksums', s.lsChecksums, t('lsset.checksums'))}</div>
           ${S.localsend ? `<div class="muted small mono" style="margin-top:8px">${t('lsset.info', { p: S.localsend.port })} · ${esc(S.localsend.fingerprint.slice(0, 16))}…</div>` : ''}
         </div>
         <div class="card"><h2>${t('upd.title')}</h2>
-          <div class="field"><div>${t('upd.address')}<div class="hint">${t('upd.hint')}</div></div><input type="text" data-set-text="updateUrl" value="${esc(s.updateUrl)}" placeholder="${t('upd.placeholder')}" spellcheck="false" dir="ltr"></div>
-          <div class="field"><div>${t('upd.auto')}<div class="hint">${t('upd.autoHint')}</div></div>${sw('autoUpdate', s.autoUpdate)}</div>
+          <div class="field"><div>${t('upd.address')}<div class="hint">${t('upd.hint')}</div></div><input type="text" data-set-text="updateUrl" aria-label="${esc(t('upd.address'))}" value="${esc(s.updateUrl)}" placeholder="${t('upd.placeholder')}" spellcheck="false" dir="ltr"></div>
+          <div class="field"><div>${t('upd.auto')}<div class="hint">${t('upd.autoHint')}</div></div>${sw('autoUpdate', s.autoUpdate, t('upd.auto'))}</div>
           <div class="row wrap" style="margin-top:10px"><div class="grow small">${updateStatusText()}<div class="muted small">${t('upd.current', { v: S.version })}</div></div>
             ${S.update?.status === 'downloaded' ? `<button class="btn primary" data-act="upd-install">${icon('refresh')}${t('upd.install')}</button>` : `<button class="btn" data-act="upd-check" ${['checking', 'downloading'].includes(S.update?.status) ? 'disabled' : ''}>${icon('refresh')}${t('upd.check')}</button>`}</div>
           ${S.update?.status === 'downloading' ? `<div class="progress" style="margin-top:10px"><i style="width:${S.update.percent || 0}%"></i></div>` : ''}
@@ -563,7 +566,7 @@
       <div class="chat-head">
         <div class="avatar">${icon('phone')}</div>
         <div class="grow"><div class="title ellipsis">${esc(dev.name)}</div><div class="muted small"><span class="dot ${dev.online ? 'on' : ''}"></span> ${t(dev.online ? 'dev.online' : 'dev.offline')} · ${t('chat.hint')}</div></div>
-        ${devs.length > 1 ? `<select data-change="chat-device">${devs.map((d) => `<option value="${d.id}" ${d.id === chatDevice ? 'selected' : ''}>${esc(d.name)}${S.chatUnread[d.id] ? ' (' + S.chatUnread[d.id] + ')' : ''}</option>`).join('')}</select>` : ''}
+        ${devs.length > 1 ? `<select data-change="chat-device" aria-label="${esc(t('chat.device'))}">${devs.map((d) => `<option value="${d.id}" ${d.id === chatDevice ? 'selected' : ''}>${esc(d.name)}${S.chatUnread[d.id] ? ' (' + S.chatUnread[d.id] + ')' : ''}</option>`).join('')}</select>` : ''}
         <button class="btn sm ghost" data-act="chat-clear" title="${t('chat.clear')}">${icon('trash')}</button>
       </div>
       <div id="chat-list" class="chat-list"></div>
@@ -702,6 +705,16 @@
       </div></div></div>`;
   }
 
+  // Renders replace the DOM, so focus is found again by what the control is, not by the old node.
+  function focusSelector(el) {
+    if (!el || el === document.body) return '';
+    if (el.id) return '#' + CSS.escape(el.id);
+    const data = [...el.attributes].filter((x) => x.name.startsWith('data-'));
+    return data.length ? el.tagName + data.map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') : '';
+  }
+  const refocus = (sel) => { if (sel) $('#app').querySelector(sel)?.focus({ preventScroll: true }); };
+  let focusBeforeModal = '';
+
   // ---------- modals ----------
   function renderModals() {
     const host = $('#modals') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'modals' });
@@ -756,16 +769,34 @@
         <p class="muted">${t('chat.clearConfirm', { name: esc(dialog.name) })}</p>
         <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn danger" data-act="chat-clear-confirm">${icon('trash')}${t('chat.clear')}</button></div></div></div>`);
     }
+    if (dialog?.kind === 'confirm') {
+      parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t(dialog.tk)}</h3>
+        <p class="muted">${t(dialog.bk)}</p>
+        <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn danger" data-act="confirm-yes">${icon('trash')}${t(dialog.tk)}</button></div></div></div>`);
+    }
     if (dialog?.kind === 'remove') {
       parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('dev.remove')}</h3>
         <p class="muted">${t('dev.removeConfirm', { name: esc(dialog.name) })}</p>
         <div class="actions"><button class="btn" data-act="dialog-close">${t('common.cancel')}</button><button class="btn danger" data-act="remove-confirm">${icon('trash')}${t('dev.remove')}</button></div></div></div>`);
     }
     if (wiz && !S.pairRequests.length && !S.offers.length) parts.unshift(wizardHtml());
+    const wasOpen = !!host.querySelector('.modal');
+    if (!wasOpen) focusBeforeModal = focusSelector(document.activeElement);
     host.innerHTML = parts.join('');
+    const modals = [...host.querySelectorAll('.modal')];
+    $('#app').inert = modals.length > 0; // Tab stays inside the dialog
+    if (wasOpen && !modals.length) refocus(focusBeforeModal);
     host.querySelector('#rename-input')?.focus();
     host.querySelector('#lspin-input')?.focus();
     host.querySelector('#rename-input')?.select();
+    // Name each dialog by its title and move focus into the top one. The box is focused, not a button,
+    // so an Enter or Space typed as the dialog opens cannot accept anything.
+    modals.forEach((m, i) => {
+      const h = m.querySelector('h3');
+      if (h) { h.id = `modal-title-${i}`; m.setAttribute('aria-labelledby', h.id); }
+      m.tabIndex = -1;
+    });
+    if (modals.length && !host.querySelector('#rename-input, #lspin-input')) modals[modals.length - 1].focus();
   }
 
   // ---------- render ----------
@@ -807,12 +838,15 @@
     if (view === 'chat' && renderedView === 'chat' && renderedLang === lang && $('#chat-list') && chatStructKey() === chatKey) {
       updateChatList();
       const sb = app.querySelector('.sidebar');
+      const navFocus = sb?.contains(document.activeElement) ? focusSelector(document.activeElement) : '';
       if (sb) sb.outerHTML = sidebarHtml();
+      refocus(navFocus);
       return;
     }
     const a = document.activeElement;
     const typing = a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox';
     if (typing && renderedView === view && renderedLang === lang) return; // never rebuild a page while the user is typing in it
+    const keepFocus = a && app.contains(a) ? focusSelector(a) : '';
     const main = app.querySelector('main');
     const scroll = main && renderedView === view ? main.scrollTop : 0;
     // Keep what the user typed in connect forms: state updates rebuild the page between clicks.
@@ -824,6 +858,7 @@
     for (const [id, v] of Object.entries(typed)) { const el = document.getElementById(id); if (el) el.value = v; }
     const m = app.querySelector('main');
     if (m && view !== 'chat') m.scrollTop = scroll;
+    refocus(keepFocus);
     if (view === 'chat') {
       chatKey = chatStructKey();
       const input = $('#chat-input');
@@ -911,7 +946,7 @@
       }
       toast('success', t('chat.copied'));
     },
-    'ls-clear': () => lf.call('ls:clearMessages'),
+    'ls-clear': () => askConfirm('ls.clear', 'confirm.lsMsgs', 'ls:clearMessages'),
     'share-auto': (el) => { shareAuto = el.checked; render(); },
     'share-start': async () => {
       if (!queue.length) return toast('error', t('send.pickFiles'));
@@ -961,7 +996,7 @@
       busy.lsAdd = true; render();
       try { const name = await lf.call('ls:add', ip, $('#ls-port').value); $('#ls-ip').value = ''; toast('success', t('ls.added', { name })); } finally { busy.lsAdd = false; render(); }
     },
-    'chat-del': (el) => lf.call('chat:delete', el.dataset.id),
+    'chat-del': (el) => askConfirm('chat.delete', 'confirm.chatDel', 'chat:delete', el.dataset.id),
     'chat-clear': () => { const d = chatDevices().find((x) => x.id === chatDevice); dialog = { kind: 'clearChat', name: d?.name || '' }; renderModals(); },
     'chat-clear-confirm': async () => { dialog = null; renderModals(); await lf.call('chat:clear', chatDevice); },
     'lightbox': (el) => { dialog = { kind: 'image', path: el.dataset.path }; renderModals(); },
@@ -1001,6 +1036,7 @@
       } finally { busy.send = false; render(); }
     },
     'remove-outbox': (el) => lf.call('outbox:remove', el.dataset.id),
+    'clear-outbox': () => askConfirm('send.clear', 'confirm.outbox', 'outbox:clear'),
     'change-folder': async () => { const p = await lf.call('dialog:folder'); if (p) { await lf.call('settings:set', { downloadDir: p }); toast('success', t('set.saved')); } },
     'open-folder': () => lf.call('shell:openFolder'),
     'show-item': (el) => lf.call('shell:showItem', el.dataset.path),
@@ -1021,7 +1057,8 @@
     'cancel-xfer': (el) => lf.call('transfer:cancel', el.dataset.id),
     'retry-xfer': (el) => lf.call('transfer:retry', el.dataset.id),
     'clear-xfer': () => lf.call('transfer:clear'),
-    'clear-history': () => lf.call('history:clear'),
+    'clear-history': () => askConfirm('xfer.clearHistory', 'confirm.history', 'history:clear'),
+    'confirm-yes': async () => { const { channel, args } = dialog; dialog = null; renderModals(); await lf.call(channel, ...args); },
     'rename-dev': (el) => { const d = S.devices.find((x) => x.id === el.dataset.id); dialog = { kind: 'rename', id: d.id, name: d.name }; renderModals(); },
     'rename-save': async () => { const v = $('#rename-input').value; const id = dialog.id; dialog = null; await lf.call('device:rename', id, v); renderModals(); },
     'remove-dev': (el) => { const d = S.devices.find((x) => x.id === el.dataset.id); dialog = { kind: 'remove', id: d.id, name: d.name }; renderModals(); },

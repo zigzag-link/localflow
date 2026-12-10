@@ -167,6 +167,7 @@ function registerIpc() {
   handle('send:phone', (deviceId, paths) => engine.queueFiles(deviceId, paths));
   handle('send:peer', (deviceId, paths) => engine.sendToPeer(deviceId, paths));
   handle('outbox:remove', (id) => engine.removeOutbox(id));
+  handle('outbox:clear', () => engine.clearOutbox());
   handle('peer:pair', (address, port, code) => engine.pairWithPeer(address, Number(port), String(code).trim()));
   handle('peer:manual', (address, port) => engine.addManualPeer(String(address).trim(), Number(port) || undefined));
   handle('qr:address', (addr) => { qrAddr = addr; qrCache.key = ''; refreshHealth(); });
@@ -246,6 +247,13 @@ app.whenReady().then(async () => {
   registerIpc();
   createTray();
   applyAutostart();
+  // small pictures for the phone's Receive list, from Windows' own thumbnail cache
+  engine.thumbnailer = async (p) => {
+    try {
+      const img = await nativeImage.createThumbnailFromPath(p, { width: 160, height: 160 });
+      return img.isEmpty() ? null : img.toJPEG(75);
+    } catch { return null; }
+  };
   engine.on('change', push);
   updater = new Updater({ version: require('../package.json').version, getSettings: () => engine.settings, isPackaged: app.isPackaged });
   try { updater.configure(engine.settings.updateUrl); } catch { engine.settings.updateUrl = ''; }
@@ -292,15 +300,32 @@ app.whenReady().then(async () => {
     }
     win?.flashFrame(true);
   });
+  // Files that finish close together are reported together, once the burst ends: 1000 photos give
+  // one toast and one Windows notification, not 1000 of each.
+  const finished = { done: [], failed: [], timer: null };
   engine.on('notify', ({ type, transfer }) => {
-    if (type === 'done') toast('success', `${transfer.direction === 'in' ? '↓' : '↑'} ${transfer.name}`);
-    if (type === 'error') toast('error', `${transfer.name}: ${transfer.error}`);
-    if (type === 'done' && engine.settings.notifications && transfer.direction === 'in' && Notification.isSupported() && !(win && win.isFocused())) {
-      const n = new Notification({ title: 'LocalFlow', body: transfer.name, icon: ICON });
-      n.on('click', () => shell.showItemInFolder(transfer.savedPath || engine.settings.downloadDir));
+    if (type !== 'done' && type !== 'error') return;
+    (type === 'done' ? finished.done : finished.failed).push(transfer);
+    clearTimeout(finished.timer);
+    finished.timer = setTimeout(reportFinished, 800);
+  });
+  function reportFinished() {
+    const { done, failed } = finished;
+    finished.done = []; finished.failed = [];
+    const l = engine.settings.language;
+    const ar = l === 'ar' || (l === 'auto' && app.getLocale().startsWith('ar'));
+    if (done.length === 1) toast('success', `${done[0].direction === 'in' ? '↓' : '↑'} ${done[0].name}`);
+    else if (done.length) toast('success', ar ? `تم نقل ${done.length} ملف` : `${done.length} files transferred`);
+    if (failed.length === 1) toast('error', `${failed[0].name}: ${failed[0].error}`);
+    else if (failed.length) toast('error', ar ? `فشل نقل ${failed.length} ملف: ${failed[0].error}` : `${failed.length} files failed: ${failed[0].error}`);
+    const got = done.filter((t) => t.direction === 'in');
+    if (got.length && engine.settings.notifications && Notification.isSupported() && !(win && win.isFocused())) {
+      const last = got[got.length - 1];
+      const n = new Notification({ title: 'LocalFlow', body: got.length === 1 ? last.name : (ar ? `وصل ${got.length} ملف` : `${got.length} files received`), icon: ICON });
+      n.on('click', () => shell.showItemInFolder(last.savedPath || engine.settings.downloadDir));
       n.show();
     }
-  });
+  }
   if (!process.argv.includes('--hidden')) createWindow();
 });
 
