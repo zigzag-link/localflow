@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 const BIT = { 0: 4, 1: 2, 2: 1 }; // NetworkCategory (Public, Private, Domain) -> firewall profile bit
 const CATEGORY_NAME = { 0: 'public', 1: 'private', 2: 'domain' };
 
-const covers = (profile, bit) => profile === 2147483647 || (Number(profile) & bit) !== 0;
+const covers = (profile, bit) => profile === 0 || profile === 2147483647 || (Number(profile) & bit) !== 0;
 const asArray = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 
 // data = { rules: [{Enabled,Direction,Action,Profile}], nets: [{InterfaceAlias,NetworkCategory}] }

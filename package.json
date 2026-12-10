@@ -8,7 +8,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js",
+    "test": "node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js && node test/diagnostics.test.js",
     "dist": "electron-builder --win nsis --x64",
     "dist:store": "electron-builder --win appx --x64 -c.toolsets.winCodeSign=1.1.0"
   },
