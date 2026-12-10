@@ -696,7 +696,9 @@ class Engine extends EventEmitter {
     const out = fs.createWriteStream(part, { flags: offset > 0 ? 'a' : 'w' });
     // entry.canceled: Cancel was pressed here, so the file is not taken again when the sender retries.
     // Set at once, not in the cleanup below: a browser posts a cut upload again within the same instant.
-    t.abort = () => { entry.canceled = !!t.userCanceled; req.destroy(); };
+    // With an error: when every byte has come in but is not read yet, a plain destroy() never ends the
+    // pipeline below, and the half would stay on the disk with its name taken.
+    t.abort = () => { entry.canceled = !!t.userCanceled; req.destroy(new Error('canceled')); };
     req.on('data', (c) => this.progress(t, c.length));
     pipeline(req, out, (err) => {
       if (err || t.userCanceled) { // canceled after the last byte came in, before it was all written
