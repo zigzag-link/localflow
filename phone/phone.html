@@ -111,13 +111,15 @@ const L = {
     unreachable: 'Cannot reach the computer. Check that both are on the same Wi-Fi and LocalFlow is open.',
     send: 'Send', receive: 'Receive', about: 'Connection', online: 'Connected', offline: 'Offline',
     pickMedia: 'Choose photos & videos', pickFiles: 'Choose files', pickFolder: 'Choose a folder', emptyFolder: 'That folder has no files.', sendN: 'Send {n} files', clear: 'Clear',
-    sending: 'Sending…', waitApprove: 'Approve the transfer on your computer…', declined: 'The computer declined the files.',
+    sending: 'Sending…', stop: 'Stop', stopped: 'Sending stopped.', addedNext: 'Added. They will be sent after the current files.', waitApprove: 'Approve the transfer on your computer…', declined: 'The computer declined the files.',
     done: 'Sent', failed: 'Failed', retry: 'Retry', allDone: 'All files were sent', someFailed: '{n} files failed',
     nothingToSend: 'Pick photos, videos or files to send to the computer.', keepOpen: 'Keep this page open and the screen on until it finishes.',
+    progress: 'Sent {done} of {total}', progressRate: 'Sent {done} of {total} · {speed}/s · {left} left', mins: '{n} min', secs: '{n} s',
     receiveTitle: 'From your computer', receiveEmpty: 'Nothing waiting. On the computer open Send and choose this iPhone.',
     download: 'Download', view: 'View / Save to Photos', viewHint: 'Tip: tap a file to open it here, then press Save and choose Save Image, Save Video or Save to Files. You stay in the app.',
+    saveAll: 'Save all {n} in one ZIP', saveAllHint: 'It goes to the Files app. Tap it there to unzip, open the folder, then Select → Select All → Share → Save Images.', saveAllStarted: 'Download started. Keep the screen on until it finishes.',
     connectedTo: 'Connected to {name}', disconnect: 'Disconnect this iPhone', disconnected: 'Disconnected',
-    noSpace: 'Not enough space on the computer.', pcOffline: 'Connection lost.',
+    noSpace: 'Not enough space on the computer.', pcOffline: 'Connection lost.', pcCanceled: 'Canceled on the computer.',
     chat: 'Chat', chatEmpty: 'Send a message, a photo or a file to your computer. Anything it sends you appears here.', chatPlaceholder: 'Message', copy: 'Copy', copied: 'Copied', newMsg: 'New message', camera: 'Camera', photos: 'Photos', files: 'Files', open: 'Open',
     helpTitle: 'How it works', help1: 'Send: pick photos or files and tap Send. Approve on the computer if it asks.', help2: 'Chat: type a message, take a photo or attach a file. It appears on the computer at once.', help3: 'Receive: files the computer sends you wait here. For photos tap View, press and hold, then Add to Photos.', help4: 'Cannot connect? Check that both are on the same Wi-Fi and LocalFlow is open on the computer.',
     save: 'Save', preparing: 'Preparing… {n}%', saved: 'Saved', saving: 'Saving…', imgHint: 'Tip: press and hold the picture, then choose Add to Photos. Or press Save.', closeLabel: 'Close',
@@ -130,13 +132,15 @@ const L = {
     unreachable: 'تعذّر الوصول إلى الكمبيوتر. تأكد أن الجهازين على نفس شبكة Wi-Fi وأن LocalFlow مفتوح.',
     send: 'إرسال', receive: 'استقبال', about: 'الاتصال', online: 'متصل', offline: 'غير متصل',
     pickMedia: 'اختر صورًا وفيديوهات', pickFiles: 'اختر ملفات', pickFolder: 'اختر مجلدًا', emptyFolder: 'لا يحتوي هذا المجلد على ملفات.', sendN: 'إرسال {n} ملف', clear: 'مسح',
-    sending: 'جارٍ الإرسال…', waitApprove: 'وافق على النقل من الكمبيوتر…', declined: 'رفض الكمبيوتر الملفات.',
+    sending: 'جارٍ الإرسال…', stop: 'إيقاف', stopped: 'تم إيقاف الإرسال.', addedNext: 'تمت الإضافة. ستُرسل بعد الملفات الحالية.', waitApprove: 'وافق على النقل من الكمبيوتر…', declined: 'رفض الكمبيوتر الملفات.',
     done: 'تم', failed: 'فشل', retry: 'إعادة المحاولة', allDone: 'تم إرسال كل الملفات', someFailed: 'فشل إرسال {n} ملف',
     nothingToSend: 'اختر صورًا أو فيديوهات أو ملفات لإرسالها إلى الكمبيوتر.', keepOpen: 'أبقِ هذه الصفحة مفتوحة والشاشة شغّالة حتى ينتهي النقل.',
+    progress: 'تم إرسال {done} من {total}', progressRate: 'تم إرسال {done} من {total} · {speed}/ث · متبقٍ {left}', mins: '{n} دقيقة', secs: '{n} ثانية',
     receiveTitle: 'من الكمبيوتر', receiveEmpty: 'لا يوجد شيء بالانتظار. على الكمبيوتر افتح «إرسال» واختر هذا الآيفون.',
     download: 'تنزيل', view: 'عرض / حفظ في الصور', viewHint: 'نصيحة: اضغط على الملف ليفتح هنا، ثم اضغط حفظ واختر حفظ الصورة أو حفظ الفيديو أو الحفظ في الملفات. تبقى داخل التطبيق.',
+    saveAll: 'حفظ الكل ({n}) في ملف ZIP واحد', saveAllHint: 'يُحفظ في تطبيق الملفات. اضغط عليه هناك ليُفك، ثم افتح المجلد واختر: تحديد ← تحديد الكل ← مشاركة ← حفظ الصور.', saveAllStarted: 'بدأ التنزيل. أبقِ الشاشة شغّالة حتى ينتهي.',
     connectedTo: 'متصل بـ {name}', disconnect: 'فصل هذا الآيفون', disconnected: 'تم الفصل',
-    noSpace: 'لا توجد مساحة كافية على الكمبيوتر.', pcOffline: 'انقطع الاتصال.',
+    noSpace: 'لا توجد مساحة كافية على الكمبيوتر.', pcOffline: 'انقطع الاتصال.', pcCanceled: 'أُلغي من الكمبيوتر.',
     chat: 'الدردشة', chatEmpty: 'أرسل رسالة أو صورة أو ملفًا إلى الكمبيوتر. وما يرسله لك يظهر هنا.', chatPlaceholder: 'رسالة', copy: 'نسخ', copied: 'تم النسخ', newMsg: 'رسالة جديدة', camera: 'الكاميرا', photos: 'الصور', files: 'الملفات', open: 'فتح',
     helpTitle: 'كيف يعمل', help1: 'Send: اختر صورًا أو ملفات واضغط Send. وافق على الكمبيوتر إن سأل.', help2: 'Chat: اكتب رسالة أو صوّر أو أرفق ملفًا. تظهر على الكمبيوتر فورًا.', help3: 'Receive: الملفات التي يرسلها لك الكمبيوتر تنتظر هنا. للصور اضغط View ثم اضغط مطولًا واختر «إضافة إلى الصور».', help4: 'لا يتصل؟ تأكد أن الجهازين على نفس Wi-Fi وأن LocalFlow مفتوح على الكمبيوتر.',
     save: 'حفظ', preparing: 'جارٍ التجهيز… {n}%', saved: 'تم الحفظ', saving: 'جارٍ الحفظ…', imgHint: 'نصيحة: اضغط مطولًا على الصورة واختر «إضافة إلى الصور». أو اضغط حفظ.', closeLabel: 'إغلاق',
@@ -163,15 +167,32 @@ let pcName = store.get('lf_pc') || '';
 let tab = 'send';
 let queue = []; // {file, status:'idle'|'wait'|'up'|'done'|'err', pct, error}
 let sending = false;
+let run = null; // the send in progress, for its Stop button: { stopped, offerId, items, ac }
+let untold = null; // a stopped send whose Stop the computer has not answered
+let follow = false; // a picker was opened during a send: what it hands over goes without a tap on Send, even after that send has ended
 let outbox = [];
 let online = false;
 let wake = null;
 const api = (path, opts = {}) => fetch(path, { ...opts, headers: { ...(opts.headers || {}), 'x-lf-token': token || '' } });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// sig (optional): an AbortSignal that ends the wait early
+const sleep = (ms, sig) => new Promise((r) => {
+  if (sig && sig.aborted) return r();
+  const done = () => { clearTimeout(id); sig && sig.removeEventListener('abort', done); r(); };
+  const id = setTimeout(done, ms);
+  sig && sig.addEventListener('abort', done);
+});
 
 function setState(on) { online = on; $('#dot').className = 'dot' + (on ? ' on' : ''); $('#state').textContent = on ? t('online') : t('offline'); }
 
 // ---------- connect ----------
+// Not paired any more: removed on the computer, or Disconnect was pressed here. A send in progress ends
+// too: what it has not sent waits in the list until the phone is paired again.
+function signOut(msg) {
+  token = null; store.set('lf_token', null);
+  if (run) { run.stopped = true; run.ac.abort(); }
+  chat.msgs = []; chat.since = 0; chat.unread = 0; try { chat.es && chat.es.close(); } catch {} chat.es = null;
+  viewConnect(msg);
+}
 function viewConnect(msg = '', busy = false) {
   const pre = new URLSearchParams(location.search).get('c') || '';
   $('#nav').hidden = true; setState(false);
@@ -213,6 +234,7 @@ function renderNav() {
   nav.querySelectorAll('button').forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
 }
 function render() {
+  if (!token) return; // not paired: the connect screen stays
   $('#pcname').textContent = pcName;
   renderNav();
   if (tab === 'send') return renderSend();
@@ -221,7 +243,7 @@ function render() {
   $('#main').innerHTML = `<div class="card"><h1>${t('about')}</h1><p>${t('connectedTo', { name: esc(pcName) })}</p>
     <button class="btn" id="dc">${t('disconnect')}</button></div>
     <div class="card"><h2>${t('helpTitle')}</h2><p>${t('help1')}</p><p>${t('help2')}</p><p>${t('help3')}</p><p style="margin:0">${t('help4')}</p></div>`;
-  $('#dc').onclick = () => { token = null; store.set('lf_token', null); queue = []; chat.msgs = []; chat.since = 0; chat.unread = 0; try { chat.es && chat.es.close(); } catch {} chat.es = null; toast(t('disconnected')); viewConnect(); };
+  $('#dc').onclick = () => { stopSend(); queue = []; toast(t('disconnected')); signOut(); };
 }
 
 function renderSend() {
@@ -229,21 +251,23 @@ function renderSend() {
   const list = queue.map((q, i) => `<div class="item">
     <div class="thumb" data-th="${i}">${q.thumb ? `<img src="${q.thumb}" alt="">` : svg(isImg(q.file.name) ? 'img' : 'file')}</div>
     <div class="grow" id="ri${i}">${rowInfo(q)}</div>
-    ${q.status === 'idle' && !sending ? `<button class="btn sm" data-rm="${i}" aria-label="remove">✕</button>` : ''}</div>`).join('');
+    ${q.status === 'idle' ? `<button class="btn sm" data-rm="${i}" aria-label="remove">✕</button>` : ''}</div>`).join(''); // during a send only the files picked meanwhile are idle
   const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   const tip = !standalone && /iPhone|iPad/.test(navigator.userAgent) && !store.get('lf_tip');
   $('#main').innerHTML = `${tip ? `<div class="card"><h2>${t('installTitle')}</h2><p>${t('installBody')}</p><button class="btn sm" id="tipok">${t('dismiss')}</button></div>` : ''}<div class="card">
-    <button class="btn primary" id="pm" ${sending ? 'disabled' : ''}>${svg('img')}${t('pickMedia')}</button>
-    <button class="btn" id="pf" ${sending ? 'disabled' : ''}>${svg('file')}${t('pickFiles')}</button>
-    ${canPickDir ? `<button class="btn" id="pd" ${sending ? 'disabled' : ''}>${svg('folder')}${t('pickFolder')}</button>` : ''}</div>
-    ${queue.length ? `<div class="card">${sending ? `<div class="note">${t('keepOpen')}</div>` : ''}${list}
-      <div style="margin-top:12px">${sending || queue.some((q) => q.status === 'idle' || q.status === 'err') ? `<button class="btn primary" id="sendbtn" ${sending ? 'disabled' : ''}>${sending ? '<span class="spin"></span>' + t('sending') : svg('up') + (queue.some((q) => q.status === 'err') ? t('retry') : t('sendN', { n: queue.filter((q) => q.status === 'idle').length }))}</button>` : ''}
-      ${sending ? '' : `<button class="btn" id="clr">${t('clear')}</button>`}</div></div>` : `<div class="empty">${t('nothingToSend')}</div>`}`;
+    <button class="btn primary" id="pm">${svg('img')}${t('pickMedia')}</button>
+    <button class="btn" id="pf">${svg('file')}${t('pickFiles')}</button>
+    ${canPickDir ? `<button class="btn" id="pd">${svg('folder')}${t('pickFolder')}</button>` : ''}</div>
+    ${queue.length ? `<div class="card">${sending ? `<div class="note">${t('keepOpen')}</div><div class="meta" id="sum" style="margin-bottom:8px"></div>` : ''}
+      <div style="margin-bottom:4px">${sending || queue.some((q) => q.status === 'idle' || q.status === 'err') ? `<button class="btn primary" id="sendbtn" ${sending ? 'disabled' : ''}>${sending ? '<span class="spin"></span>' + t('sending') : svg('up') + (queue.some((q) => q.status === 'err') ? t('retry') : t('sendN', { n: queue.filter((q) => q.status === 'idle').length }))}</button>` : ''}
+      ${sending ? `<button class="btn" id="stopbtn" ${run && run.stopped ? 'disabled' : ''}>${t('stop')}</button>` : `<button class="btn" id="clr">${t('clear')}</button>`}</div>${list}</div>` : `<div class="empty">${t('nothingToSend')}</div>`}`; // Send sits above the list: below 1000 rows it was 90 screens away
   $('#tipok') && ($('#tipok').onclick = () => { store.set('lf_tip', '1'); render(); });
-  $('#pm').onclick = () => $('#pickMedia').click();
-  $('#pf').onclick = () => $('#pickAny').click();
-  $('#pd') && ($('#pd').onclick = () => $('#pickDir').click());
+  const pick = (id) => { follow = sending; $(id).click(); };
+  $('#pm').onclick = () => pick('#pickMedia');
+  $('#pf').onclick = () => pick('#pickAny');
+  $('#pd') && ($('#pd').onclick = () => pick('#pickDir'));
   $('#sendbtn') && ($('#sendbtn').onclick = sendAll);
+  $('#stopbtn') && ($('#stopbtn').onclick = stopSend);
   $('#clr') && ($('#clr').onclick = () => { queue = []; thumbJobs.length = 0; render(); });
   document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { dropThumb(queue[+b.dataset.rm]); queue.splice(+b.dataset.rm, 1); render(); });
   watchThumbs();
@@ -254,29 +278,35 @@ function rowInfo(q) {
       <div class="bar ${q.status === 'done' ? 'ok' : q.status === 'err' ? 'err' : ''}" ${q.status === 'idle' ? 'hidden' : ''}><i style="width:${q.status === 'done' ? 100 : q.pct || 0}%"></i></div>`;
 }
 // A full-size photo is decoded once, drawn into a small canvas and let go, so hundreds of photos
-// never sit in memory at once. Only rows that scroll into view get a thumbnail.
+// never sit in memory at once. Only rows on screen get a thumbnail, and only once the list stops
+// moving: decoding every photo scrolled past made a 1000-photo list crawl at a few frames a second.
 const thumbJobs = [];
 let thumbBusy = false;
 let thumbObs = null;
+let thumbWait = null;
+let lastScroll = 0;
+addEventListener('scroll', () => { lastScroll = Date.now(); }, { passive: true });
 const canThumb = (q) => /^image\/(jpeg|png|gif|webp)$/.test(q.file.type) && q.file.size < 40e6;
 function watchThumbs() {
   if (thumbObs) thumbObs.disconnect();
   if (!window.IntersectionObserver) return;
   thumbObs = new IntersectionObserver((entries) => {
     for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      thumbObs.unobserve(e.target);
       const q = queue[+e.target.dataset.th];
-      if (q && !q.thumb && !q.thumbQueued && canThumb(q)) { q.thumbQueued = true; thumbJobs.push(q); }
+      if (!q || q.thumb) continue;
+      const at = thumbJobs.indexOf(q);
+      if (e.isIntersecting) { if (!q.thumbQueued) { q.thumbQueued = true; thumbJobs.push(q); } }
+      else if (at >= 0) { thumbJobs.splice(at, 1); q.thumbQueued = false; } // scrolled past before its turn
     }
     nextThumb();
   }, { rootMargin: '300px' });
   document.querySelectorAll('[data-th]').forEach((el) => { const q = queue[+el.dataset.th]; if (q && !q.thumb && canThumb(q)) thumbObs.observe(el); });
 }
 function nextThumb() {
-  if (thumbBusy) return;
+  if (thumbBusy || !thumbJobs.length) return;
+  const wait = 150 - (Date.now() - lastScroll);
+  if (wait > 0) { clearTimeout(thumbWait); thumbWait = setTimeout(nextThumb, wait); return; }
   const q = thumbJobs.shift();
-  if (!q) return;
   if (!queue.includes(q)) return nextThumb();
   thumbBusy = true;
   const u = URL.createObjectURL(q.file);
@@ -301,7 +331,15 @@ function nextThumb() {
   im.src = u;
 }
 function dropThumb(q) { if (q) { q.thumb = null; q.thumbQueued = false; } }
-function addFiles(files) { for (const f of files) queue.push({ file: f, name: f.webkitRelativePath || f.name, status: 'idle', pct: 0 }); if (tab !== 'send') tab = 'send'; render(); }
+// Files can be picked while a send is going: they wait as idle rows and go by themselves when the
+// current ones are through. An iPhone can take minutes to hand over a big selection, so the send may
+// be over by then: files from a picker opened during it are sent at once all the same.
+function addFiles(files) {
+  for (const f of files) queue.push({ file: f, name: f.webkitRelativePath || f.name, status: 'idle', pct: 0 });
+  if (tab !== 'send') tab = 'send';
+  if (sending && files.length) toast(t('addedNext'));
+  if (!sending && follow && files.length) sendAll(true); else render(); // sendAll draws the list itself
+}
 $('#pickMedia').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 $('#pickAny').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 $('#pickDir').onchange = (e) => {
@@ -312,6 +350,7 @@ $('#pickDir').onchange = (e) => {
 };
 
 function patchRow(q) {
+  if (!token) return;
   if (tab === 'send') {
     const i = q ? queue.indexOf(q) : -1;
     const el = i >= 0 && $('#ri' + i);
@@ -319,61 +358,152 @@ function patchRow(q) {
   } else if (tab === 'chat') renderChatList();
 }
 
-async function sendAll() {
-  const items = queue.filter((q) => q.status === 'idle' || q.status === 'err');
+// added === true: the follow-up for files picked during the last batch. It takes those only: a file
+// that failed is not sent again by itself (it may have been canceled on the computer).
+async function sendAll(added) {
+  const items = queue.filter((q) => q.status === 'idle' || (added !== true && q.status === 'err'));
   if (!items.length || sending) return;
+  const ctl = run = { stopped: false, offerId: null, items, ac: new AbortController() };
+  const signal = ctl.ac.signal;
+  let ok = false, more = false; // ok: it reached its end (not stopped, declined or cut off)
   sending = true; items.forEach((q) => { q.status = 'wait'; q.pct = 0; q.error = null; }); render();
   try { wake = await navigator.wakeLock?.request('screen'); } catch {}
   try {
-    const r = await api('/api/offer', { method: 'POST', body: JSON.stringify({ files: items.map((q) => ({ name: q.name || q.file.name, size: q.file.size })) }) });
-    if (r.status === 401) { throw Object.assign(new Error('auth'), { auth: true }); }
+    if (untold) { await callOff(untold, signal); render(); } // what has it got already? the rest goes again
+    const left = items.filter((q) => q.status !== 'done');
+    if (!left.length) { ok = true; more = queue.some((q) => q.status === 'idle'); if (!more) toast(t('allDone')); return; }
+    const r = await api('/api/offer', { method: 'POST', body: JSON.stringify({ files: left.map((q) => ({ name: q.name || q.file.name, size: q.file.size })) }), signal });
+    if (r.status === 401) return signOut(t('expired'));
     if (r.status === 507) throw new Error(t('noSpace'));
     if (!r.ok) throw new Error(t('failed'));
     const offer = await r.json();
+    ctl.offerId = offer.offerId;
     let status = offer.status;
-    for (let i = 0; status === 'pending' && i < 180; i++) { await sleep(700); status = (await (await api('/api/offer/status?id=' + offer.offerId)).json()).status; }
+    for (let i = 0; status === 'pending' && i < 180; i++) {
+      await sleep(700, signal);
+      const s = await api('/api/offer/status?id=' + offer.offerId, { signal });
+      if (s.status === 401) return signOut(t('expired'));
+      status = (await s.json()).status;
+    }
     if (status !== 'accepted') throw new Error(status === 'denied' ? t('declined') : t('expired'));
-    for (const q of items) await upload(offer.offerId, q);
-    const failed = items.filter((q) => q.status === 'err').length;
+    const lost = await uploadAll(offer.offerId, left, ctl);
+    if (ctl.stopped) return;
+    ok = !lost;
+    more = ok && queue.some((q) => q.status === 'idle'); // picked meanwhile: they go next, as an offer of their own
+    if (more) return; // not finished yet: no "all sent" until the last batch
+    const failed = queue.filter((q) => q.status === 'err').length; // the whole list, so an earlier batch's failures count too
     buzz(failed ? [30, 40, 30] : 25);
     toast(failed ? t('someFailed', { n: failed }) : t('allDone'));
   } catch (e) {
-    if (e.auth) { token = null; store.set('lf_token', null); sending = false; return viewConnect(t('expired')); }
+    if (ctl.stopped) return;
     items.forEach((q) => { if (q.status === 'wait') { q.status = 'err'; q.error = e.message; } });
     toast(e.message.includes('fetch') || e.name === 'TypeError' ? t('unreachable') : e.message);
-  } finally { sending = false; try { wake?.release(); } catch {} render(); }
+  } finally {
+    if (ctl.stopped) { // what was not sent waits for the next Send
+      items.forEach((q) => { if (q.status === 'wait' || q.status === 'up') { q.status = 'idle'; q.pct = 0; } });
+      toast(t('stopped') + ' ' + t('progress', { done: items.filter((q) => q.status === 'done').length, total: items.length }));
+    }
+    sending = false; run = null; try { wake?.release(); } catch {}
+    if (!ok) follow = false; // nothing more goes by itself after a send that did not finish
+    if (more) sendAll(true); else render(); // sendAll draws the list itself
+  }
+}
+// Tells the computer that a send is over. Its answer names the rows that were saved. A file can be saved in
+// the very instant of the Stop, with its own answer still on the way: it would look unsent, and the next
+// Send would make a second copy of it.
+async function callOff(ctl, signal) {
+  const { saved = [] } = await (await api('/api/offer/cancel', { method: 'POST', body: JSON.stringify({ id: ctl.offerId }), signal })).json();
+  for (const n of saved) { const q = ctl.items[n]; q.status = 'done'; q.pct = 100; }
+  if (untold === ctl) untold = null;
+}
+// Stop: the computer is told first, so it drops the half-sent files and stops asking to accept;
+// then everything here is cut, whether or not the computer answered. If it did not, the next Send asks again.
+async function stopSend() {
+  const ctl = run;
+  if (!ctl || ctl.stopped) return;
+  ctl.stopped = true; const b = $('#stopbtn'); if (b) b.disabled = true;
+  if (ctl.offerId) {
+    untold = ctl;
+    const told = callOff(ctl).then(() => { if (run !== ctl) render(); }).catch(() => {}); // run !== ctl: it came after the wait below
+    await Promise.race([told, sleep(1500)]);
+  }
+  ctl.ac.abort();
 }
 
-function upload(offerId, q) {
-  q.status = 'up'; q.pct = 0; q.note = ''; patchRow(q);
+// Several files go up at once, so the Wi-Fi stays busy while each one waits for the computer's reply.
+const PARALLEL = 4; // fills a 25 MB/s link even at 30 ms round trips; 4 + chat stream + polling stays within 6 connections
+async function uploadAll(offerId, items, ctl) {
+  const left = items.slice();
+  let lost = false;
+  const sum = showProgress(items);
+  const worker = async () => { while (left.length && !lost && !ctl.stopped) if (await upload(offerId, left.shift(), ctl) === 'offline') lost = true; };
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, items.length) }, worker));
+  clearInterval(sum);
+  if (ctl.stopped) return;
+  // the computer is gone: the rest fail now instead of each one retrying for half a minute
+  for (const q of left) { q.status = 'err'; q.error = t('pcOffline'); }
+  return lost;
+}
+// "Sent 120 of 1000 · 18 MB/s · 4 min left", from the bytes sent over the last few seconds
+function showProgress(items) {
+  const total = items.reduce((a, q) => a + q.file.size, 0);
+  const marks = [];
+  const tick = () => {
+    const el = $('#sum'); if (!el) return;
+    let sent = 0, done = 0;
+    for (const q of items) { if (q.status === 'done') { sent += q.file.size; done++; } else sent += q.sent || 0; }
+    const now = Date.now();
+    marks.push([now, sent]); while (now - marks[0][0] > 5000) marks.shift();
+    const dt = now - marks[0][0];
+    const speed = dt > 1500 ? ((sent - marks[0][1]) / dt) * 1000 : 0;
+    if (!speed) { el.textContent = t('progress', { done, total: items.length }); return; }
+    const secs = Math.max(1, Math.round((total - sent) / speed));
+    el.textContent = t('progressRate', { done, total: items.length, speed: fmt(speed), left: secs >= 90 ? t('mins', { n: Math.round(secs / 60) }) : t('secs', { n: secs }) });
+  };
+  tick();
+  return setInterval(tick, 700);
+}
+
+function upload(offerId, q, ctl) { // ctl: the Send tab's run, so that Stop can end it; chat passes none
+  q.status = 'up'; q.pct = 0; q.sent = 0; q.note = ''; patchRow(q);
   const qs = `offer=${encodeURIComponent(offerId)}&name=${encodeURIComponent(q.name || q.file.name)}`;
   const size = q.file.size;
+  const sig = ctl && ctl.ac.signal;
   const once = (offset) => new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/upload?${qs}&offset=${offset}`);
+    xhr.open('POST', `/api/upload?${qs}&offset=${offset}&n=${ctl ? ctl.items.indexOf(q) : ''}`);
     xhr.setRequestHeader('x-lf-token', token);
     let last = 0;
     xhr.upload.onprogress = (e) => {
-      q.note = ''; q.pct = size ? ((offset + (e.lengthComputable ? e.loaded : 0)) / size) * 100 : 100;
+      q.note = ''; q.sent = offset + (e.lengthComputable ? e.loaded : 0); q.pct = size ? (q.sent / size) * 100 : 100;
       const now = Date.now(); if (now - last > 200) { last = now; patchRow(q); }
     };
     xhr.onload = () => { let body = {}; try { body = JSON.parse(xhr.responseText); } catch {} resolve({ status: xhr.status, body }); };
     xhr.onerror = xhr.ontimeout = xhr.onabort = () => resolve({ net: true });
+    if (sig) { const cut = () => xhr.abort(); sig.addEventListener('abort', cut); xhr.onloadend = () => sig.removeEventListener('abort', cut); }
     xhr.send(offset ? q.file.slice(offset) : q.file);
   });
   // if the connection drops, ask the computer how much it kept and continue from there
   return (async () => {
     let offset = 0;
     for (let attempt = 0; attempt < 8; attempt++) {
+      if (ctl && ctl.stopped) return;
       const r = await once(offset);
       if (r.status === 200) { q.status = 'done'; q.pct = 100; q.note = ''; return patchRow(q); }
+      if (ctl && ctl.stopped) return;
+      if (r.status === 401 && ctl) return signOut(t('expired'));
       if (r.status === 409) { offset = r.body.received || 0; continue; }
-      if (r.status && r.status !== 500) { q.status = 'err'; q.error = t('failed') + ' (' + r.status + ')'; return patchRow(q); }
+      if (r.status && r.status !== 500) { q.status = 'err'; q.error = r.body.canceled ? t('pcCanceled') : t('failed') + ' (' + r.status + ')'; return patchRow(q); }
       q.note = t('reconnecting'); patchRow(q);
-      await sleep(Math.min(1000 * (attempt + 1), 5000));
-      try { const s = await (await api(`/api/upload/status?${qs}`)).json(); offset = s.received || 0; } catch { /* still offline */ }
+      await sleep(Math.min(1000 * (attempt + 1), 5000), sig);
+      try {
+        const s = await (await api(`/api/upload/status?${qs}`, { signal: sig })).json();
+        if (s.canceled) { q.status = 'err'; q.error = t('pcCanceled'); return patchRow(q); } // Cancel was pressed on the computer
+        offset = s.received || 0;
+      } catch { /* still offline */ }
     }
     q.status = 'err'; q.error = t('pcOffline'); patchRow(q);
+    return 'offline';
   })();
 }
 
@@ -571,6 +701,9 @@ function downloadFallback() {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => a.remove(), 1000);
+  // A direct download has only started here: the computer takes the file off the list itself when it
+  // has finished. A save from the copy held in the page it cannot see, so the page reports that one.
+  if (!viewer.file) return toast(t('saveAllStarted'));
   toast(t('saved'));
   const ack = viewer.ack; viewer.ack = null;
   if (ack) ack().then(() => pollOutbox()).catch(() => {});
@@ -600,17 +733,29 @@ window.addEventListener('popstate', () => closeViewer(true));
 // ---------- receive ----------
 function renderReceive() {
   const tokq = encodeURIComponent(token);
-  $('#main').innerHTML = `<div class="card"><h1>${t('receiveTitle')}</h1>${outbox.length ? `<div class="note">${t('viewHint')}</div>` : ''}
-    ${outbox.length ? outbox.map((o) => `<div class="item"><div class="thumb">${isImg(o.name) ? `<img loading="lazy" src="/api/download/${o.id}?inline=1&token=${tokq}" alt="">` : svg('file')}</div>
+  $('#main').innerHTML = `<div class="card"><h1>${t('receiveTitle')}</h1>${outbox.length > 1 ? `<button class="btn primary" id="zipall">${svg('down')}${t('saveAll', { n: outbox.length })}</button>
+    <div class="meta" style="margin:8px 0 14px">${t('saveAllHint')}</div>` : ''}${outbox.length ? `<div class="note">${t('viewHint')}</div>` : ''}
+    ${outbox.length ? outbox.map((o) => `<div class="item"><div class="thumb">${isImg(o.name) ? `<img loading="lazy" src="/api/download/${o.id}?thumb=1&token=${tokq}" onerror="this.onerror=null;this.src=this.src.replace('thumb=1','inline=1')" alt="">` : svg('file')}</div>
       <div class="grow"><div class="name">${esc(o.name)}</div><div class="meta">${fmt(o.size)}</div></div>
       <button class="btn sm primary" data-ov="${o.id}">${t('save')}</button></div>`).join('')
       : `<div class="empty">${t('receiveEmpty')}</div>`}</div>`;
   $('#main').querySelectorAll('[data-ov]').forEach((b) => b.onclick = () => openOutboxFile(b.dataset.ov));
+  $('#zipall') && ($('#zipall').onclick = () => {
+    // a link clicked straight from the tap: Safari asks once and downloads the ZIP to the Files app.
+    // The computer takes the files off this list when the download has finished.
+    const a = document.createElement('a');
+    a.href = withToken('/api/outbox/zip');
+    a.download = `LocalFlow-${outbox.length}-files.zip`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1000);
+    toast(t('saveAllStarted'));
+  });
 }
 async function pollOutbox() {
   try {
     const r = await api('/api/outbox');
-    if (r.status === 401) { token = null; store.set('lf_token', null); return viewConnect(t('expired')); }
+    if (r.status === 401) return signOut(t('expired'));
     const data = await r.json();
     const same = JSON.stringify(data.files) === JSON.stringify(outbox);
     outbox = data.files; setState(true);

@@ -6,10 +6,11 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { pipeline } = require('stream');
+const { pipeline, Readable } = require('stream');
 const { EventEmitter } = require('events');
 const { LocalSend } = require('./localsend');
 const { Share } = require('./share');
+const { planZip, zipChunks } = require('./zip');
 
 const DEFAULT_PORT = 53318;
 const MAX_HISTORY = 500;
@@ -49,16 +50,40 @@ function uniquePath(dir, parts) {
   const last = parts[parts.length - 1];
   const ext = path.extname(last);
   const base = last.slice(0, last.length - ext.length);
+  // The empty "<name>.part" is created here and now, so two files with the same name arriving at
+  // the same moment can never be given the same path. The caller writes into it or deletes it.
   let p = path.join(folder, last);
-  let n = 1;
-  while (fs.existsSync(p) || fs.existsSync(p + '.part')) {
+  for (let n = 1; ; n++) {
+    if (!fs.existsSync(p)) {
+      try {
+        fs.closeSync(fs.openSync(p + '.part', 'wx'));
+        // A file of this name can be saved between the check above and this reservation (its own
+        // ".part" is renamed away at that instant). Then the name is taken: writing here would replace it.
+        if (!fs.existsSync(p)) return p;
+        fs.unlinkSync(p + '.part');
+      } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    }
     p = path.join(folder, `${base} (${n})${ext}`);
-    n++;
   }
-  return p;
 }
 
+// The path of a file inside a ZIP: folders kept, a second "b.jpg" in the same place becomes "b (1).jpg".
+function zipEntryName(name, used) {
+  const parts = safeRel(name);
+  const last = parts.pop();
+  const ext = path.extname(last);
+  const base = last.slice(0, last.length - ext.length);
+  for (let n = 0; ; n++) {
+    const p = [...parts, n ? `${base} (${n})${ext}` : last].join('/');
+    if (!used.has(p.toLowerCase())) { used.add(p.toLowerCase()); return p; }
+  }
+}
+
+// Listing the network adapters takes several milliseconds on Windows, and the state is rebuilt
+// every 150 ms during a transfer, so the list is reused for a few seconds.
+let lanCache = { at: 0, list: [] };
 function lanAddresses() {
+  if (Date.now() - lanCache.at < 5000) return lanCache.list;
   const out = [];
   for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) {
@@ -69,7 +94,8 @@ function lanAddresses() {
       out.push({ address: a.address, iface: name, preferred: priv && !virtual });
     }
   }
-  return out.sort((a, b) => Number(b.preferred) - Number(a.preferred));
+  lanCache = { at: Date.now(), list: out.sort((a, b) => Number(b.preferred) - Number(a.preferred)) };
+  return lanCache.list;
 }
 
 async function expandPaths(paths) {
@@ -148,6 +174,7 @@ class Engine extends EventEmitter {
     this.ls = localsend ? new LocalSend(this, { dataDir, ...localsend }) : null;
     this.share = new Share(this);
     this.phoneDir = phoneDir;
+    this.thumbnailer = null; // async (path) => JPEG Buffer | null, set by the app
     this.settingsStore = new JsonStore(path.join(dataDir, 'settings.json'), {});
     this.devicesStore = new JsonStore(path.join(dataDir, 'devices.json'), []);
     this.historyStore = new JsonStore(path.join(dataDir, 'history.json'), []);
@@ -168,7 +195,10 @@ class Engine extends EventEmitter {
     this.transfers = new Map();
     this.offers = new Map();
     this.pairRequests = new Map();
-    this.outbox = [];
+    // the files waiting for a phone are kept in outbox.json, so they are still there after a restart
+    this.outboxStore = new JsonStore(path.join(dataDir, 'outbox.json'), []);
+    const waiting = this.outboxStore.data;
+    this.outbox = (Array.isArray(waiting) ? waiting : []).filter((o) => o && this.devices.some((d) => d.id === o.deviceId));
     this.chatStore = new JsonStore(path.join(dataDir, 'chat.json'), []);
     this.sse = new Map();
     this.peers = new Map();
@@ -219,6 +249,8 @@ class Engine extends EventEmitter {
   }
 
   async stop() {
+    this.flushHistory(); // before any await: when the app quits it does not wait for stop() to finish
+    this.flushOutbox();
     clearInterval(this.codeTimer);
     this.stopDiscovery();
     await this.ls?.stop().catch(() => {});
@@ -303,10 +335,21 @@ class Engine extends EventEmitter {
       const h = this.historyStore.data;
       h.unshift({ id: t.id, name: t.name, size: t.size, direction: t.direction, status, peerName: t.peerName, time: t.endedAt, error: t.error, savedPath: t.savedPath });
       h.length = Math.min(h.length, MAX_HISTORY);
-      this.historyStore.save();
+      // written once a second at most, not once per file: 1000 photos would rewrite it 1000 times
+      if (!this._historyTimer) {
+        this._historyTimer = setTimeout(() => this.flushHistory(), 1000);
+        this._historyTimer.unref();
+      }
     }
     this.emit('notify', { type: status, transfer: { ...t } });
     this.change();
+  }
+
+  flushHistory() {
+    if (!this._historyTimer) return;
+    clearTimeout(this._historyTimer);
+    this._historyTimer = null;
+    this.historyStore.save();
   }
 
   cancel(id) {
@@ -361,8 +404,10 @@ class Engine extends EventEmitter {
   }
 
   removeDevice(id) {
+    for (const o of this.offers.values()) if (o.deviceId === id) this.cancelOffer(o);
     this.devicesStore.data = this.devices.filter((d) => d.id !== id);
     this.outbox = this.outbox.filter((o) => o.deviceId !== id);
+    this.saveOutbox();
     this.chatStore.data = this.chatStore.data.filter((m) => m.deviceId !== id);
     this.chatStore.save();
     this.devicesStore.save();
@@ -383,6 +428,15 @@ class Engine extends EventEmitter {
   }
 
   // ---------- offers ----------
+  // The sender pressed Stop, or was removed: what has arrived stays, a file half way is dropped, nothing
+  // more is taken. A file that is just being moved to its own name (saving) has arrived.
+  cancelOffer(o) {
+    if (o.status !== 'pending' && o.status !== 'accepted') return;
+    o.status = 'canceled';
+    for (const f of o.files) if (f.transfer && !f.done && !f.saving) this.cancel(f.transfer.id);
+    this.change();
+  }
+
   // fileIds (LocalSend offers only): accept just these files; an empty choice declines.
   resolveOffer(id, accept, fileIds) {
     const o = this.offers.get(id);
@@ -408,15 +462,40 @@ class Engine extends EventEmitter {
   }
 
   // ---------- outbox (PC -> phone) ----------
+  // Written to outbox.json a second after a change, not once per file: a phone taking 1000 photos one
+  // by one would rewrite it 1000 times. Windows shutting down never runs stop(), so this write, not
+  // the one in stop(), is what usually keeps the list.
+  saveOutbox() {
+    if (this._outboxTimer) return;
+    this._outboxTimer = setTimeout(() => this.flushOutbox(), 1000);
+    this._outboxTimer.unref();
+  }
+
+  flushOutbox() {
+    if (!this._outboxTimer) return;
+    clearTimeout(this._outboxTimer);
+    this._outboxTimer = null;
+    this.outboxStore.data = this.outbox;
+    this.outboxStore.save();
+  }
+
   async queueFiles(deviceId, paths) {
     const files = await expandPaths(paths);
     for (const f of files) this.outbox.push({ id: rid(6), deviceId, name: f.name, size: f.size, path: f.path, addedAt: Date.now() });
+    this.saveOutbox();
     this.change();
     return files.length;
   }
 
   removeOutbox(id) {
     this.outbox = this.outbox.filter((o) => o.id !== id);
+    this.saveOutbox();
+    this.change();
+  }
+
+  clearOutbox() {
+    this.outbox = [];
+    this.saveOutbox();
     this.change();
   }
 
@@ -466,13 +545,23 @@ class Engine extends EventEmitter {
       if (!o || o.deviceId !== dev.id) return json(res, 404, { error: 'unknown offer' });
       return json(res, 200, { status: o.status });
     }
+    if (method === 'POST' && p === '/api/offer/cancel') {
+      const o = this.offers.get((await readJson(req)).id);
+      if (!o || o.deviceId !== dev.id) return json(res, 404, { error: 'unknown offer' });
+      this.cancelOffer(o);
+      await Promise.all(o.files.map((f) => f.over)); // a dropped half still holds its name until it is off the disk
+      // saved: the phone's rows that arrived. It may not have heard so yet, and would send them again.
+      return json(res, 200, { ok: true, saved: o.files.filter((f) => f.done).map((f) => f.n) });
+    }
     if (method === 'GET' && p === '/api/upload/status') {
       const o = this.offers.get(url.searchParams.get('offer'));
       if (!o || o.deviceId !== dev.id) return json(res, 404, { error: 'unknown offer' });
-      const e = o.files.find((f) => f.name === url.searchParams.get('name') && !f.done && f.part);
+      const named = o.files.filter((f) => f.name === url.searchParams.get('name') && !f.done);
+      const e = named.find((f) => f.part);
       let received = 0;
       try { if (e) received = fs.statSync(e.part).size; } catch { /* no partial file */ }
-      return json(res, 200, { received });
+      // canceled: Cancel was pressed here for this file, so the sender does not send it again
+      return json(res, 200, { received, canceled: !e && named.some((f) => f.canceled) });
     }
     if (method === 'POST' && p === '/api/upload') return this.handleUpload(req, res, url, dev);
     if (method === 'GET' && p === '/api/outbox') {
@@ -496,6 +585,7 @@ class Engine extends EventEmitter {
       this.removeOutbox(item.id);
       return json(res, 200, { ok: true });
     }
+    if (method === 'GET' && p === '/api/outbox/zip') return this.handleZip(res, dev);
     if (method === 'GET' && p.startsWith('/api/download/')) return this.handleDownload(req, res, url, dev, p.slice('/api/download/'.length));
     json(res, 404, { error: 'not found' });
   }
@@ -533,7 +623,7 @@ class Engine extends EventEmitter {
   }
 
   async handleOffer(req, res, dev) {
-    const body = await readJson(req);
+    const body = await readJson(req, 4 * 1024 * 1024); // up to 5000 names, folders included
     const files = (Array.isArray(body.files) ? body.files : []).slice(0, 5000)
       .map((f) => ({ name: String(f.name || 'file'), size: Number(f.size) || 0, used: false }));
     if (!files.length) return json(res, 400, { error: 'no files' });
@@ -560,18 +650,38 @@ class Engine extends EventEmitter {
     const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
     const len = Number(req.headers['content-length']);
     if (!offer || offer.deviceId !== dev.id || offer.status !== 'accepted') { req.resume(); return json(res, 403, { error: 'offer not accepted' }); }
-    const entry = offer.files.find((f) => !f.used && !f.done && f.name === name && f.size === offset + len);
-    if (!entry) { req.resume(); return json(res, 400, { error: 'file does not match the accepted offer' }); }
+    const entry = offer.files.find((f) => !f.used && !f.done && !f.canceled && f.name === name && f.size === offset + len);
+    // canceled: Cancel was pressed here for this file (a browser may post a cut upload again by itself)
+    if (!entry) { req.resume(); return json(res, 400, { error: 'file does not match the accepted offer', canceled: offer.files.some((f) => f.canceled && f.name === name) }); }
     if (offset > 0) {
       let have = -1;
       try { have = fs.statSync(entry.part).size; } catch { /* no partial file */ }
       if (!entry.part || have !== offset) { req.resume(); return json(res, 409, { error: 'offset mismatch', received: Math.max(0, have) }); }
     } else {
-      if (!entry.finalPath) entry.finalPath = uniquePath(offer.chat ? path.join(this.settings.downloadDir, 'Chat') : this.settings.downloadDir, safeRel(name));
+      if (!entry.finalPath) {
+        // The sender gave up on this file half way without telling us (its Stop never got here) and now
+        // sends it again in a new offer: the new try takes over the half that was waiting for a resume,
+        // name and row included, instead of landing as "name (1)" beside a half that lingers.
+        let old;
+        for (const o of this.offers.values()) {
+          if (o === offer || o.deviceId !== dev.id || o.chat !== offer.chat) continue;
+          old = o.files.find((f) => !f.done && f.name === name && f.size === entry.size && f.transfer && f.transfer.status === 'interrupted');
+          if (old) break;
+        }
+        if (old) {
+          clearTimeout(old.timer);
+          entry.finalPath = old.finalPath; entry.transfer = old.transfer;
+          // nothing of it stays with the old offer: a late Stop for that offer must not end this upload
+          old.finalPath = null; old.part = null; old.transfer = null;
+        } else {
+          entry.finalPath = uniquePath(offer.chat ? path.join(this.settings.downloadDir, 'Chat') : this.settings.downloadDir, safeRel(name));
+        }
+      }
       entry.part = entry.finalPath + '.part';
     }
     const { finalPath, part } = entry;
     entry.used = true;
+    entry.n = url.searchParams.get('n'); // the phone's row for this file: names can repeat within an offer
     clearTimeout(entry.timer);
     let t = entry.transfer;
     if (t && t.status === 'interrupted') {
@@ -581,30 +691,37 @@ class Engine extends EventEmitter {
     }
     t.done = offset;
     t._tick = { at: Date.now(), bytes: offset };
+    let over;
+    entry.over = new Promise((r) => { over = r; }); // resolves when this try has ended: saved, deleted, or kept for a resume
     const out = fs.createWriteStream(part, { flags: offset > 0 ? 'a' : 'w' });
-    t.abort = () => req.destroy();
+    // entry.canceled: Cancel was pressed here, so the file is not taken again when the sender retries.
+    // Set at once, not in the cleanup below: a browser posts a cut upload again within the same instant.
+    t.abort = () => { entry.canceled = !!t.userCanceled; req.destroy(); };
     req.on('data', (c) => this.progress(t, c.length));
     pipeline(req, out, (err) => {
-      if (err) {
+      if (err || t.userCanceled) { // canceled after the last byte came in, before it was all written
         entry.used = false;
         let have = 0;
         try { have = fs.statSync(part).size; } catch { /* nothing written */ }
         if (!t.userCanceled && have > 0) {
           // keep the partial file so the sender can resume where it stopped
           t.status = 'interrupted'; t.speed = 0; t.eta = null; t.done = have;
-          t.abort = () => { clearTimeout(entry.timer); fs.unlink(part, () => {}); entry.part = null; entry.finalPath = null; entry.transfer = null; };
+          over();
+          t.abort = () => { clearTimeout(entry.timer); entry.over = new Promise((r) => fs.unlink(part, r)); entry.part = null; entry.finalPath = null; entry.transfer = null; entry.canceled = !!t.userCanceled; };
           entry.timer = setTimeout(() => { if (t.status === 'interrupted') { t.abort(); this.finish(t, 'error', 'Connection lost'); } }, RESUME_WINDOW_MS);
           entry.timer.unref();
           this.change();
         } else {
-          fs.unlink(part, () => {});
+          fs.unlink(part, over);
           entry.part = null; entry.finalPath = null; entry.transfer = null;
           this.finish(t, t.userCanceled ? 'canceled' : 'error', t.userCanceled ? null : 'Connection lost');
         }
         if (!res.destroyed && !res.headersSent) json(res, 500, { error: 'upload failed', received: have });
         return;
       }
+      entry.saving = true;
       fs.rename(part, finalPath, (e) => {
+        over();
         if (e) { this.finish(t, 'error', e.message); return json(res, 500, { error: 'could not save file' }); }
         entry.done = true; entry.part = null;
         t.savedPath = finalPath;
@@ -641,6 +758,16 @@ class Engine extends EventEmitter {
   handleDownload(req, res, url, dev, id) {
     const item = this.outbox.find((o) => o.id === id && o.deviceId === dev.id);
     if (!item) return json(res, 404, { error: 'file not found' });
+    if (url.searchParams.get('thumb') === '1') {
+      // a small picture for the list on the phone, instead of loading every full photo
+      const none = () => json(res, 404, { error: 'no thumbnail' });
+      if (!this.thumbnailer) return none();
+      return this.thumbnailer(item.path).then((jpg) => {
+        if (!jpg) return none();
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length, 'Cache-Control': 'private, max-age=86400' });
+        res.end(jpg);
+      }, none);
+    }
     fs.stat(item.path, (err, st) => {
       if (err || !st.isFile()) return json(res, 404, { error: 'file no longer exists on the computer' });
       const inline = url.searchParams.get('inline') === '1';
@@ -656,6 +783,30 @@ class Engine extends EventEmitter {
         this.finish(t, 'done');
         this.removeOutbox(item.id);
       });
+    });
+  }
+
+  // Everything waiting for this phone, as one ZIP: one download on the iPhone instead of one tap per file.
+  async handleZip(res, dev) {
+    const used = new Set();
+    const files = [];
+    for (const o of this.outbox.filter((x) => x.deviceId === dev.id)) {
+      const st = await fs.promises.stat(o.path).catch(() => null);
+      if (st && st.isFile()) files.push({ id: o.id, path: o.path, size: st.size, mtimeMs: st.mtimeMs, name: zipEntryName(o.name, used) });
+    }
+    if (!files.length) return json(res, 404, { error: 'nothing waiting' });
+    const zip = planZip(files);
+    const name = `LocalFlow-${files.length}-files.zip`;
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': zip.size, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
+    const t = this.newTransfer({ direction: 'out', name, size: files.reduce((a, f) => a + f.size, 0), peerName: dev.name });
+    t.abort = () => res.destroy();
+    pipeline(Readable.from(zipChunks(zip, (n) => this.progress(t, n)), { objectMode: false }), res, (err) => {
+      if (err) return this.finish(t, t.userCanceled ? 'canceled' : 'error', t.userCanceled ? null : err.code === 'ERR_STREAM_PREMATURE_CLOSE' ? 'Connection lost' : err.message);
+      this.finish(t, 'done');
+      const sent = new Set(files.map((f) => f.id));
+      this.outbox = this.outbox.filter((o) => !sent.has(o.id));
+      this.saveOutbox();
+      this.change();
     });
   }
 

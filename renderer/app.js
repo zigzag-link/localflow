@@ -280,7 +280,7 @@
               : `<div class="drop">${icon('download')}<div style="margin-top:6px"><strong>${t('send.dropHere')}</strong></div><div class="small">${t('send.dropSub')}</div></div>`}
           </div>
           ${shareCard(count)}
-          <div class="card"><h2>${t('send.waiting')}</h2>
+          <div class="card"><div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">${t('send.waiting')}</h2>${out.length ? `<button class="btn sm ghost" data-act="clear-outbox">${t('send.clear')}</button>` : ''}</div>
             ${out.length ? `<div class="list">${out.map((o) => `<div class="item"><div class="avatar">${icon('file')}</div>
               <div class="grow"><div class="title ellipsis">${esc(o.name)}</div><div class="muted small">${fmtBytes(o.size)}</div></div>
               <button class="btn sm ghost" data-act="remove-outbox" data-id="${o.id}">${icon('x')}</button></div>`).join('')}</div>` : `<div class="muted small">${t('send.waitingEmpty')}</div>`}
@@ -1001,6 +1001,7 @@
       } finally { busy.send = false; render(); }
     },
     'remove-outbox': (el) => lf.call('outbox:remove', el.dataset.id),
+    'clear-outbox': () => lf.call('outbox:clear'),
     'change-folder': async () => { const p = await lf.call('dialog:folder'); if (p) { await lf.call('settings:set', { downloadDir: p }); toast('success', t('set.saved')); } },
     'open-folder': () => lf.call('shell:openFolder'),
     'show-item': (el) => lf.call('shell:showItem', el.dataset.path),
