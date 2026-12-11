@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const CHANNELS = [
   'state:get', 'settings:set', 'dialog:folder', 'dialog:files', 'dialog:dirs', 'files:describe',
   'shell:openFolder', 'shell:showItem', 'shell:hotspot', 'shell:firewall', 'shell:startup', 'pair:resolve', 'offer:resolve',
-  'transfer:cancel', 'transfer:retry', 'transfer:clear', 'history:clear', 'device:remove', 'device:rename',
+  'transfer:cancel', 'transfer:retry', 'history:clear', 'device:remove', 'device:rename',
   'send:phone', 'send:peer', 'outbox:remove', 'outbox:clear', 'peer:pair', 'peer:manual', 'qr:address', 'code:rotate', 'diag:run', 'diag:fix', 'shell:network', 'chat:sendText', 'chat:sendFiles', 'chat:sendImage', 'chat:delete', 'chat:clear', 'chat:read', 'shell:openUrl', 'update:check', 'update:install', 'ls:clearMessages', 'ls:send', 'ls:sendText', 'ls:scan', 'ls:add', 'ls:pin', 'share:start', 'share:stop', 'share:decide',
 ];
 

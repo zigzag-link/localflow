@@ -64,7 +64,7 @@ Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast o
 | `src/updater.js` | Update checks (GitHub Releases by default) |
 | `renderer/` | Desktop UI (`app.js`, translations in `i18n.js`) |
 | `phone/` | The page served to the iPhone |
-| `test/` | Tests (`node test/<name>.test.js`) |
+| `test/` | Tests (`node test/<name>.test.js`; the window: `npx electron test/window.test.js`) |
 
 ## License
 

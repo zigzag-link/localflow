@@ -121,7 +121,7 @@ const L = {
     connectedTo: 'Connected to {name}', disconnect: 'Disconnect this iPhone', disconnected: 'Disconnected',
     noSpace: 'Not enough space on the computer.', pcOffline: 'Connection lost.', pcCanceled: 'Canceled on the computer.',
     chat: 'Chat', chatEmpty: 'Send a message, a photo or a file to your computer. Anything it sends you appears here.', chatPlaceholder: 'Message', copy: 'Copy', copied: 'Copied', newMsg: 'New message', camera: 'Camera', photos: 'Photos', files: 'Files', open: 'Open',
-    helpTitle: 'How it works', help1: 'Send: pick photos or files and tap Send. Approve on the computer if it asks.', help2: 'Chat: type a message, take a photo or attach a file. It appears on the computer at once.', help3: 'Receive: files the computer sends you wait here. For photos tap View, press and hold, then Add to Photos.', help4: 'Cannot connect? Check that both are on the same Wi-Fi and LocalFlow is open on the computer.',
+    helpTitle: 'How it works', help1: 'Send: pick photos or files and tap Send. Approve on the computer if it asks.', help2: 'Chat: type a message, take a photo or attach a file. It appears on the computer at once.', help3: 'Receive: files the computer sends you wait here. Tap Save to open one, then Save again. Or press and hold a photo, then Add to Photos.', help4: 'Cannot connect? Check that both are on the same Wi-Fi and LocalFlow is open on the computer.',
     save: 'Save', preparing: 'Preparing… {n}%', saved: 'Saved', saving: 'Saving…', imgHint: 'Tip: press and hold the picture, then choose Add to Photos. Or press Save.', closeLabel: 'Close',
     reconnecting: 'Reconnecting…', installTitle: 'Add LocalFlow to your Home Screen', installBody: 'Tap Share, then “Add to Home Screen”. The first time you open it from the icon, type the 6-digit code shown on the computer. It keeps working as long as the computer keeps the same Wi-Fi address.', dismiss: 'Got it',
   },
@@ -142,7 +142,7 @@ const L = {
     connectedTo: 'متصل بـ {name}', disconnect: 'فصل هذا الآيفون', disconnected: 'تم الفصل',
     noSpace: 'لا توجد مساحة كافية على الكمبيوتر.', pcOffline: 'انقطع الاتصال.', pcCanceled: 'أُلغي من الكمبيوتر.',
     chat: 'الدردشة', chatEmpty: 'أرسل رسالة أو صورة أو ملفًا إلى الكمبيوتر. وما يرسله لك يظهر هنا.', chatPlaceholder: 'رسالة', copy: 'نسخ', copied: 'تم النسخ', newMsg: 'رسالة جديدة', camera: 'الكاميرا', photos: 'الصور', files: 'الملفات', open: 'فتح',
-    helpTitle: 'كيف يعمل', help1: 'Send: اختر صورًا أو ملفات واضغط Send. وافق على الكمبيوتر إن سأل.', help2: 'Chat: اكتب رسالة أو صوّر أو أرفق ملفًا. تظهر على الكمبيوتر فورًا.', help3: 'Receive: الملفات التي يرسلها لك الكمبيوتر تنتظر هنا. للصور اضغط View ثم اضغط مطولًا واختر «إضافة إلى الصور».', help4: 'لا يتصل؟ تأكد أن الجهازين على نفس Wi-Fi وأن LocalFlow مفتوح على الكمبيوتر.',
+    helpTitle: 'كيف يعمل', help1: 'إرسال: اختر صورًا أو ملفات واضغط إرسال. وافق على الكمبيوتر إن سأل.', help2: 'الدردشة: اكتب رسالة أو صوّر أو أرفق ملفًا. تظهر على الكمبيوتر فورًا.', help3: 'استقبال: الملفات التي يرسلها لك الكمبيوتر تنتظر هنا. اضغط حفظ ليفتح الملف، ثم حفظ مرة أخرى. أو اضغط مطولًا على الصورة واختر «إضافة إلى الصور».', help4: 'لا يتصل؟ تأكد أن الجهازين على نفس Wi-Fi وأن LocalFlow مفتوح على الكمبيوتر.',
     save: 'حفظ', preparing: 'جارٍ التجهيز… {n}%', saved: 'تم الحفظ', saving: 'جارٍ الحفظ…', imgHint: 'نصيحة: اضغط مطولًا على الصورة واختر «إضافة إلى الصور». أو اضغط حفظ.', closeLabel: 'إغلاق',
     reconnecting: 'جارٍ إعادة الاتصال…', installTitle: 'أضف LocalFlow إلى الشاشة الرئيسية', installBody: 'اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية». أول مرة تفتحه من الأيقونة اكتب الرمز المكوّن من 6 أرقام الظاهر على الكمبيوتر. يظل يعمل ما دام الكمبيوتر محتفظًا بنفس عنوان Wi-Fi.', dismiss: 'فهمت',
   },
@@ -396,8 +396,9 @@ async function sendAll(added) {
     toast(failed ? t('someFailed', { n: failed }) : t('allDone'));
   } catch (e) {
     if (ctl.stopped) return;
-    items.forEach((q) => { if (q.status === 'wait') { q.status = 'err'; q.error = e.message; } });
-    toast(e.message.includes('fetch') || e.name === 'TypeError' ? t('unreachable') : e.message);
+    const why = e.name === 'TypeError' ? t('unreachable') : e.message; // TypeError: the request never got through
+    items.forEach((q) => { if (q.status === 'wait') { q.status = 'err'; q.error = why; } });
+    toast(why);
   } finally {
     if (ctl.stopped) { // what was not sent waits for the next Send
       items.forEach((q) => { if (q.status === 'wait' || q.status === 'up') { q.status = 'idle'; q.pct = 0; } });

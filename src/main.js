@@ -29,12 +29,20 @@ async function refreshHealth() {
 }
 
 const ICON = path.join(__dirname, '..', 'build', 'icon.png');
+const isArabic = () => engine.settings.language === 'ar' || (engine.settings.language === 'auto' && app.getLocale().startsWith('ar'));
 
 function showWindow() {
   if (!win) createWindow();
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+}
+
+// Opens a page of the app. A new window has to load first, or it misses the message.
+function openView(view) {
+  showWindow();
+  const { webContents } = win;
+  if (webContents.isLoading()) webContents.once('did-finish-load', () => webContents.send('nav', view)); else webContents.send('nav', view);
 }
 
 function createWindow() {
@@ -96,15 +104,21 @@ async function buildState() {
 }
 
 let pushing = false;
+let changed = false; // since the push that is running: the disk or the QR code can keep it waiting
 async function push() {
-  if (!win || win.isDestroyed() || pushing) return;
+  changed = true;
+  if (pushing) return;
   pushing = true;
-  try { win.webContents.send('state', await buildState()); } catch { /* window closing */ }
+  while (changed && win && !win.isDestroyed()) {
+    changed = false;
+    try { win.webContents.send('state', await buildState()); } catch { /* window closing */ }
+  }
   pushing = false;
 }
 
-function toast(kind, text, chat = false) {
-  if (win && !win.isDestroyed()) win.webContents.send('toast', { kind, text, chat });
+// more: { chat } for a message, the device that wrote it. { error } is added to the text, in the app's language.
+function toast(kind, text, more) {
+  if (win && !win.isDestroyed()) win.webContents.send('toast', { kind, text, ...more });
 }
 
 function handle(name, fn) {
@@ -127,6 +141,7 @@ function registerIpc() {
     if ('updateUrl' in patch) updater.configure(patch.updateUrl);
     if (patch && 'launchAtStartup' in patch) applyAutostart();
     if (patch && 'downloadDir' in patch) diskCache.at = 0;
+    if ('language' in patch) setTrayMenu();
     return true;
   });
   handle('dialog:folder', async () => {
@@ -165,7 +180,6 @@ function registerIpc() {
   handle('offer:resolve', (id, accept, fileIds) => engine.resolveOffer(id, accept, fileIds));
   handle('transfer:cancel', (id) => engine.cancel(id));
   handle('transfer:retry', (id) => engine.retry(id));
-  handle('transfer:clear', () => engine.clearFinished());
   handle('history:clear', () => engine.clearHistory());
   handle('device:remove', (id) => engine.removeDevice(id));
   handle('device:rename', (id, name) => engine.renameDevice(id, name));
@@ -175,7 +189,7 @@ function registerIpc() {
   handle('outbox:clear', () => engine.clearOutbox());
   handle('peer:pair', (address, port, code) => engine.pairWithPeer(address, Number(port), String(code).trim()));
   handle('peer:manual', (address, port) => engine.addManualPeer(String(address).trim(), Number(port) || undefined));
-  handle('qr:address', (addr) => { qrAddr = addr; qrCache.key = ''; refreshHealth(); });
+  handle('qr:address', (addr) => { qrAddr = addr; qrCache.key = ''; engine.change(); refreshHealth(); });
   handle('diag:run', async () => { await refreshHealth(); return { health, disk: await diskInfo() }; });
   handle('diag:fix', async () => {
     const ok = await diagnostics.fixFirewall(process.execPath, health.category);
@@ -191,7 +205,7 @@ function registerIpc() {
     if (!buf.length || buf.length > 25 * 1024 * 1024) throw new Error('Image is empty or larger than 25 MB');
     const dir = path.join(engine.settings.downloadDir, 'Chat');
     await fs.promises.mkdir(dir, { recursive: true });
-    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+    const stamp = new Date().toLocaleString('sv').replace(/[: ]/g, '-'); // 2026-12-31-23-59-59, by this computer's clock
     const file = path.join(dir, `Pasted-${stamp}-${Math.random().toString(36).slice(2, 6)}${ext}`);
     await fs.promises.writeFile(file, buf);
     return engine.sendChatFiles(id, [file]);
@@ -223,13 +237,18 @@ function registerIpc() {
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
   tray.setToolTip('LocalFlow');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open LocalFlow', click: showWindow },
-    { label: 'Open downloads folder', click: () => shell.openPath(engine.settings.downloadDir) },
-    { type: 'separator' },
-    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
-  ]));
+  setTrayMenu();
   tray.on('click', showWindow);
+}
+
+function setTrayMenu() {
+  const ar = isArabic();
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: ar ? 'فتح LocalFlow' : 'Open LocalFlow', click: showWindow },
+    { label: ar ? 'فتح مجلد التنزيلات' : 'Open downloads folder', click: () => shell.openPath(engine.settings.downloadDir) },
+    { type: 'separator' },
+    { label: ar ? 'خروج' : 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]));
 }
 
 app.on('second-instance', showWindow);
@@ -269,10 +288,8 @@ app.whenReady().then(async () => {
     updater.on('change', () => engine.change());
     const updNote = (en, ar) => {
       if (!engine.settings.notifications || !Notification.isSupported()) return;
-      const l = engine.settings.language;
-      const isAr = l === 'ar' || (l === 'auto' && app.getLocale().startsWith('ar'));
-      const n = new Notification({ title: 'LocalFlow', body: isAr ? ar : en, icon: ICON });
-      n.on('click', () => { showWindow(); win?.webContents.send('nav', 'home'); });
+      const n = new Notification({ title: 'LocalFlow', body: isArabic() ? ar : en, icon: ICON });
+      n.on('click', () => openView('home'));
       n.show();
     };
     updater.on('available', (info) => updNote(`Version ${info.version} is available. Downloading it now…`, `يتوفر الإصدار ${info.version}. جارٍ تنزيله الآن…`));
@@ -283,20 +300,22 @@ app.whenReady().then(async () => {
   setInterval(refreshHealth, 90000).unref();
   nativeTheme.on('updated', push);
   engine.on('attention', (ev) => {
-    if (ev.type === 'pair' && Notification.isSupported()) {
-      const n = new Notification({ title: 'LocalFlow', body: `${ev.request.name}`, icon: ICON });
+    if (ev.type === 'pair' && engine.settings.notifications && Notification.isSupported()) {
+      const { name } = ev.request;
+      const n = new Notification({ title: 'LocalFlow', body: isArabic() ? `${name} يريد الاتصال بهذا الكمبيوتر` : `${name} wants to connect to this computer`, icon: ICON });
       n.on('click', showWindow);
       n.show();
     }
-    if (win && !win.isVisible()) { win.show(); }
-    win?.flashFrame(true);
+    if (!win) createWindow(); // started with Windows: nothing else shows the question
+    else if (!win.isVisible()) win.show();
+    win.flashFrame(true);
   });
   engine.on('chat', ({ message, deviceName }) => {
     const body = message.kind === 'text' ? message.text.slice(0, 140) : message.file.name;
-    if (win && win.isFocused()) { toast('info', `${deviceName}: ${body}`, true); return; }
+    if (win && win.isFocused()) { toast('info', `${deviceName}: ${body}`, { chat: message.deviceId }); return; }
     if (engine.settings.notifications && Notification.isSupported()) {
       const n = new Notification({ title: deviceName || 'LocalFlow', body, icon: ICON });
-      n.on('click', () => { showWindow(); win?.webContents.send('nav', 'chat'); });
+      n.on('click', () => openView('chat'));
       n.show();
     }
     win?.flashFrame(true);
@@ -305,7 +324,7 @@ app.whenReady().then(async () => {
     if (win && win.isFocused()) { toast('info', `${from}: ${text.slice(0, 140)}`); return; }
     if (engine.settings.notifications && Notification.isSupported()) {
       const n = new Notification({ title: from, body: text.slice(0, 140), icon: ICON });
-      n.on('click', () => { showWindow(); win?.webContents.send('nav', 'receive'); });
+      n.on('click', () => openView('receive'));
       n.show();
     }
     win?.flashFrame(true);
@@ -322,12 +341,11 @@ app.whenReady().then(async () => {
   function reportFinished() {
     const { done, failed } = finished;
     finished.done = []; finished.failed = [];
-    const l = engine.settings.language;
-    const ar = l === 'ar' || (l === 'auto' && app.getLocale().startsWith('ar'));
+    const ar = isArabic();
     if (done.length === 1) toast('success', `${done[0].direction === 'in' ? '↓' : '↑'} ${done[0].name}`);
     else if (done.length) toast('success', ar ? `تم نقل ${done.length} ملف` : `${done.length} files transferred`);
-    if (failed.length === 1) toast('error', `${failed[0].name}: ${failed[0].error}`);
-    else if (failed.length) toast('error', ar ? `فشل نقل ${failed.length} ملف: ${failed[0].error}` : `${failed.length} files failed: ${failed[0].error}`);
+    if (failed.length === 1) toast('error', `${failed[0].name}: `, { error: failed[0].error });
+    else if (failed.length) toast('error', ar ? `فشل نقل ${failed.length} ملف: ` : `${failed.length} files failed: `, { error: failed[0].error });
     const got = done.filter((t) => t.direction === 'in');
     if (got.length && engine.settings.notifications && Notification.isSupported() && !(win && win.isFocused())) {
       const last = got[got.length - 1];

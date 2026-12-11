@@ -74,6 +74,7 @@ h1 + .grid2, h1 + .stack { margin-top: 18px; }
 .small { font-size: 12px; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mono { font-family: "Cascadia Mono", Consolas, monospace; direction: ltr; unicode-bidi: embed; }
+[dir="rtl"] .mono { text-align: right; } /* beside its label */
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); transition: transform .12s, box-shadow .18s, background .18s, border-color .18s; font-weight: 600; }
 .btn:hover { background: var(--surface-2); }
@@ -163,7 +164,7 @@ ul.plain { margin: 8px 0 0; padding-inline-start: 18px; color: var(--muted); }
 #drop-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(102, 32, 50, .9); display: grid; place-items: center; color: #fff; font-size: 24px; pointer-events: none; }
 #drop-overlay[hidden] { display: none; }
 #drop-overlay > div { border: 3px dashed rgba(255, 255, 255, .8); border-radius: 28px; padding: 60px 80px; }
-#toasts { position: fixed; inset-inline-end: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 80; }
+#toasts { position: fixed; inset-inline-end: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 80; pointer-events: none; }
 .toast { background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: 12px; box-shadow: var(--shadow-lg); animation: toast .25s ease; max-width: 360px; display: flex; gap: 10px; align-items: center; }
 .toast.success { border-inline-start: 4px solid var(--success); }
 .toast.error { border-inline-start: 4px solid var(--danger); }

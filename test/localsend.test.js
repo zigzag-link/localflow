@@ -236,6 +236,26 @@ async function decide(engine, accept) {
   assert.ok(!fs.existsSync(path.join(tmp, 'dlB', 'huge.bin')), 'no partial file kept');
   console.log('ok cancel mid-transfer');
 
+  // cancel before the answer: the other device stops asking, and takes others again
+  await A.ls.sendFiles(fpB, [path.join(src, 'single.pdf'), path.join(src, 'Trip', 'notes.txt')]);
+  await waitFor(() => B.snapshot().offers.length === 1, 'the question');
+  const asked = outT().slice(-2);
+  A.cancel(asked[0].id);
+  await new Promise((x) => setTimeout(x, 500));
+  assert.strictEqual(B.snapshot().offers.length, 1, 'still asking for the other file');
+  A.cancel(asked[1].id);
+  await waitFor(() => B.snapshot().offers.length === 0 && B.ls.session === null, 'the question to go');
+  assert.deepStrictEqual(asked.map((t) => t.status), ['canceled', 'canceled']);
+  // one of two canceled before the answer: the other arrives, and the receiver does not wait for the rest
+  await A.ls.sendFiles(fpB, [path.join(src, 'single.pdf'), path.join(src, 'Trip', 'notes.txt')]);
+  await waitFor(() => B.snapshot().offers.length === 1, 'the question');
+  const [first, second] = outT().slice(-2);
+  A.cancel(first.id);
+  await decide(B, true);
+  await waitFor(() => second.status === 'done' && B.ls.session === null, 'the other file, and the end of the session');
+  assert.strictEqual(first.status, 'canceled');
+  console.log('ok cancel before the answer');
+
   // text message
   assert.strictEqual(await A.ls.sendText(fpB, 'رسالة تجربة ✓'), true);
   assert.strictEqual(B.ls.messages[0].text, 'رسالة تجربة ✓');

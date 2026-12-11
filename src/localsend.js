@@ -542,6 +542,8 @@ class LocalSend {
     };
     for (const i of items) { i.t.status = 'waiting'; i.t.abort = cancelAll; }
     this.engine.change();
+    // Everything canceled before the other device answered: closing the request makes it stop asking
+    const watch = setInterval(() => { if (!live().length) cancelAll(); }, 200);
     try {
       const files = {};
       for (const i of items) {
@@ -573,9 +575,10 @@ class LocalSend {
         if (!tokens[i.id]) { this.engine.finish(i.t, 'canceled'); continue; }
         await this.uploadFile(peer, out, i, tokens[i.id]);
       }
+      if (items.some((i) => tokens[i.id] && i.t.status === 'canceled')) cancelAll(); // it would wait for a file canceled meanwhile
     } catch (e) {
       if (!out.canceled) failAll(['ECONNREFUSED', 'EHOSTUNREACH', 'ETIMEDOUT', 'ENETUNREACH'].includes(e.code) || e.message === 'Timed out' ? 'Cannot reach the other device' : e.message);
-    }
+    } finally { clearInterval(watch); }
   }
 
   uploadFile(peer, out, item, token) {

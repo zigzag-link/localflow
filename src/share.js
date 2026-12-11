@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { pipeline } = require('stream');
 
 const DECISION_TTL_MS = 2 * 60 * 1000;
 const rid = (n = 12) => crypto.randomBytes(n).toString('hex');
@@ -68,10 +69,10 @@ class Share {
     if (!m) return false;
     const s = this.current;
     const ok = s && m[1].length === s.token.length && crypto.timingSafeEqual(Buffer.from(m[1]), Buffer.from(s.token));
+    const sub = m[2];
+    if (req.method === 'GET' && sub === '') { this.page(res, ok ? 200 : 404); return true; } // the page says when the link has expired
     if (!ok) { send(res, 404, { error: 'This link has expired' }); return true; }
     const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const sub = m[2];
-    if (req.method === 'GET' && sub === '') { this.page(res); return true; }
     if (req.method === 'POST' && sub === 'prepare') { await this.prepare(req, res, url, ip); return true; }
     if (req.method === 'GET' && sub === 'download') { this.download(req, res, url, ip); return true; }
     send(res, 404, { error: 'not found' });
@@ -121,7 +122,7 @@ class Share {
       });
       v.downloads++;
       this.engine.change();
-      fs.createReadStream(f.path).on('error', () => res.destroy()).pipe(res);
+      pipeline(fs.createReadStream(f.path), res, () => {}); // also closes the file when the browser stops half way
     });
   }
 
@@ -135,9 +136,9 @@ class Share {
     };
   }
 
-  page(res) {
+  page(res, status) {
     const body = Buffer.from(PAGE.replace('__NAME__', escapeHtml(this.engine.settings.deviceName)));
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
     res.end(body);
   }
 }

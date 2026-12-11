@@ -33,6 +33,7 @@
   const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const isolated = (name) => `<span style="unicode-bidi:isolate">${esc(name)}</span>`; // what follows a name in the other language keeps its place
 
   let S = null;
   let view = 'home';
@@ -97,7 +98,7 @@
   // ---------- items shared by several views ----------
   function allItems() {
     const map = new Map();
-    for (const h of S.history) map.set(h.id, h);
+    for (const h of S.history) if (!map.has(h.id)) map.set(h.id, h); // newest first: a retried file has two entries
     for (const x of S.transfers) map.set(x.id, x);
     return [...map.values()].sort((a, b) => (b.endedAt || b.time || b.startedAt || 0) - (a.endedAt || a.time || a.startedAt || 0));
   }
@@ -116,7 +117,7 @@
   function transferRow(x) {
     const live = isLive(x);
     const pct = x.size ? Math.min(100, (x.done / x.size) * 100) : (x.status === 'done' ? 100 : 0);
-    const who = x.direction === 'in' ? t('xfer.from', { name: esc(x.peerName) }) : t('xfer.to', { name: esc(x.peerName) });
+    const who = t(x.direction === 'in' ? 'xfer.from' : 'xfer.to', { name: isolated(x.peerName) });
     const cls = x.status === 'done' ? 'ok' : x.status === 'error' ? 'err' : '';
     const chipCls = x.status === 'done' ? 'ok' : x.status === 'error' ? 'err' : x.status === 'canceled' ? 'off' : x.status === 'interrupted' ? 'warn' : '';
     let detail = '';
@@ -125,7 +126,7 @@
     } else if (x.status === 'active') {
       detail = `${t('xfer.of', { a: fmtBytes(x.done), b: fmtBytes(x.size) })} · ${fmtBytes(x.speed, '/s')}${x.eta != null ? ' · ' + t('xfer.left', { x: fmtDur(x.eta) }) : ''}`;
     } else if (x.status === 'error') {
-      detail = esc(x.error || '');
+      detail = esc(errText(x.error));
     } else {
       detail = `${fmtBytes(x.size)}`;
     }
@@ -165,10 +166,12 @@
     <ol class="steps"><li>${t('home.step1')}</li><li>${t('home.step2')}</li><li>${t('home.step3')}</li></ol>`;
   }
 
+  // A computer that paired with this one sends here but fetches no files or messages. To send to it, this one pairs with it.
+  const onlySends = (d) => d.role === 'client' && d.kind === 'desktop';
+
   function deviceRow(d, extra = '') {
-    const peer = d.role === 'peer';
     return `<div class="item">
-      <div class="avatar">${icon(peer ? 'laptop' : 'phone')}</div>
+      <div class="avatar">${icon(d.role === 'peer' || onlySends(d) ? 'laptop' : 'phone')}</div>
       <div class="grow"><div class="title ellipsis">${esc(d.name)}</div>
         <div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')}</div></div>
       ${extra}</div>`;
@@ -204,7 +207,7 @@
         </div>
         <div class="stack">
           <div class="card"><h2>${t('home.nearby')}</h2>
-            ${trusted.length || S.peers.length || lsPeers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, `<button class="btn sm" data-act="send-to" data-id="${dv.id}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}${lsPeers.map((p) => `<div class="item">
+            ${trusted.length || S.peers.length || lsPeers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, onlySends(dv) ? '' : `<button class="btn sm" data-act="send-to" data-id="${dv.id}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}${lsPeers.map((p) => `<div class="item">
               <div class="avatar">${icon(p.deviceType === 'mobile' ? 'phone' : 'laptop')}</div>
               <div class="grow"><div class="title ellipsis">${esc(p.alias)}</div>
                 <div class="muted small"><span class="dot on"></span> ${t('ls.badge')}${p.deviceModel ? ' · ' + esc(p.deviceModel) : ''}</div></div>
@@ -212,7 +215,7 @@
           </div>
           <div class="card"><h2>${t('home.storage')}</h2>
             ${d ? `<div class="row" style="margin-bottom:8px">${icon('drive')}<div class="grow small muted">${t('home.freeOf', { free: fmtBytes(d.free), total: fmtBytes(d.total) })}</div></div><div class="progress"><i style="width:${used}%"></i></div>` : ''}
-            <div class="muted small ellipsis mono" style="margin-top:10px">${t('home.saveTo', { path: esc(S.settings.downloadDir) })}</div>
+            <div class="muted small ellipsis" style="margin-top:10px">${t('home.saveTo', { path: `<span class="mono">${esc(S.settings.downloadDir)}</span>` })}</div>
           </div>
         </div>
       </div>
@@ -224,7 +227,7 @@
 
   function targets() {
     const ls = (S.localsend?.peers || []).map((p) => ({ id: 'ls:' + p.fingerprint, fingerprint: p.fingerprint, name: p.alias, role: 'ls', deviceType: p.deviceType, online: true, label: t('ls.badge') + (p.deviceModel ? ' · ' + p.deviceModel : '') }));
-    return [...S.devices.map((d) => ({ ...d, label: d.role === 'peer' ? t('dev.computer') : t('dev.phone') })), ...ls];
+    return [...S.devices.filter((d) => !onlySends(d)).map((d) => ({ ...d, label: d.role === 'peer' ? t('dev.computer') : t('dev.phone') })), ...ls];
   }
 
   // "Share via link": any browser on the network downloads the files from LocalFlow's HTTP port.
@@ -333,7 +336,7 @@
           </div>
           ${lsMsgs.length ? `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${t('ls.messages')}</h2><button class="btn sm ghost" data-act="ls-clear">${t('ls.clear')}</button></div>
             <div class="list">${lsMsgs.map((m) => `<div class="item"><div class="avatar">${icon('chat')}</div>
-              <div class="grow"><div class="muted small">${esc(m.from)} · ${new Date(m.time).toLocaleTimeString()}</div><div style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div></div>
+              <div class="grow"><div class="muted small">${isolated(m.from)} · ${new Date(m.time).toLocaleTimeString(lang)}</div><div style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div></div>
               <button class="btn sm" data-act="ls-copy" data-id="${m.id}">${t('common.copy')}</button></div>`).join('')}</div></div>` : ''}
           <div class="card"><h2>${t('recv.recent')}</h2>
             ${recent.length ? `<div class="list">${recent.map(transferRow).join('')}</div>` : `<div class="muted small">${t('home.recentEmpty')}</div>`}
@@ -354,7 +357,7 @@
         <div class="card"><div class="row"><h2 class="grow" style="margin:0">${t('xfer.history')}</h2><button class="btn sm ghost" data-act="clear-history">${t('xfer.clearHistory')}</button></div>
           ${done.length ? `<div class="list">${done.slice(0, 100).map(transferRow).join('')}</div>` : `<div class="muted small" style="margin-top:8px">${t('xfer.historyEmpty')}</div>`}</div>
         <div class="card"><h2>${t('xfer.errors')}</h2>
-          ${S.log.length ? `<div class="list">${S.log.map((l) => `<div class="item"><span class="chip err">${new Date(l.time).toLocaleTimeString(lang)}</span><div class="grow small ellipsis" title="${esc(l.msg)}">${esc(l.msg)}</div></div>`).join('')}</div>` : `<div class="muted small">${t('xfer.noErrors')}</div>`}</div>
+          ${S.log.length ? `<div class="list">${S.log.map((l) => `<div class="item"><span class="chip err">${new Date(l.time).toLocaleTimeString(lang)}</span><div class="grow small ellipsis" title="${esc(l.msg)}">${esc(l.msg.replace(/: (.+)/s, (_, why) => ': ' + errText(why)))}</div></div>`).join('')}</div>` : `<div class="muted small">${t('xfer.noErrors')}</div>`}</div>
       </div>`;
   }
 
@@ -420,11 +423,11 @@
         <div class="stack">
           <div class="card"><h2>${t('dev.trusted')}</h2>
             ${S.devices.length ? `<div class="list">${S.devices.map((d) => `<div class="item">
-              <div class="avatar">${icon(d.role === 'peer' ? 'laptop' : 'phone')}</div>
+              <div class="avatar">${icon(d.role === 'peer' || onlySends(d) ? 'laptop' : 'phone')}</div>
               <div class="grow"><div class="title ellipsis">${esc(d.name)}</div>
                 <div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')} · ${t('dev.lastSeen', { t: ago(d.lastSeen) })}</div>
                 <div class="muted small mono">${esc(d.address || '')}</div></div>
-              <button class="btn sm ghost" data-act="send-to" data-id="${d.id}" title="${t('dev.sendTo')}">${icon('send')}</button>
+              ${onlySends(d) ? '' : `<button class="btn sm ghost" data-act="send-to" data-id="${d.id}" title="${t('dev.sendTo')}">${icon('send')}</button>`}
               <button class="btn sm ghost" data-act="rename-dev" data-id="${d.id}" title="${t('dev.rename')}">${icon('edit')}</button>
               <button class="btn sm ghost danger" data-act="remove-dev" data-id="${d.id}" title="${t('dev.remove')}">${icon('trash')}</button></div>`).join('')}</div>` : emptyState('shield', t('dev.none'))}
           </div>
@@ -501,7 +504,7 @@
           ${s.lsQuickSave === 'all' ? `<div class="note warn" style="margin:6px 0">${t('lsset.quickAllWarn')}</div>` : ''}
           ${s.lsFavorites.length ? `<div class="field"><div>${t('lsset.favorites')}</div><div class="row wrap">${s.lsFavorites.map((x) => `<span class="chip">${esc(x.alias || x.fingerprint.slice(0, 8))} <button class="btn sm ghost" data-act="ls-fav" data-id="${esc(x.fingerprint)}" title="${t('ls.unfav')}">×</button></span>`).join('')}</div></div>` : ''}
           <div class="field"><div>${t('lsset.checksums')}<div class="hint">${t('lsset.checksumsHint')}</div></div>${sw('lsChecksums', s.lsChecksums, t('lsset.checksums'))}</div>
-          ${S.localsend ? `<div class="muted small mono" style="margin-top:8px">${t('lsset.info', { p: S.localsend.port })} · ${esc(S.localsend.fingerprint.slice(0, 16))}…</div>` : ''}
+          ${S.localsend ? `<div class="muted small" style="margin-top:8px">${t('lsset.info', { p: S.localsend.port })} · <span class="mono">${esc(S.localsend.fingerprint.slice(0, 16))}…</span></div>` : ''}
         </div>
         ${S.store ? '' : `<div class="card"><h2>${t('upd.title')}</h2>
           <div class="field"><div>${t('upd.address')}<div class="hint">${t('upd.hint')}</div></div><input type="text" data-set-text="updateUrl" aria-label="${esc(t('upd.address'))}" value="${esc(s.updateUrl)}" placeholder="${t('upd.placeholder')}" spellcheck="false" dir="ltr"></div>
@@ -520,7 +523,8 @@
   }
 
   // ---------- chat ----------
-  const chatDevices = () => S.devices.filter((d) => d.role === 'client');
+  const chatDevices = () => S.devices.filter((d) => d.role === 'client' && !onlySends(d));
+  const chatName = (d) => d.name + (S.chatUnread[d.id] ? ` (${S.chatUnread[d.id]})` : '');
   const unreadTotal = () => Object.values(S.chatUnread || {}).reduce((x, y) => x + y, 0);
   const hhmm = (ts) => new Date(ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
   const dayLabel = (ts) => new Date(ts).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -565,8 +569,8 @@
     return `<div class="chat-wrap card">
       <div class="chat-head">
         <div class="avatar">${icon('phone')}</div>
-        <div class="grow"><div class="title ellipsis">${esc(dev.name)}</div><div class="muted small"><span class="dot ${dev.online ? 'on' : ''}"></span> ${t(dev.online ? 'dev.online' : 'dev.offline')} · ${t('chat.hint')}</div></div>
-        ${devs.length > 1 ? `<select data-change="chat-device" aria-label="${esc(t('chat.device'))}">${devs.map((d) => `<option value="${d.id}" ${d.id === chatDevice ? 'selected' : ''}>${esc(d.name)}${S.chatUnread[d.id] ? ' (' + S.chatUnread[d.id] + ')' : ''}</option>`).join('')}</select>` : ''}
+        <div class="grow"><div class="title ellipsis">${esc(dev.name)}</div><div id="chat-state" class="muted small">${chatState(dev)}</div></div>
+        ${devs.length > 1 ? `<select data-change="chat-device" aria-label="${esc(t('chat.device'))}">${devs.map((d) => `<option value="${d.id}" ${d.id === chatDevice ? 'selected' : ''}>${esc(chatName(d))}</option>`).join('')}</select>` : ''}
         <button class="btn sm ghost" data-act="chat-clear" title="${t('chat.clear')}">${icon('trash')}</button>
       </div>
       <div id="chat-list" class="chat-list"></div>
@@ -577,7 +581,8 @@
       </div></div>`;
   }
 
-  const chatStructKey = () => JSON.stringify([lang, S.settings.theme, chatDevice, chatDevices().map((d) => [d.id, d.name, d.online])]);
+  const chatState = (d) => `<span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')} · ${t('chat.hint')}`;
+  const chatStructKey = () => JSON.stringify([lang, S.settings.theme, chatDevice, chatDevices().map((d) => [d.id, d.name])]);
 
   function updateChatList() {
     const list = $('#chat-list');
@@ -589,8 +594,13 @@
     chatSig = sig;
     list.innerHTML = chatListHtml();
     if (first || chatStick) list.scrollTop = list.scrollHeight;
-    if (S.chatUnread[chatDevice] && document.hasFocus()) lf.call('chat:read', chatDevice).catch(() => {});
+    chatRead();
   }
+
+  function chatRead() {
+    if (view === 'chat' && S?.chatUnread[chatDevice] && document.hasFocus()) lf.call('chat:read', chatDevice).catch(() => {});
+  }
+  window.addEventListener('focus', chatRead);
 
   async function chatSend() {
     const el = $('#chat-input');
@@ -645,13 +655,16 @@
     if (e.target.classList?.contains('mimg') && chatStick) { const l = $('#chat-list'); if (l) l.scrollTop = l.scrollHeight; }
   }, true);
 
+  // Errors arrive in English, or as Windows reports them ("ENOENT: …"). i18n.js has the words to show under "err."
   const errText = (e) => {
-    const m = (e && e.message) || '';
-    return window.I18N.en['err.' + m] ? t('err.' + m) : (m || t('err.generic'));
+    const m = String(e?.message ?? e ?? '');
+    const words = [m, m.replace(/ \(\d+\)$/, ''), /\bE[A-Z]{3,}\b/.exec(m)?.[0]].map((k) => window.I18N[lang]['err.' + k]);
+    return words.find(Boolean) || m || t('err.generic');
   };
 
   function viewHelp() {
-    const items = Array.from({ length: 10 }, (_, i) => i + 1).filter((n) => !(S.store && n === 9)).map((n) => `<details class="faq" ${n === 1 ? 'open' : ''}><summary>${t('help.q' + n)}</summary><p>${t('help.a' + n)}</p></details>`).join('');
+    const shown = [...document.querySelectorAll('.faq')]; // a redraw keeps the answers that the user opened
+    const items = Array.from({ length: 10 }, (_, i) => i + 1).filter((n) => !(S.store && n === 9)).map((n, i) => `<details class="faq" ${(shown[i] ? shown[i].open : n === 1) ? 'open' : ''}><summary>${t('help.q' + n)}</summary><p>${t('help.a' + n)}</p></details>`).join('');
     return `<h1>${t('help.title')}</h1><p class="sub">${t('help.sub')}</p>
       <div class="row wrap" style="margin-bottom:16px"><button class="btn primary" data-act="show-welcome">${icon('help')}${t('help.guide')}</button><button class="btn" data-act="diag-open">${icon('shield')}${t('help.check')}</button></div>
       <div class="card">${items}</div>`;
@@ -782,13 +795,15 @@
     if (wiz && !S.pairRequests.length && !S.offers.length) parts.unshift(wizardHtml());
     const wasOpen = !!host.querySelector('.modal');
     if (!wasOpen) focusBeforeModal = focusSelector(document.activeElement);
+    const typing = host.querySelector('#rename-input, #lspin-input');
     host.innerHTML = parts.join('');
     const modals = [...host.querySelectorAll('.modal')];
     $('#app').inert = modals.length > 0; // Tab stays inside the dialog
     if (wasOpen && !modals.length) refocus(focusBeforeModal);
-    host.querySelector('#rename-input')?.focus();
-    host.querySelector('#lspin-input')?.focus();
-    host.querySelector('#rename-input')?.select();
+    const input = host.querySelector('#rename-input, #lspin-input');
+    input?.focus();
+    if (input && input.id === typing?.id) input.value = typing.value; // another request came: the text stays
+    else input?.select();
     // Name each dialog by its title and move focus into the top one. The box is focused, not a button,
     // so an Enter or Space typed as the dialog opens cannot accept anything.
     modals.forEach((m, i) => {
@@ -815,7 +830,7 @@
     const badge = (n) => (n ? `<span class="badge">${n}</span>` : '');
     return `<aside class="sidebar">
         <div class="brand"><div class="brand-mark">${icon('logo')}</div><div><b>LocalFlow</b><small>${t('home.network')}: ${S.addresses.length ? 'Wi-Fi / LAN' : '—'}</small></div></div>
-        ${NAV.map(([k, ic]) => `<button class="nav ${k === view ? 'active' : ''}" data-act="nav" data-view="${k}">${icon(ic)}<span>${t('nav.' + k)}</span>${k === 'transfers' ? badge(live) : k === 'receive' ? badge(S.offers.length) : k === 'chat' ? badge(view === 'chat' && document.hasFocus() ? 0 : unreadTotal()) : ''}</button>`).join('')}
+        ${NAV.map(([k, ic]) => `<button class="nav ${k === view ? 'active' : ''}" data-act="nav" data-view="${k}">${icon(ic)}<span>${t('nav.' + k)}</span>${k === 'transfers' ? badge(live) : k === 'receive' ? badge(S.offers.length) : k === 'chat' ? badge(unreadTotal() - (view === 'chat' && document.hasFocus() && S.chatUnread[chatDevice] || 0)) : ''}</button>`).join('')}
         <div class="spacer"></div><div class="foot">${esc(S.settings.deviceName)}<br>v${S.version}</div>
       </aside>`;
   }
@@ -824,7 +839,8 @@
   let pointerDown = false;
   let renderPending = false;
   document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
-  document.addEventListener('pointerup', () => { pointerDown = false; if (renderPending) setTimeout(() => { if (renderPending) { renderPending = false; render(); } }, 0); }, true);
+  // pointercancel: the press became a scroll by touch or the drag of a picture, and no pointerup follows
+  for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => { pointerDown = false; if (renderPending) setTimeout(() => { if (renderPending) { renderPending = false; render(); } }, 0); }, true);
 
   function render() {
     if (!S) return;
@@ -837,6 +853,9 @@
     // Chat keeps its input and scroll position: only the message list and the sidebar badges are refreshed.
     if (view === 'chat' && renderedView === 'chat' && renderedLang === lang && $('#chat-list') && chatStructKey() === chatKey) {
       updateChatList();
+      $('#chat-state').innerHTML = chatState(chatDevices().find((d) => d.id === chatDevice));
+      const names = app.querySelector('[data-change="chat-device"]')?.options || [];
+      chatDevices().forEach((d, i) => { if (names[i]) names[i].text = chatName(d); });
       const sb = app.querySelector('.sidebar');
       const navFocus = sb?.contains(document.activeElement) ? focusSelector(document.activeElement) : '';
       if (sb) sb.outerHTML = sidebarHtml();
@@ -844,7 +863,7 @@
       return;
     }
     const a = document.activeElement;
-    const typing = a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox';
+    const typing = a && app.contains(a) && a.type !== 'checkbox' && a.id !== 'chat-input' && a.matches('input, textarea, select:open'); // chat-input: chatDraft keeps its text
     if (typing && renderedView === view && renderedLang === lang) return; // never rebuild a page while the user is typing in it
     const keepFocus = a && app.contains(a) ? focusSelector(a) : '';
     const main = app.querySelector('main');
@@ -914,6 +933,7 @@
     const items = await lf.call('files:describe', paths);
     for (const it of items) if (!queue.find((q) => q.path === it.path)) queue.push(it);
     view = 'send';
+    document.activeElement.blur(); // a field in use would hold back the new list
     render();
   }
 
@@ -974,6 +994,7 @@
     'lspin-ok': async () => {
       const pin = $('#lspin-input')?.value.trim();
       if (!pin) return $('#lspin-input')?.focus();
+      $('#lspin-input').value = '';
       const d = dialog?.kind === 'lsPin' ? dialog : null;
       dialog = null; renderModals();
       if (d) { busy.lsText = true; render(); try { await sendLsText(d.dev, d.text, pin); } finally { busy.lsText = false; render(); } } else await lf.call('ls:pin', pin);
@@ -1001,7 +1022,7 @@
     'chat-clear-confirm': async () => { dialog = null; renderModals(); await lf.call('chat:clear', chatDevice); },
     'lightbox': (el) => { dialog = { kind: 'image', path: el.dataset.path }; renderModals(); },
     'open-url': (el) => lf.call('shell:openUrl', el.dataset.url),
-    'wiz-next': () => { wizard.step = Math.min(3, wizard.step + 1); renderModals(); },
+    'wiz-next': () => { wizard.forced = true; wizard.step = Math.min(3, wizard.step + 1); renderModals(); }, // once started it stays, also when a phone connects on the way
     'wiz-back': () => { wizard.step = Math.max(0, wizard.step - 1); renderModals(); },
     'wiz-skip': async () => { wizard.dismissed = true; wizard.forced = false; await lf.call('settings:set', { onboarded: true }); },
     'wiz-finish': async () => { wizard.dismissed = true; wizard.forced = false; await lf.call('settings:set', { onboarded: true }); },
@@ -1057,7 +1078,7 @@
     'offer-no': (el) => { offerOff.clear(); return lf.call('offer:resolve', el.dataset.id, false); },
     'cancel-xfer': (el) => lf.call('transfer:cancel', el.dataset.id),
     'retry-xfer': (el) => lf.call('transfer:retry', el.dataset.id),
-    'clear-xfer': () => lf.call('transfer:clear'),
+    'clear-xfer': () => askConfirm('xfer.clear', 'confirm.history', 'history:clear'), // the finished files are listed with the history
     'clear-history': () => askConfirm('xfer.clearHistory', 'confirm.history', 'history:clear'),
     'confirm-yes': async () => { const { channel, args } = dialog; dialog = null; renderModals(); await lf.call(channel, ...args); },
     'rename-dev': (el) => { const d = S.devices.find((x) => x.id === el.dataset.id); dialog = { kind: 'rename', id: d.id, name: d.name }; renderModals(); },
@@ -1097,12 +1118,11 @@
         await lf.call('settings:set', { [el.dataset.setText]: el.value });
         toast('success', t('set.saved'));
       } else if (el.dataset.change === 'chat-device') {
-        chatDevice = el.value; chatSig = ''; chatKey = ''; el.blur();
+        chatDevice = el.value; chatSig = ''; chatKey = ''; el.blur(); render();
       } else if (el.dataset.change === 'qr-address') {
         await lf.call('qr:address', el.value);
       }
-    } catch (err) { toast('error', errText(err)); }
-    render();
+    } catch (err) { toast('error', errText(err)); render(); } // saved: the new state draws the page, here it is still the old one
   }
   document.addEventListener('change', onChange);
   document.addEventListener('keydown', (e) => {
@@ -1122,7 +1142,7 @@
     if (!hasFiles(e)) return;
     e.preventDefault(); dragDepth = 0; $('#drop-overlay').hidden = true;
     try {
-      const paths = lf.pathsFromFiles(e.dataTransfer.files);
+      const paths = lf.pathsFromFiles([...e.dataTransfer.files]); // a FileList cannot be read on the other side of the bridge
       if (view === 'chat' && chatDevice) await chatSendPaths(paths); else await addToQueue(paths);
     } catch (err) { toast('error', errText(err)); }
   });
@@ -1132,8 +1152,8 @@
 
   // ---------- boot ----------
   lf.onState((s) => { S = s; render(); });
-  lf.onToast((x) => { if (x.chat && view === 'chat') return; toast(x.kind, x.text); });
-  lf.onNav((v) => { view = v; render(); });
+  lf.onToast((x) => { if (view === 'chat' && x.chat === chatDevice) return; toast(x.kind, x.text + (x.error ? errText(x.error) : '')); }); // chat: the phone that wrote
+  lf.onNav((v) => { document.activeElement.blur(); view = v; render(); }); // blur: a changed field would report it in the middle of the redraw
   lf.call('state:get').then((s) => {
     S = s; render();
     // splash: tagline in the app's language, then fade out once the bar fills

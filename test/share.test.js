@@ -30,7 +30,9 @@ const wait = async (fn, what) => { for (let i = 0; i < 100; i++) { if (fn()) ret
   const token = await e.share.start([path.join(src, 'صورة.jpg'), path.join(src, 'b.txt')], { pin: '77' });
   const base = `/share/${token}/`;
 
-  assert.strictEqual((await req(port, 'GET', '/share/deadbeef/')).status, 404, 'wrong token');
+  const gone = await req(port, 'GET', '/share/deadbeef/');
+  assert.strictEqual(gone.status, 404, 'wrong token');
+  assert.match(gone.headers['content-type'], /html/, 'an expired link opens a page that says so');
   const page = await req(port, 'GET', base);
   assert.strictEqual(page.status, 200); assert.match(page.buf.toString(), /Share PC/);
   assert.strictEqual((await req(port, 'POST', base + 'prepare')).status, 401, 'PIN required');
@@ -54,6 +56,15 @@ const wait = async (fn, what) => { for (let i = 0; i < 100; i++) { if (fn()) ret
   assert.strictEqual(d.status, 200); assert.strictEqual(d.buf.toString(), 'IMG');
   assert.match(d.headers['content-disposition'], /filename\*=UTF-8''%D8%B5/);
   assert.strictEqual(e.snapshot().share.visitors[0].downloads, 1);
+  // a browser that stops half way: the file is closed, so Windows lets go of it
+  const big = path.join(src, 'b.txt'); fs.truncateSync(big, 50e6);
+  const open = new Set(); const { createReadStream } = fs;
+  fs.createReadStream = (...a) => { const s = createReadStream(...a); open.add(s); s.on('close', () => open.delete(s)); return s; };
+  await new Promise((resolve) => {
+    const r3 = http.get({ host: '127.0.0.1', port, path: `${base}download?sessionId=${r.body.sessionId}&fileId=${r.body.files.find((x) => x.fileName === 'b.txt').id}` }, (res) => res.once('data', () => { r3.destroy(); resolve(); }));
+  });
+  await wait(() => open.size === 0, 'the file to be closed');
+  fs.createReadStream = createReadStream;
   // auto-accept + no PIN
   await e.share.start([path.join(src, 'b.txt')], { autoAccept: true });
   assert.strictEqual((await req(port, 'GET', base)).status, 404, 'old link dead after a new share');

@@ -103,7 +103,8 @@ async function expandPaths(paths) {
   async function walk(abs, rel) {
     const st = await fs.promises.stat(abs);
     if (st.isDirectory()) {
-      for (const e of await fs.promises.readdir(abs)) await walk(path.join(abs, e), rel + '/' + e);
+      // What Windows does not let us read is left out. The Documents folder has hidden links like that.
+      for (const e of await fs.promises.readdir(abs)) await walk(path.join(abs, e), rel + '/' + e).catch(() => {});
     } else if (st.isFile()) {
       files.push({ path: abs, name: rel, size: st.size });
     }
@@ -385,7 +386,7 @@ class Engine extends EventEmitter {
     this.historyStore.data = [];
     this.historyStore.save();
     this.log = [];
-    this.change();
+    this.clearFinished(); // the window lists them together with the history
   }
 
   // ---------- pairing ----------
@@ -481,6 +482,7 @@ class Engine extends EventEmitter {
 
   async queueFiles(deviceId, paths) {
     const files = await expandPaths(paths);
+    if (!files.length) throw new Error('No files to send');
     for (const f of files) this.outbox.push({ id: rid(6), deviceId, name: f.name, size: f.size, path: f.path, addedAt: Date.now() });
     this.saveOutbox();
     this.change();
@@ -843,12 +845,15 @@ class Engine extends EventEmitter {
     const dev = this.devices.find((d) => d.id === deviceId && d.role === 'client');
     if (!dev) throw new Error('Device is not paired');
     let n = 0;
+    let folders = false;
     for (const p of paths) {
       const st = await fs.promises.stat(p).catch(() => null);
+      if (st?.isDirectory()) folders = true;
       if (!st || !st.isFile()) continue;
       this.addChat({ deviceId, from: 'pc', kind: 'file', file: { name: path.basename(p), size: st.size, path: p } });
       n++;
     }
+    if (folders) throw new Error('Send folders from the Send page');
     if (!n) throw new Error('No files to send');
     return n;
   }
@@ -996,28 +1001,33 @@ class Engine extends EventEmitter {
   async runBatch(dev, items) {
     const live = () => items.filter((i) => i.t.status === 'queued' || i.t.status === 'waiting');
     const failAll = (msg) => live().forEach((i) => this.finish(i.t, 'error', msg));
+    const addr = this.peers.get(dev.id)?.address || dev.address;
+    const port = this.peers.get(dev.id)?.port || dev.port;
+    let offerId = null;
     try {
-      const addr = this.peers.get(dev.id)?.address || dev.address;
-      const port = this.peers.get(dev.id)?.port || dev.port;
       live().forEach((i) => { i.t.status = 'waiting'; });
       this.change();
       const o = await this.peerRequest(addr, port, 'POST', '/api/offer', { files: items.map((i) => ({ name: i.file.name, size: i.file.size })) }, dev.token);
       if (o.status === 401) return failAll('This device no longer trusts you. Pair again.');
       if (o.status === 507) return failAll('Not enough disk space on the other device');
       if (o.status !== 200) return failAll('The other device rejected the request');
+      offerId = o.body.offerId;
       let status = o.body.status;
       const deadline = Date.now() + PENDING_TTL_MS;
       while (status === 'pending' && Date.now() < deadline && live().length) {
         await new Promise((x) => setTimeout(x, 700));
-        status = (await this.peerRequest(addr, port, 'GET', `/api/offer/status?id=${o.body.offerId}`, null, dev.token)).body.status;
+        status = (await this.peerRequest(addr, port, 'GET', `/api/offer/status?id=${offerId}`, null, dev.token)).body.status;
       }
       if (status !== 'accepted') return failAll(status === 'denied' ? 'The other device declined the files' : 'No response from the other device');
       for (const it of items) {
         if (it.t.status !== 'waiting') continue;
-        await this.uploadOne(addr, port, dev, o.body.offerId, it);
+        await this.uploadOne(addr, port, dev, offerId, it);
       }
     } catch (e) {
       failAll(e.code === 'ECONNREFUSED' || e.code === 'EHOSTUNREACH' || e.code === 'ETIMEDOUT' ? 'Cannot reach the other device' : e.message);
+    } finally {
+      // Canceled here: the other computer stops asking, and drops the half that it has
+      if (offerId && items.some((i) => i.t.status === 'canceled')) this.peerRequest(addr, port, 'POST', '/api/offer/cancel', { id: offerId }, dev.token).catch(() => {});
     }
   }
 
@@ -1059,10 +1069,11 @@ class Engine extends EventEmitter {
       if (r.ok) return this.finish(t, 'done');
       if (r.fatal) return this.finish(t, 'error', r.error);
       if (r.status === 409) { offset = r.body.received || 0; continue; }
-      if (r.status && r.status !== 500) return this.finish(t, 'error', `Rejected (${r.status})`);
+      if (r.status && r.status !== 500) return this.finish(t, 'error', r.body.canceled ? 'Canceled on the other device' : `Rejected (${r.status})`);
       await sleep(1500);
       try {
         const s = await this.peerRequest(addr, port, 'GET', `/api/upload/status?offer=${encodeURIComponent(offerId)}&name=${encodeURIComponent(file.name)}`, null, dev.token);
+        if (s.body.canceled) return this.finish(t, 'error', 'Canceled on the other device');
         if (s.status === 200) offset = s.body.received || 0;
       } catch { /* receiver still unreachable: retry from the same offset */ }
     }

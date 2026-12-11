@@ -1,14 +1,14 @@
 {
   "name": "localflow",
   "productName": "LocalFlow",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "description": "Your Files. Your Devices. No Internet.",
   "author": "LocalFlow",
   "license": "MIT",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js && node test/diagnostics.test.js",
+    "test": "node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js && node test/diagnostics.test.js && node test/peer.test.js && electron test/window.test.js",
     "dist": "electron-builder --win nsis --x64",
     "dist:store": "electron-builder --win appx --x64 -c.toolsets.winCodeSign=1.1.0"
   },
