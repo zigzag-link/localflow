@@ -281,6 +281,118 @@ test('in Arabic: messages about errors, and the menu beside the clock', async ()
   await page(`lf.call('settings:set', { language: 'en' })`);
 });
 
+test('every language can be chosen in Settings, by its own name', async () => {
+  await until(() => page('document.documentElement.lang === "en"'), 'English');
+  await click('[data-act="nav"][data-view="settings"]');
+  const names = { en: 'English', ar: 'العربية', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', ja: '日本語', ko: '한국어' };
+  const menu = () => page(`Object.fromEntries([...document.querySelectorAll('[data-set="language"] option')].map((o) => [o.value, o.textContent]))`);
+  assert.deepStrictEqual(await menu(), { auto: 'System', ...names });
+  for (const lang of [...Object.keys(names), 'en']) {
+    await page(`(() => { const s = document.querySelector('[data-set="language"]'); s.value = '${lang}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await until(() => page(`document.documentElement.lang === '${lang}' && document.documentElement.dir === '${lang === 'ar' ? 'rtl' : 'ltr'}'`), names[lang]);
+  }
+});
+
+test('System: the language of Windows if the app speaks it, otherwise English', async () => {
+  const { getLocale } = app;
+  for (const [windows, lang, menu] of [['de-AT', 'de', 'LocalFlow öffnen'], ['ja', 'ja', 'LocalFlow を開く'], ['zh-CN', 'en', 'Open LocalFlow'], ['ar-EG', 'ar', 'فتح LocalFlow'], ['es-419', 'es', 'Abrir LocalFlow']]) {
+    app.getLocale = () => windows;
+    await page(`lf.call('settings:set', { language: 'auto' })`);
+    await until(() => page(`document.documentElement.lang === '${lang}'`), windows);
+    assert.strictEqual(trayMenu.items[0].label, menu);
+  }
+  app.getLocale = getLocale;
+});
+
+test('in German: notifications and messages from outside the window', async () => {
+  const engine = main.getEngine();
+  await page(`lf.call('settings:set', { language: 'de' })`);
+  engine.emit('attention', { type: 'pair', request: { name: 'Annas $& Handy' } });
+  assert.strictEqual(notes.at(-1).body, 'Annas $& Handy möchte sich mit diesem Computer verbinden');
+  inFront = false;
+  for (const [name, status] of [['a.jpg', 'done'], ['b.jpg', 'done'], ['c.jpg', 'error'], ['d.jpg', 'error']]) engine.finish(engine.newTransfer({ name, size: 3, direction: 'in', peerName: 'Handy' }), status, 'Connection lost');
+  await until(async () => /2 Dateien übertragen/.test(await toasts()) && /2 Dateien nicht übertragen: Verbindung unterbrochen/.test(await toasts()), 'the messages');
+  assert.strictEqual(notes.at(-1).body, '2 Dateien empfangen');
+  inFront = true;
+  await page(`lf.call('settings:set', { language: 'en' })`);
+});
+
+test('in French: the space before a colon, the decimal comma and the French units', async () => {
+  const video = path.join(dir('files'), 'video.mp4');
+  fs.writeFileSync(video, Buffer.alloc(5033165));
+  await page(`lf.call('settings:set', { language: 'fr' })`);
+  await drop(video);
+  await until(async () => /video\.mp4[\s\S]*4,8 Mo/.test(await shows('main .list')), 'the size in French');
+  assert.match(await shows('.brand'), /Réseau\u00a0: /);
+  await emptyList();
+  await page(`lf.call('settings:set', { language: 'en' })`);
+});
+
+test('the time left in the units of each language, not "1m 35s" in Korean', async () => {
+  const engine = main.getEngine();
+  const t = engine.newTransfer({ name: 'slow.mp4', size: 9e8, done: 1e8, speed: 1e6, eta: 95, peerName: 'Test phone' });
+  await click('[data-act="nav"][data-view="transfers"]');
+  const shown = async () => (await shows('main .list')).replace(/[\u2066-\u2069]/g, '').replace(/\s/g, ' ');
+  try {
+    for (const [lang, left] of [['ko', '1분 35초 남음'], ['ja', '残り 1 分 35 秒'], ['de', 'noch 1 Min., 35 Sek.'], ['en', '1m 35s left']]) {
+      await page(`lf.call('settings:set', { language: '${lang}' })`);
+      let last = '';
+      await until(async () => (last = await shown()).includes(left), left).catch((e) => { throw new Error(`${e.message}; shown: ${last}`); });
+    }
+  } finally {
+    engine.finish(t, 'canceled');
+    await page(`lf.call('settings:set', { language: 'en' })`);
+  }
+});
+
+test('the last half second still says how long is left, not an empty "quedan "', async () => {
+  const engine = main.getEngine();
+  const t = engine.newTransfer({ name: 'almost.mp4', size: 9e8, done: 8.99e8, speed: 1e7, eta: 0.3, peerName: 'Test phone' });
+  await click('[data-act="nav"][data-view="transfers"]');
+  const shown = async () => (await shows('main .list')).replace(/[\u2066-\u2069]/g, '').replace(/\s/g, ' ');
+  try {
+    for (const [lang, left] of [['es', 'quedan 0 s'], ['ko', '0초 남음'], ['en', '0s left']]) {
+      await page(`lf.call('settings:set', { language: '${lang}' })`);
+      let last = '';
+      await until(async () => (last = await shown()).includes(left), left).catch((e) => { throw new Error(`${e.message}; shown: ${last}`); });
+    }
+  } finally {
+    engine.finish(t, 'canceled');
+    await page(`lf.call('settings:set', { language: 'en' })`);
+  }
+});
+
+test('in every language the smallest window cuts no button, tab, title or hint, and splits no Korean word', async () => {
+  const engine = main.getEngine();
+  engine.settings.onboarded = true;
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false });
+  const cut = () => page(`(() => {
+    const pen = document.createElement('canvas').getContext('2d');
+    const room = (e, s) => e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1;
+    return [...document.querySelectorAll('main, button, h1, h2, h3, .chip, input[placeholder]')].filter((e) => e.offsetWidth).filter((e) => {
+      if (!e.placeholder) return e.scrollWidth > e.clientWidth + 1;
+      const s = getComputedStyle(e); pen.font = s.font;
+      return pen.measureText(e.placeholder).width > room(e, s);
+    }).map((e) => e.placeholder || e.innerText.slice(0, 60));
+  })()`);
+  for (const lang of Object.keys(require('../renderer/i18n'))) {
+    engine.setSettings({ language: lang });
+    await until(() => page(`document.documentElement.lang === '${lang}'`), lang);
+    for (const view of ['home', 'send', 'chat', 'receive', 'transfers', 'help', 'settings', 'devices']) {
+      await click(`[data-act="nav"][data-view="${view}"]`);
+      assert.deepStrictEqual(await cut(), [], `${lang} ${view}`);
+    }
+    for (const tab of ['manual', 'hotspot', 'usb', 'qr']) {
+      await click(`[data-act="add-tab"][data-id="${tab}"]`);
+      assert.deepStrictEqual(await cut(), [], `${lang} devices, ${tab}`);
+    }
+  }
+  assert.strictEqual(await page('getComputedStyle(document.querySelector("main")).wordBreak'), 'keep-all'); // the last language is Korean
+  await cdp('Emulation.clearDeviceMetricsOverride');
+  engine.setSettings({ language: 'en' });
+  await until(() => page('document.documentElement.lang === "en"'), 'English');
+});
+
 // Where a piece of text stands on the screen.
 const place = (sel, text) => page(`(() => {
   for (const e of document.querySelectorAll(${JSON.stringify(sel)})) {
@@ -305,6 +417,7 @@ test('in Arabic: the code, the address and the folder stand beside their labels'
   }
   assert.ok((await place('main .card', 'الحفظ في')).left >= (await place('main .card', path.basename(engine.settings.downloadDir))).right, 'first the label, then the folder');
   engine.ls.messages.unshift({ id: 'm', from: 'Tablet', text: 'Hi', time: new Date(2026, 0, 1, 9).getTime() });
+  engine.change();
   await click('[data-act="nav"][data-view="receive"]');
   await until(async () => /Tablet · .*ص/.test(await shows('main .list')), 'the time in Arabic');
   engine.setSettings({ language: 'en' });

@@ -1,14 +1,14 @@
 {
   "name": "localflow",
   "productName": "LocalFlow",
-  "version": "1.4.6",
+  "version": "1.5.0",
   "description": "Your Files. Your Devices. No Internet.",
   "author": "LocalFlow",
   "license": "MIT",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js && node test/diagnostics.test.js && node test/peer.test.js && electron test/window.test.js",
+    "test": "node test/i18n.test.js && node test/localsend.test.js && node test/share.test.js && node test/transfer.test.js && node test/diagnostics.test.js && node test/peer.test.js && electron test/window.test.js",
     "dist": "electron-builder --win nsis --x64",
     "dist:store": "electron-builder --win appx --x64 -c.toolsets.winCodeSign=1.1.0"
   },
@@ -57,7 +57,13 @@
       "backgroundColor": "transparent",
       "languages": [
         "en-US",
-        "ar"
+        "ar",
+        "es",
+        "fr",
+        "de",
+        "it",
+        "ja",
+        "ko"
       ],
       "customManifestPath": "appxmanifest.xml",
       "minVersion": "10.0.19041.0",

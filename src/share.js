@@ -145,6 +145,17 @@ class Share {
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+const TEXTS = {
+  en: { sub: 'is sharing these files with you via LocalFlow', wait: 'Waiting for the sender to accept…', pin: 'Enter the PIN', go: 'Continue', bad: 'Wrong PIN', no: 'The sender declined.', gone: 'This link has expired.', dl: 'Download', all: 'Download all', err: 'Connection failed. Refresh the page.' },
+  ar: { sub: 'يشارك هذه الملفات معك عبر LocalFlow', wait: 'بانتظار موافقة المرسل…', pin: 'أدخل الرمز (PIN)', go: 'متابعة', bad: 'الرمز غير صحيح', no: 'رفض المرسل الطلب.', gone: 'انتهت صلاحية هذا الرابط.', dl: 'تنزيل', all: 'تنزيل الكل', err: 'تعذّر الاتصال. حدّث الصفحة.' },
+  es: { sub: 'comparte estos archivos contigo a través de LocalFlow', wait: 'Esperando a que la otra persona acepte…', pin: 'Introduce el PIN', go: 'Continuar', bad: 'PIN incorrecto', no: 'La otra persona rechazó la solicitud.', gone: 'Este enlace ya no es válido.', dl: 'Descargar', all: 'Descargar todo', err: 'Error de conexión. Actualiza la página.' },
+  fr: { sub: 'partage ces fichiers avec vous via LocalFlow', wait: 'En attente de l’accord de l’expéditeur…', pin: 'Saisissez le code PIN', go: 'Continuer', bad: 'Code PIN incorrect', no: 'L’expéditeur a refusé.', gone: 'Ce lien a expiré.', dl: 'Télécharger', all: 'Tout télécharger', err: 'Échec de la connexion. Actualisez la page.' },
+  de: { sub: 'teilt diese Dateien über LocalFlow mit dir', wait: 'Wartet auf die Zustimmung des Absenders…', pin: 'PIN eingeben', go: 'Weiter', bad: 'Falsche PIN', no: 'Der Absender hat abgelehnt.', gone: 'Dieser Link ist abgelaufen.', dl: 'Herunterladen', all: 'Alle herunterladen', err: 'Verbindung fehlgeschlagen. Lade die Seite neu.' },
+  it: { sub: 'condivide questi file con te tramite LocalFlow', wait: 'In attesa che il mittente accetti…', pin: 'Inserisci il PIN', go: 'Continua', bad: 'PIN errato', no: 'Il mittente ha rifiutato.', gone: 'Questo link è scaduto.', dl: 'Scarica', all: 'Scarica tutto', err: 'Connessione non riuscita. Ricarica la pagina.' },
+  ja: { sub: 'LocalFlow でファイルを共有しています', wait: '送信者の承認を待っています…', pin: 'PIN を入力してください', go: '続ける', bad: 'PIN が違います', no: '送信者が拒否しました。', gone: 'このリンクは期限切れです。', dl: 'ダウンロード', all: 'すべてダウンロード', err: '接続できませんでした。ページを再読み込みしてください。' },
+  ko: { sub: 'LocalFlow로 이 파일을 공유하고 있습니다', wait: '보낸 사람의 승인을 기다리는 중…', pin: 'PIN을 입력하세요', go: '계속', bad: 'PIN이 올바르지 않습니다', no: '보낸 사람이 거절했습니다.', gone: '만료된 링크입니다.', dl: '다운로드', all: '모두 다운로드', err: '연결하지 못했습니다. 페이지를 새로 고치세요.' },
+};
+
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LocalFlow</title><style>
 body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#0b1226;color:#e8ecf6;margin:0;padding:24px}
@@ -157,12 +168,11 @@ input{background:#0b1226;color:#e8ecf6;border:1px solid #2c3760;border-radius:10
 .err{color:#ff8a8a}</style></head><body><main>
 <h1>__NAME__</h1><div class="muted" id="sub"></div><div class="card" id="box"></div></main>
 <script>
-const ar=(navigator.language||'').toLowerCase().startsWith('ar');document.documentElement.dir=ar?'rtl':'ltr';document.documentElement.lang=ar?'ar':'en';
-const T=ar?{sub:'يشارك هذه الملفات معك عبر LocalFlow',wait:'بانتظار موافقة المرسل…',pin:'أدخل الرمز (PIN)',go:'متابعة',bad:'الرمز غير صحيح',no:'رفض المرسل الطلب.',gone:'انتهت صلاحية هذا الرابط.',dl:'تنزيل',all:'تنزيل الكل',err:'تعذّر الاتصال. حدّث الصفحة.'}
-:{sub:'is sharing these files with you via LocalFlow',wait:'Waiting for the sender to accept…',pin:'Enter the PIN',go:'Continue',bad:'Wrong PIN',no:'The sender declined.',gone:'This link has expired.',dl:'Download',all:'Download all',err:'Connection failed. Refresh the page.'};
+const TEXTS=${JSON.stringify(TEXTS)},lang=(l=>TEXTS[l]?l:'en')((navigator.language||'en').split('-')[0].toLowerCase()),T=TEXTS[lang];
+document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
 const box=document.getElementById('box');document.getElementById('sub').textContent=T.sub;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const size=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
+const size=b=>{let s=b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';if(/^(fr|de|it)$/.test(lang))s=s.replace('.',',');if(lang==='fr')s=s.replace('B','o');return '\\u2066'+s+'\\u2069';};
 async function go(pin){box.innerHTML='<div class="muted">'+T.wait+'</div>';
  let r;try{r=await fetch('prepare'+(pin?'?pin='+encodeURIComponent(pin):''),{method:'POST'});}catch(e){box.innerHTML='<div class="err">'+T.err+'</div>';return;}
  if(r.status===401){box.innerHTML='<div>'+T.pin+'</div><div style="margin-top:10px;display:flex;gap:8px"><input id="p" type="password" autocomplete="off"><button id="g">'+T.go+'</button></div>'+(pin?'<div class="err" style="margin-top:8px">'+T.bad+'</div>':'');

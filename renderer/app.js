@@ -68,13 +68,17 @@
     const u = ['B', 'KB', 'MB', 'GB', 'TB'];
     let i = 0;
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-    return `⁦${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}${suffix}⁩`;
+    let s = `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}`;
+    if (/^(fr|de|it)$/.test(lang)) s = s.replace('.', ',');
+    if (lang === 'fr') s = s.replace('B', 'o');
+    return `⁦${s}${suffix}⁩`;
   }
   function fmtDur(sec) {
     sec = Math.round(sec);
-    if (sec < 60) return `⁦${sec}s⁩`;
-    if (sec < 3600) return `⁦${Math.floor(sec / 60)}m ${sec % 60}s⁩`;
-    return `⁦${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m⁩`;
+    const d = sec < 60 ? { seconds: sec } : sec < 3600 ? { minutes: Math.floor(sec / 60), seconds: sec % 60 } : { hours: Math.floor(sec / 3600), minutes: Math.floor((sec % 3600) / 60) };
+    // English and Arabic keep "1m 35s"; the other languages write their own units ("1분 35초", "1 Min., 35 Sek.")
+    const s = lang === 'en' || lang === 'ar' ? Object.entries(d).map(([unit, n]) => n + unit[0]).join(' ') : new Intl.DurationFormat(lang, { style: 'short', secondsDisplay: sec < 60 ? 'always' : 'auto' }).format(d); // 'always': 0 seconds reads "0 s", not nothing
+    return `⁦${s}⁩`;
   }
   function ago(ts) {
     if (!ts) return t('dev.never');
@@ -372,7 +376,7 @@
         <div class="row wrap">
           <input type="text" id="m-ip" placeholder="${t('dev.ip')}" aria-label="${esc(t('dev.ip'))}" style="width:160px" inputmode="decimal">
           <input type="number" id="m-port" value="${S.port}" style="width:90px" aria-label="${t('dev.port')}">
-          <input type="text" id="m-code" placeholder="${t('home.code')}" aria-label="${esc(t('home.code'))}" style="width:120px" maxlength="6" inputmode="numeric">
+          <input type="text" id="m-code" placeholder="${t('home.code')}" aria-label="${esc(t('home.code'))}" style="width:165px" maxlength="6" inputmode="numeric">
           <button class="btn primary" data-act="manual-connect" ${busy.manual ? 'disabled' : ''}>${icon('wifi')}${busy.manual ? t('dev.pairing') : t('dev.connect')}</button>
         </div>`;
     }
@@ -434,7 +438,7 @@
           <div class="card"><h2>${t('dev.nearby')}</h2>
             ${nearby.length ? nearby.map((p) => `<div class="item"><div class="avatar">${icon('laptop')}</div>
               <div class="grow"><div class="title ellipsis">${esc(p.name)}</div><div class="muted small mono">${esc(p.address)}:${p.port}</div></div>
-              <input type="text" id="code-${p.id}" placeholder="${t('home.code')}" maxlength="6" style="width:96px" inputmode="numeric" aria-label="${t('dev.codeLabel')}">
+              <input type="text" id="code-${p.id}" placeholder="${t('home.code')}" maxlength="6" style="width:165px" inputmode="numeric" aria-label="${t('dev.codeLabel')}">
               <button class="btn sm primary" data-act="pair-peer" data-id="${p.id}" ${busy['p' + p.id] ? 'disabled' : ''}>${busy['p' + p.id] ? '…' : t('dev.pair')}</button></div>`).join('')
               : `<div class="muted small">${t('dev.nearbyEmpty')}</div>`}
           </div>
@@ -489,7 +493,7 @@
           <div class="field"><div>${t('set.saveHistory')}</div>${sw('saveHistory', s.saveHistory, t('set.saveHistory'))}</div>
         </div>
         <div class="card"><h2>${t('set.appearance')}</h2>
-          <div class="field"><div>${t('set.language')}</div>${sel('language', s.language, t('set.language'), [['auto', t('set.lang.auto')], ['ar', 'العربية'], ['en', 'English']])}</div>
+          <div class="field"><div>${t('set.language')}</div>${sel('language', s.language, t('set.language'), [['auto', t('set.lang.auto')], ...Object.entries(window.I18N).map(([l, texts]) => [l, texts['lang.name']])])}</div>
           <div class="field"><div>${t('set.theme')}</div>${sel('theme', s.theme, t('set.theme'), [['system', t('set.theme.system')], ['light', t('set.theme.light')], ['dark', t('set.theme.dark')]])}</div>
         </div>
         <div class="card"><h2>${t('set.security')}</h2>
@@ -817,7 +821,7 @@
   // ---------- render ----------
   function applyPrefs() {
     const s = S.settings;
-    lang = s.language === 'auto' ? (String(S.systemLocale).toLowerCase().startsWith('ar') ? 'ar' : 'en') : s.language;
+    lang = S.lang;
     const h = document.documentElement;
     h.dataset.theme = s.theme;
     h.lang = lang;
@@ -829,7 +833,7 @@
     const live = S.transfers.filter(isLive).length;
     const badge = (n) => (n ? `<span class="badge">${n}</span>` : '');
     return `<aside class="sidebar">
-        <div class="brand"><div class="brand-mark">${icon('logo')}</div><div><b>LocalFlow</b><small>${t('home.network')}: ${S.addresses.length ? 'Wi-Fi / LAN' : '—'}</small></div></div>
+        <div class="brand"><div class="brand-mark">${icon('logo')}</div><div><b>LocalFlow</b><small>${t('home.network')}${lang === 'fr' ? '\u00a0' : ''}: ${S.addresses.length ? 'Wi-Fi / LAN' : '—'}</small></div></div>
         ${NAV.map(([k, ic]) => `<button class="nav ${k === view ? 'active' : ''}" data-act="nav" data-view="${k}">${icon(ic)}<span>${t('nav.' + k)}</span>${k === 'transfers' ? badge(live) : k === 'receive' ? badge(S.offers.length) : k === 'chat' ? badge(unreadTotal() - (view === 'chat' && document.hasFocus() && S.chatUnread[chatDevice] || 0)) : ''}</button>`).join('')}
         <div class="spacer"></div><div class="foot">${esc(S.settings.deviceName)}<br>v${S.version}</div>
       </aside>`;

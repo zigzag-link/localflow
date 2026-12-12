@@ -21,7 +21,8 @@ It works with an iPhone through the browser (no app to install), with other comp
   - Receive PIN, quick save (favorites only or everyone), favorites, SHA-256 checksums.
   - Partial accept: tick which files to receive.
 - **Share via link:** create a link and QR code for selected files; any browser on the network can download them. Optional PIN, and you approve each browser.
-- Resume for interrupted transfers, transfer history, Arabic and English interface, light and dark themes, network and firewall diagnostics.
+- **8 languages,** in the app and on the phone page: English, Arabic, Spanish, French, German, Italian, Japanese and Korean.
+- Resume for interrupted transfers, transfer history, light and dark themes, network and firewall diagnostics.
 
 ## Security model
 
@@ -64,6 +65,8 @@ Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast o
 | `src/updater.js` | Update checks (GitHub Releases by default) |
 | `renderer/` | Desktop UI (`app.js`, translations in `i18n.js`) |
 | `phone/` | The page served to the iPhone |
+| `site/` | Texts of the web page in 8 languages; `node site/build.js` writes the page to `docs/` |
+| `docs/` | The web page as built, with its style and pictures |
 | `test/` | Tests (`node test/<name>.test.js`; the window: `npx electron test/window.test.js`) |
 
 ## License
@@ -80,6 +83,7 @@ Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast o
 - **بين الحواسيب:** تتعرّف حواسيب LocalFlow على بعضها وتقترن برمز من 6 أرقام.
 - **متوافق مع LocalSend:** إرسال واستقبال الملفات والمجلدات والرسائل مع أي جهاز عليه LocalSend، مع رمز PIN، والحفظ السريع، والمفضلة، وبصمة التحقق، واختيار الملفات قبل القبول.
 - **المشاركة عبر رابط:** رابط ورمز QR لتنزيل ملفات محددة من أي متصفح على الشبكة، بموافقتك على كل متصفح.
+- **8 لغات** في البرنامج وصفحة الهاتف: العربية والإنجليزية والإسبانية والفرنسية والألمانية والإيطالية واليابانية والكورية.
 
 **التثبيت:** نزّل ملف `LocalFlow-Setup-<version>.exe` من صفحة Releases وشغّله. إذا ظهر تحذير ويندوز اضغط **More info** ثم **Run anyway**، واسمح للبرنامج بالشبكات الخاصة عند أول تشغيل.
 

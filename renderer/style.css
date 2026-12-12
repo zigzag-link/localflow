@@ -248,3 +248,7 @@ body:lang(ar) { line-height: 1.7; }
 h1:lang(ar), .updcard-title:lang(ar) { letter-spacing: 0; }
 h1:lang(ar), h2:lang(ar), h3:lang(ar) { line-height: 1.4; }
 .btn:lang(ar), .nav:lang(ar), .tab:lang(ar), .chip:lang(ar) { line-height: 1.5; }
+
+/* Korean and Japanese: a line ends after a word, not in the middle of one */
+body:lang(ko) { word-break: keep-all; }
+body:lang(ja) { word-break: auto-phrase; }

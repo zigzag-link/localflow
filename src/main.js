@@ -6,6 +6,7 @@ const QRCode = require('qrcode');
 const { Engine, expandPaths } = require('./engine');
 const diagnostics = require('./diagnostics');
 const { Updater, normalizeUpdateUrl } = require('./updater');
+const I18N = require('../renderer/i18n');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -29,7 +30,8 @@ async function refreshHealth() {
 }
 
 const ICON = path.join(__dirname, '..', 'build', 'icon.png');
-const isArabic = () => engine.settings.language === 'ar' || (engine.settings.language === 'auto' && app.getLocale().startsWith('ar'));
+const language = () => { const l = engine.settings.language === 'auto' ? app.getLocale().split('-')[0] : engine.settings.language; return I18N[l] ? l : 'en'; };
+const t = (key, v = {}) => Object.entries(v).reduce((s, [a, b]) => s.replace(`{${a}}`, () => b), I18N[language()][key]);
 
 function showWindow() {
   if (!win) createWindow();
@@ -98,7 +100,7 @@ async function buildState() {
   snap.health = health;
   snap.store = STORE;
   snap.update = updater ? { ...updater.state, url: updater.url } : null;
-  snap.systemLocale = app.getLocale();
+  snap.lang = language();
   snap.systemDark = nativeTheme.shouldUseDarkColors;
   return snap;
 }
@@ -242,12 +244,11 @@ function createTray() {
 }
 
 function setTrayMenu() {
-  const ar = isArabic();
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: ar ? 'فتح LocalFlow' : 'Open LocalFlow', click: showWindow },
-    { label: ar ? 'فتح مجلد التنزيلات' : 'Open downloads folder', click: () => shell.openPath(engine.settings.downloadDir) },
+    { label: t('main.open'), click: showWindow },
+    { label: t('main.downloads'), click: () => shell.openPath(engine.settings.downloadDir) },
     { type: 'separator' },
-    { label: ar ? 'خروج' : 'Quit', click: () => { quitting = true; app.quit(); } },
+    { label: t('main.quit'), click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
@@ -286,14 +287,14 @@ app.whenReady().then(async () => {
     updater = new Updater({ version: require('../package.json').version, getSettings: () => engine.settings, isPackaged: app.isPackaged });
     try { updater.configure(engine.settings.updateUrl); } catch { engine.settings.updateUrl = ''; }
     updater.on('change', () => engine.change());
-    const updNote = (en, ar) => {
+    const updNote = (body) => {
       if (!engine.settings.notifications || !Notification.isSupported()) return;
-      const n = new Notification({ title: 'LocalFlow', body: isArabic() ? ar : en, icon: ICON });
+      const n = new Notification({ title: 'LocalFlow', body, icon: ICON });
       n.on('click', () => openView('home'));
       n.show();
     };
-    updater.on('available', (info) => updNote(`Version ${info.version} is available. Downloading it now…`, `يتوفر الإصدار ${info.version}. جارٍ تنزيله الآن…`));
-    updater.on('downloaded', (info) => updNote(`Version ${info.version} is ready. Open LocalFlow and click "Restart and install".`, `الإصدار ${info.version} جاهز. افتح LocalFlow واضغط "إعادة التشغيل والتثبيت".`));
+    updater.on('available', (info) => updNote(t('main.updFound', { v: info.version })));
+    updater.on('downloaded', (info) => updNote(t('main.updReady', { v: info.version })));
     updater.startAuto();
   }
   refreshHealth();
@@ -302,7 +303,7 @@ app.whenReady().then(async () => {
   engine.on('attention', (ev) => {
     if (ev.type === 'pair' && engine.settings.notifications && Notification.isSupported()) {
       const { name } = ev.request;
-      const n = new Notification({ title: 'LocalFlow', body: isArabic() ? `${name} يريد الاتصال بهذا الكمبيوتر` : `${name} wants to connect to this computer`, icon: ICON });
+      const n = new Notification({ title: 'LocalFlow', body: t('main.pair', { name }), icon: ICON });
       n.on('click', showWindow);
       n.show();
     }
@@ -341,15 +342,14 @@ app.whenReady().then(async () => {
   function reportFinished() {
     const { done, failed } = finished;
     finished.done = []; finished.failed = [];
-    const ar = isArabic();
     if (done.length === 1) toast('success', `${done[0].direction === 'in' ? '↓' : '↑'} ${done[0].name}`);
-    else if (done.length) toast('success', ar ? `تم نقل ${done.length} ملف` : `${done.length} files transferred`);
+    else if (done.length) toast('success', t('main.moved', { n: done.length }));
     if (failed.length === 1) toast('error', `${failed[0].name}: `, { error: failed[0].error });
-    else if (failed.length) toast('error', ar ? `فشل نقل ${failed.length} ملف: ` : `${failed.length} files failed: `, { error: failed[0].error });
-    const got = done.filter((t) => t.direction === 'in');
+    else if (failed.length) toast('error', t('main.failed', { n: failed.length }), { error: failed[0].error });
+    const got = done.filter((x) => x.direction === 'in');
     if (got.length && engine.settings.notifications && Notification.isSupported() && !(win && win.isFocused())) {
       const last = got[got.length - 1];
-      const n = new Notification({ title: 'LocalFlow', body: got.length === 1 ? last.name : (ar ? `وصل ${got.length} ملف` : `${got.length} files received`), icon: ICON });
+      const n = new Notification({ title: 'LocalFlow', body: got.length === 1 ? last.name : t('main.got', { n: got.length }), icon: ICON });
       n.on('click', () => shell.showItemInFolder(last.savedPath || engine.settings.downloadDir));
       n.show();
     }

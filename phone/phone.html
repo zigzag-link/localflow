@@ -18,6 +18,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);padding-top:env(safe-area-inset-top)}
+body:lang(ko){word-break:keep-all}body:lang(ja){word-break:auto-phrase}
 button,input{font:inherit;color:inherit}
 .app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px calc(86px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:12px;padding:18px 2px 14px}
@@ -46,7 +47,7 @@ input.code{text-align:center;font-size:30px;letter-spacing:8px;font-weight:700;d
 .empty{text-align:center;color:var(--muted);padding:26px 8px}
 .note{background:var(--surface2);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--muted);margin-bottom:12px}
 nav{position:fixed;inset-inline:0;bottom:0;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--border);display:flex;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px;justify-content:center}
-nav button{flex:1;max-width:180px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:14px;color:var(--muted);font-size:12px;font-weight:600}
+nav button{flex:1;max-width:180px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:14px;color:var(--muted);font-size:12px;font-weight:600}
 nav button.on{color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
 #toasts{position:fixed;inset-inline:16px;top:calc(env(safe-area-inset-top) + 10px);display:flex;flex-direction:column;gap:8px;z-index:9;pointer-events:none}
 .toast{background:var(--text);color:var(--bg);padding:12px 16px;border-radius:14px;box-shadow:var(--shadow);animation:rise .25s ease;text-align:center}
@@ -146,8 +147,134 @@ const L = {
     save: 'حفظ', preparing: 'جارٍ التجهيز… {n}%', saved: 'تم الحفظ', saving: 'جارٍ الحفظ…', imgHint: 'نصيحة: اضغط مطولًا على الصورة واختر «إضافة إلى الصور». أو اضغط حفظ.', closeLabel: 'إغلاق',
     reconnecting: 'جارٍ إعادة الاتصال…', installTitle: 'أضف LocalFlow إلى الشاشة الرئيسية', installBody: 'اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية». أول مرة تفتحه من الأيقونة اكتب الرمز المكوّن من 6 أرقام الظاهر على الكمبيوتر. يظل يعمل ما دام الكمبيوتر محتفظًا بنفس عنوان Wi-Fi.', dismiss: 'فهمت',
   },
+  es: {
+    connectTitle: 'Conéctate a tu computadora', connectSub: 'Introduce el código de 6 dígitos que aparece en LocalFlow en tu computadora, o escanea su código QR con la Cámara.',
+    yourName: 'Nombre de este iPhone', code: 'Código de vinculación', connect: 'Conectar', waiting: 'Esperando la aprobación en la computadora…',
+    denied: 'La computadora rechazó la conexión.', expired: 'La solicitud caducó. Inténtalo de nuevo.', wrongCode: 'Código incorrecto o caducado.', tooMany: 'Demasiados intentos. Espera un minuto.',
+    unreachable: 'No se puede acceder a la computadora. Comprueba que los dos estén en la misma red Wi-Fi y que LocalFlow esté abierto.',
+    send: 'Enviar', receive: 'Recibir', about: 'Conexión', online: 'Conectado', offline: 'Sin conexión',
+    pickMedia: 'Elegir fotos y videos', pickFiles: 'Elegir archivos', pickFolder: 'Elegir una carpeta', emptyFolder: 'Esa carpeta no tiene archivos.', sendN: 'Enviar ({n})', clear: 'Vaciar',
+    sending: 'Enviando…', stop: 'Detener', stopped: 'Envío detenido.', addedNext: 'Agregado. Se enviará después de los archivos actuales.', waitApprove: 'Aprueba la transferencia en tu computadora…', declined: 'La computadora rechazó los archivos.',
+    done: 'Enviado', failed: 'Falló', retry: 'Reintentar', allDone: 'Se enviaron todos los archivos', someFailed: 'Archivos no enviados: {n}',
+    nothingToSend: 'Elige fotos, videos o archivos para enviarlos a la computadora.', keepOpen: 'Mantén esta página abierta y la pantalla encendida hasta que termine.',
+    progress: 'Enviados: {done} de {total}', progressRate: 'Enviados: {done} de {total} · {speed}/s · quedan {left}', mins: '{n} min', secs: '{n} s',
+    receiveTitle: 'De tu computadora', receiveEmpty: 'No hay archivos en espera. En la computadora, abre Enviar y elige este iPhone.',
+    download: 'Descargar', view: 'Ver / Guardar en Fotos', viewHint: 'Consejo: toca un archivo para abrirlo aquí, luego toca Guardar y elige si va a Fotos o a Archivos. Así no sales de la app.',
+    saveAll: 'Guardar los {n} en un solo ZIP', saveAllHint: 'Va a la app Archivos. Tócalo allí para descomprimirlo y abre la carpeta. Para pasar las fotos a Fotos, selecciónalas todas, toca Compartir y guárdalas.', saveAllStarted: 'Descarga iniciada. Mantén la pantalla encendida hasta que termine.',
+    connectedTo: 'Conectado a {name}', disconnect: 'Desconectar este iPhone', disconnected: 'Desconectado',
+    noSpace: 'No hay espacio suficiente en la computadora.', pcOffline: 'Conexión perdida.', pcCanceled: 'Cancelado en la computadora.',
+    chat: 'Chat', chatEmpty: 'Envía un mensaje, una foto o un archivo a tu computadora. Lo que recibas aparecerá aquí.', chatPlaceholder: 'Mensaje', copy: 'Copiar', copied: 'Copiado', newMsg: 'Mensaje nuevo', camera: 'Cámara', photos: 'Fotos', files: 'Archivos', open: 'Abrir',
+    helpTitle: 'Cómo funciona', help1: 'Enviar: elige fotos o archivos y toca Enviar. Si la computadora lo pide, aprueba ahí la transferencia.', help2: 'Chat: escribe un mensaje, toma una foto o adjunta un archivo. Aparece en la computadora al instante.', help3: 'Recibir: los archivos que te envía la computadora esperan aquí. Toca Guardar para abrir uno y luego Guardar otra vez. O mantén presionada una foto y guárdala en Fotos.', help4: '¿No se conecta? Comprueba que los dos estén en la misma red Wi-Fi y que LocalFlow esté abierto en la computadora.',
+    save: 'Guardar', preparing: 'Preparando… {n}%', saved: 'Guardado', saving: 'Guardando…', imgHint: 'Consejo: mantén presionada la imagen para guardarla en Fotos. O toca Guardar.', closeLabel: 'Cerrar',
+    reconnecting: 'Reconectando…', installTitle: 'Agrega LocalFlow a tu pantalla de inicio', installBody: 'Toca Compartir y luego «Añadir a pantalla de inicio» («Agregar a Inicio» en Latinoamérica). La primera vez que lo abras desde el icono, escribe el código de 6 dígitos que aparece en la computadora. Sigue funcionando mientras la computadora conserve la misma dirección Wi-Fi.', dismiss: 'Entendido',
+  },
+  fr: {
+    connectTitle: 'Connectez-vous à votre ordinateur', connectSub: 'Saisissez le code à 6 chiffres affiché dans LocalFlow sur votre ordinateur, ou scannez son code QR avec l’appareil photo.',
+    yourName: 'Nom de cet iPhone', code: 'Code d’association', connect: 'Se connecter', waiting: 'En attente de l’approbation sur l’ordinateur…',
+    denied: 'L’ordinateur a refusé la connexion.', expired: 'La demande a expiré. Réessayez.', wrongCode: 'Code incorrect ou expiré.', tooMany: 'Trop de tentatives. Attendez une minute.',
+    unreachable: 'Impossible de joindre l’ordinateur. Vérifiez que les deux appareils sont sur le même Wi-Fi et que LocalFlow est ouvert.',
+    send: 'Envoyer', receive: 'Recevoir', about: 'Connexion', online: 'Connecté', offline: 'Hors ligne',
+    pickMedia: 'Choisir des photos et vidéos', pickFiles: 'Choisir des fichiers', pickFolder: 'Choisir un dossier', emptyFolder: 'Ce dossier ne contient aucun fichier.', sendN: 'Envoyer ({n})', clear: 'Vider',
+    sending: 'Envoi…', stop: 'Arrêter', stopped: 'Envoi arrêté.', addedNext: 'C’est ajouté. L’envoi commencera après les fichiers en cours.', waitApprove: 'Approuvez le transfert sur votre ordinateur…', declined: 'L’ordinateur a refusé les fichiers.',
+    done: 'Envoyé', failed: 'Échec', retry: 'Réessayer', allDone: 'Tous les fichiers ont été envoyés', someFailed: 'Fichiers non envoyés : {n}',
+    nothingToSend: 'Choisissez des photos, des vidéos ou des fichiers à envoyer à l’ordinateur.', keepOpen: 'Gardez cette page ouverte et l’écran allumé jusqu’à la fin.',
+    progress: 'Envoyés : {done} sur {total}', progressRate: 'Envoyés : {done} sur {total} · {speed}/s · encore {left}', mins: '{n} min', secs: '{n} s',
+    receiveTitle: 'Depuis votre ordinateur', receiveEmpty: 'Aucun fichier en attente. Sur l’ordinateur, ouvrez Envoyer et choisissez cet iPhone.',
+    download: 'Télécharger', view: 'Voir / Enregistrer dans Photos', viewHint: 'Astuce : touchez un fichier pour l’ouvrir ici, puis touchez Enregistrer et choisissez de le garder dans Photos ou dans Fichiers. Vous ne quittez pas l’app.',
+    saveAll: 'Enregistrer les {n} dans un seul ZIP', saveAllHint: 'Il va dans l’app Fichiers. Touchez-le pour le décompresser et ouvrez le dossier. Pour mettre les photos dans Photos, sélectionnez-les toutes, touchez Partager et enregistrez-les.', saveAllStarted: 'Téléchargement commencé. Gardez l’écran allumé jusqu’à la fin.',
+    connectedTo: 'Connecté à {name}', disconnect: 'Déconnecter cet iPhone', disconnected: 'Déconnecté',
+    noSpace: 'Espace insuffisant sur l’ordinateur.', pcOffline: 'Connexion perdue.', pcCanceled: 'Annulé sur l’ordinateur.',
+    chat: 'Discussion', chatEmpty: 'Envoyez un message, une photo ou un fichier à votre ordinateur. Ce qu’il vous envoie apparaît ici.', chatPlaceholder: 'Message', copy: 'Copier', copied: 'Copié', newMsg: 'Nouveau message', camera: 'Appareil photo', photos: 'Photos', files: 'Fichiers', open: 'Ouvrir',
+    helpTitle: 'Comment ça marche', help1: 'Envoyer : choisissez des photos ou des fichiers et touchez Envoyer. Approuvez sur l’ordinateur s’il le demande.', help2: 'Discussion : écrivez un message, prenez une photo ou joignez un fichier. Il apparaît aussitôt sur l’ordinateur.', help3: 'Recevoir : les fichiers envoyés par l’ordinateur attendent ici. Touchez Enregistrer pour en ouvrir un, puis encore Enregistrer. Ou gardez le doigt sur une photo et enregistrez-la dans Photos.', help4: 'Connexion impossible ? Vérifiez que les deux appareils sont sur le même Wi-Fi et que LocalFlow est ouvert sur l’ordinateur.',
+    save: 'Enregistrer', preparing: 'Préparation… {n} %', saved: 'Enregistré', saving: 'Enregistrement…', imgHint: 'Astuce : gardez le doigt sur l’image pour l’enregistrer dans Photos. Ou touchez Enregistrer.', closeLabel: 'Fermer',
+    reconnecting: 'Reconnexion…', installTitle: 'Ajoutez LocalFlow à votre écran d’accueil', installBody: 'Touchez Partager, puis « Sur l’écran d’accueil ». La première fois que vous l’ouvrez depuis l’icône, saisissez le code à 6 chiffres affiché sur l’ordinateur. Cela fonctionne tant que l’ordinateur garde la même adresse Wi-Fi.', dismiss: 'Compris',
+  },
+  de: {
+    connectTitle: 'Mit deinem Computer verbinden', connectSub: 'Gib den 6-stelligen Code ein, der in LocalFlow auf deinem Computer steht, oder scanne den QR-Code mit der Kamera.',
+    yourName: 'Name dieses iPhone', code: 'Kopplungscode', connect: 'Verbinden', waiting: 'Wartet auf die Bestätigung am Computer…',
+    denied: 'Der Computer hat die Verbindung abgelehnt.', expired: 'Die Anfrage ist abgelaufen. Versuche es noch einmal.', wrongCode: 'Falscher oder abgelaufener Code.', tooMany: 'Zu viele Versuche. Warte eine Minute.',
+    unreachable: 'Der Computer ist nicht erreichbar. Prüfe, ob beide Geräte im selben WLAN sind und LocalFlow geöffnet ist.',
+    send: 'Senden', receive: 'Empfangen', about: 'Verbindung', online: 'Verbunden', offline: 'Offline',
+    pickMedia: 'Fotos und Videos auswählen', pickFiles: 'Dateien auswählen', pickFolder: 'Ordner auswählen', emptyFolder: 'Dieser Ordner enthält keine Dateien.', sendN: 'Senden ({n})', clear: 'Leeren',
+    sending: 'Wird gesendet…', stop: 'Stoppen', stopped: 'Senden gestoppt.', addedNext: 'Hinzugefügt. Wird nach den aktuellen Dateien gesendet.', waitApprove: 'Bestätige die Übertragung an deinem Computer…', declined: 'Der Computer hat die Dateien abgelehnt.',
+    done: 'Gesendet', failed: 'Fehlgeschlagen', retry: 'Wiederholen', allDone: 'Alle Dateien wurden gesendet', someFailed: 'Nicht gesendete Dateien: {n}',
+    nothingToSend: 'Wähle Fotos, Videos oder Dateien aus, um sie an den Computer zu senden.', keepOpen: 'Lass diese Seite geöffnet und den Bildschirm an, bis alles fertig ist.',
+    progress: '{done} von {total} gesendet', progressRate: '{done} von {total} gesendet · {speed}/s · noch {left}', mins: '{n} Min.', secs: '{n} Sek.',
+    receiveTitle: 'Von deinem Computer', receiveEmpty: 'Es warten keine Dateien. Öffne am Computer „Senden“ und wähle dieses iPhone.',
+    download: 'Laden', view: 'Ansehen / In Fotos sichern', viewHint: 'Tipp: Tippe auf eine Datei, um sie hier zu öffnen. Tippe dann auf „Sichern“ und wähle, ob sie in „Fotos“ oder in „Dateien“ landet. Du bleibst in der App.',
+    saveAll: 'Alle {n} in einer ZIP-Datei sichern', saveAllHint: 'Die ZIP-Datei landet in der App „Dateien“. Tippe sie dort an, um sie zu entpacken, und öffne den Ordner. Um die Fotos in die App „Fotos“ zu übernehmen, wähle alle aus, tippe auf „Teilen“ und sichere sie.', saveAllStarted: 'Download gestartet. Lass den Bildschirm an, bis alles fertig ist.',
+    connectedTo: 'Verbunden mit {name}', disconnect: 'Dieses iPhone trennen', disconnected: 'Getrennt',
+    noSpace: 'Auf dem Computer ist nicht genug Speicherplatz.', pcOffline: 'Verbindung unterbrochen.', pcCanceled: 'Am Computer abgebrochen.',
+    chat: 'Chat', chatEmpty: 'Sende eine Nachricht, ein Foto oder eine Datei an deinen Computer. Was er dir sendet, erscheint hier.', chatPlaceholder: 'Nachricht', copy: 'Kopieren', copied: 'Kopiert', newMsg: 'Neue Nachricht', camera: 'Kamera', photos: 'Fotos', files: 'Dateien', open: 'Öffnen',
+    helpTitle: 'So funktioniert es', help1: 'Senden: Wähle Fotos oder Dateien und tippe auf Senden. Bestätige am Computer, falls er fragt.', help2: 'Chat: Schreib eine Nachricht, mach ein Foto oder hänge eine Datei an. Sie erscheint sofort am Computer.', help3: 'Empfangen: Dateien, die der Computer dir sendet, warten hier. Tippe auf Sichern, um eine zu öffnen, und dann noch einmal auf Sichern. Oder halte ein Foto gedrückt und sichere es in der App Fotos.', help4: 'Keine Verbindung? Prüfe, ob beide Geräte im selben WLAN sind und LocalFlow auf dem Computer geöffnet ist.',
+    save: 'Sichern', preparing: 'Wird vorbereitet… {n} %', saved: 'Gesichert', saving: 'Wird gesichert…', imgHint: 'Tipp: Halte das Bild gedrückt, um es in der App Fotos zu sichern. Oder tippe auf Sichern.', closeLabel: 'Schließen',
+    reconnecting: 'Verbindung wird wiederhergestellt…', installTitle: 'LocalFlow auf den Home-Bildschirm legen', installBody: 'Tippe auf „Teilen“ und dann auf „Zu Home-Bildschirm hinzufügen“. Wenn du LocalFlow zum ersten Mal über das Symbol öffnest, gib den 6-stelligen Code ein, der auf dem Computer angezeigt wird. Es funktioniert, solange der Computer dieselbe IP-Adresse behält.', dismiss: 'Verstanden',
+  },
+  it: {
+    connectTitle: 'Connettiti al computer', connectSub: 'Inserisci il codice di 6 cifre mostrato in LocalFlow sul computer, oppure scansiona il suo codice QR con la fotocamera.',
+    yourName: 'Nome di questo iPhone', code: 'Codice di associazione', connect: 'Connetti', waiting: 'In attesa dell’approvazione sul computer…',
+    denied: 'Il computer ha rifiutato la connessione.', expired: 'La richiesta è scaduta. Riprova.', wrongCode: 'Codice errato o scaduto.', tooMany: 'Troppi tentativi. Aspetta un minuto.',
+    unreachable: 'Impossibile raggiungere il computer. Controlla che entrambi siano sulla stessa rete Wi-Fi e che LocalFlow sia aperto.',
+    send: 'Invia', receive: 'Ricevi', about: 'Connessione', online: 'Connesso', offline: 'Offline',
+    pickMedia: 'Scegli foto e video', pickFiles: 'Scegli file', pickFolder: 'Scegli una cartella', emptyFolder: 'Questa cartella non contiene file.', sendN: 'Invia {n} file', clear: 'Svuota',
+    sending: 'Invio in corso…', stop: 'Interrompi', stopped: 'Invio interrotto.', addedNext: 'In coda. L’invio inizierà al termine di quello in corso.', waitApprove: 'Approva il trasferimento sul computer…', declined: 'Il computer ha rifiutato i file.',
+    done: 'Inviato', failed: 'Non riuscito', retry: 'Riprova', allDone: 'Tutti i file sono stati inviati', someFailed: 'File non inviati: {n}',
+    nothingToSend: 'Scegli foto, video o file da inviare al computer.', keepOpen: 'Tieni aperta questa pagina e lo schermo acceso fino alla fine.',
+    progress: 'Inviati: {done} di {total}', progressRate: 'Inviati: {done} di {total} · {speed}/s · ancora {left}', mins: '{n} min', secs: '{n} s',
+    receiveTitle: 'Dal tuo computer', receiveEmpty: 'Nessun file in attesa. Sul computer apri Invia e scegli questo iPhone.',
+    download: 'Scarica', view: 'Mostra / Salva in Foto', viewHint: 'Suggerimento: tocca un file per aprirlo qui, poi tocca Salva e scegli se tenerlo nell’app Foto o nell’app File. Resti sempre in LocalFlow.',
+    saveAll: 'Salva tutti ({n}) in un unico ZIP', saveAllHint: 'Va nell’app File. Toccalo lì per decomprimerlo e apri la cartella. Per aggiungere le immagini all’app Foto, selezionale tutte, tocca Condividi e salvale.', saveAllStarted: 'Download avviato. Tieni lo schermo acceso fino alla fine.',
+    connectedTo: 'Connesso a {name}', disconnect: 'Disconnetti questo iPhone', disconnected: 'Disconnesso',
+    noSpace: 'Spazio insufficiente sul computer.', pcOffline: 'Connessione persa.', pcCanceled: 'Annullato sul computer.',
+    chat: 'Chat', chatEmpty: 'Invia un messaggio, una foto o un file al computer. Quello che ti invia appare qui.', chatPlaceholder: 'Messaggio', copy: 'Copia', copied: 'Copiato', newMsg: 'Nuovo messaggio', camera: 'Fotocamera', photos: 'Foto', files: 'File', open: 'Apri',
+    helpTitle: 'Come funziona', help1: 'Invia: scegli foto o file e tocca Invia. Approva sul computer se lo chiede.', help2: 'Chat: scrivi un messaggio, scatta una foto o allega un file. Appare subito sul computer.', help3: 'Ricevi: i file che il computer ti invia aspettano qui. Tocca Salva per aprirne uno, poi di nuovo Salva. Oppure tieni premuta una foto e salvala in Foto.', help4: 'Non si connette? Controlla che entrambi siano sulla stessa rete Wi-Fi e che LocalFlow sia aperto sul computer.',
+    save: 'Salva', preparing: 'Preparazione… {n}%', saved: 'Salvato', saving: 'Salvataggio…', imgHint: 'Suggerimento: tieni premuta l’immagine per salvarla in Foto. Oppure tocca Salva.', closeLabel: 'Chiudi',
+    reconnecting: 'Riconnessione…', installTitle: 'Aggiungi LocalFlow alla schermata Home', installBody: 'Tocca Condividi, poi “Aggiungi alla schermata Home”. La prima volta che lo apri dall’icona, scrivi il codice di 6 cifre mostrato sul computer. Continua a funzionare finché il computer mantiene lo stesso indirizzo Wi-Fi.', dismiss: 'Ho capito',
+  },
+  ja: {
+    connectTitle: 'PC に接続', connectSub: 'PC の LocalFlow に表示されている 6 桁のコードを入力するか、カメラで QR コードを読み取ってください。',
+    yourName: 'この iPhone の名前', code: 'ペアリングコード', connect: '接続', waiting: 'PC での承認を待っています…',
+    denied: 'PC が接続を拒否しました。', expired: 'リクエストの期限が切れました。もう一度お試しください。', wrongCode: 'コードが違うか、期限が切れています。', tooMany: '試行回数が多すぎます。1 分ほどお待ちください。',
+    unreachable: 'PC に接続できません。両方のデバイスが同じ Wi-Fi に接続していて、LocalFlow が開いていることを確認してください。',
+    send: '送信', receive: '受信', about: '接続', online: '接続済み', offline: 'オフライン',
+    pickMedia: '写真とビデオを選ぶ', pickFiles: 'ファイルを選ぶ', pickFolder: 'フォルダを選ぶ', emptyFolder: 'このフォルダにはファイルがありません。', sendN: '{n} 個のファイルを送信', clear: 'クリア',
+    sending: '送信中…', stop: '停止', stopped: '送信を停止しました。', addedNext: '追加しました。今のファイルのあとに送信します。', waitApprove: 'PC で転送を承認してください…', declined: 'PC がファイルを拒否しました。',
+    done: '送信済み', failed: '失敗', retry: '再試行', allDone: 'すべてのファイルを送信しました', someFailed: '{n} 個のファイルを送信できませんでした',
+    nothingToSend: 'PC に送る写真、ビデオ、ファイルを選んでください。', keepOpen: '終わるまで、このページを開いたまま、画面をオンにしておいてください。',
+    progress: '{total} 個中 {done} 個を送信済み', progressRate: '{total} 個中 {done} 個を送信済み · {speed}/秒 · 残り {left}', mins: '{n} 分', secs: '{n} 秒',
+    receiveTitle: 'PC から', receiveEmpty: '待機中のファイルはありません。PC で「送信」を開き、この iPhone を選んでください。',
+    download: 'ダウンロード', view: '表示 / 「写真」に保存', viewHint: 'ヒント: ファイルをタップするとここで開きます。「保存」をタップして、「写真」アプリと「ファイル」アプリのどちらに保存するかを選んでください。LocalFlow を離れる必要はありません。',
+    saveAll: '{n} 個すべてを 1 つの ZIP に保存', saveAllHint: '「ファイル」アプリに保存されます。そこでタップして展開し、フォルダを開きます。「写真」に入れるには、すべて選んで共有ボタンをタップし、保存してください。', saveAllStarted: 'ダウンロードを開始しました。終わるまで画面をオンにしておいてください。',
+    connectedTo: '{name} に接続済み', disconnect: 'この iPhone の接続を解除', disconnected: '接続を解除しました',
+    noSpace: 'PC の空き容量が足りません。', pcOffline: '接続が切れました。', pcCanceled: 'PC でキャンセルされました。',
+    chat: 'チャット', chatEmpty: 'メッセージ、写真、ファイルを PC に送れます。PC から届いたものはここに表示されます。', chatPlaceholder: 'メッセージ', copy: 'コピー', copied: 'コピーしました', newMsg: '新しいメッセージ', camera: 'カメラ', photos: '写真', files: 'ファイル', open: '開く',
+    helpTitle: '使い方', help1: '送信: 写真やファイルを選んで「送信」をタップします。PC に確認が表示されたら承認してください。', help2: 'チャット: メッセージを書いたり、写真を撮ったり、ファイルを添付したりできます。すぐに PC に表示されます。', help3: '受信: PC から送られたファイルはここに表示されます。「保存」をタップするとファイルが開くので、もう一度「保存」をタップします。写真を長押しして「写真」に保存することもできます。', help4: '接続できない場合は、両方のデバイスが同じ Wi-Fi に接続していて、PC で LocalFlow が開いていることを確認してください。',
+    save: '保存', preparing: '準備中… {n}%', saved: '保存しました', saving: '保存中…', imgHint: 'ヒント: 画像を長押しすると「写真」に保存できます。「保存」をタップしても保存できます。', closeLabel: '閉じる',
+    reconnecting: '再接続中…', installTitle: 'LocalFlow をホーム画面に追加', installBody: '共有ボタンをタップして「ホーム画面に追加」を選びます。アイコンから初めて開くときは、PC に表示されている 6 桁のコードを入力してください。PC の Wi-Fi アドレスが変わらない限り、そのまま使えます。', dismiss: 'OK',
+  },
+  ko: {
+    connectTitle: '컴퓨터에 연결', connectSub: '컴퓨터의 LocalFlow에 표시된 6자리 코드를 입력하거나 카메라로 QR 코드를 스캔하세요.',
+    yourName: '이 iPhone의 이름', code: '페어링 코드', connect: '연결', waiting: '컴퓨터의 승인을 기다리는 중…',
+    denied: '컴퓨터에서 연결을 거절했습니다.', expired: '요청이 만료되었습니다. 다시 시도하세요.', wrongCode: '코드가 올바르지 않거나 만료되었습니다.', tooMany: '시도 횟수가 너무 많습니다. 1분 정도 기다리세요.',
+    unreachable: '컴퓨터에 연결할 수 없습니다. 두 기기가 같은 Wi-Fi에 연결되어 있고 LocalFlow가 열려 있는지 확인하세요.',
+    send: '보내기', receive: '받기', about: '연결', online: '연결됨', offline: '오프라인',
+    pickMedia: '사진 및 비디오 선택', pickFiles: '파일 선택', pickFolder: '폴더 선택', emptyFolder: '이 폴더에는 파일이 없습니다.', sendN: '파일 {n}개 보내기', clear: '지우기',
+    sending: '보내는 중…', stop: '중지', stopped: '보내기를 중지했습니다.', addedNext: '추가했습니다. 현재 파일 다음에 전송됩니다.', waitApprove: '컴퓨터에서 전송을 승인하세요…', declined: '컴퓨터에서 파일을 거절했습니다.',
+    done: '보냄', failed: '실패', retry: '다시 시도', allDone: '모든 파일을 보냈습니다', someFailed: '파일 {n}개를 보내지 못했습니다',
+    nothingToSend: '컴퓨터로 보낼 사진, 비디오 또는 파일을 선택하세요.', keepOpen: '끝날 때까지 이 페이지를 열어 두고 화면을 켜 두세요.',
+    progress: '{total}개 중 {done}개 보냄', progressRate: '{total}개 중 {done}개 보냄 · {speed}/초 · {left} 남음', mins: '{n}분', secs: '{n}초',
+    receiveTitle: '컴퓨터에서 온 파일', receiveEmpty: '대기 중인 파일이 없습니다. 컴퓨터에서 보내기 페이지를 열고 이 iPhone을 선택하세요.',
+    download: '다운로드', view: '보기 / 사진 앱에 저장', viewHint: '도움말: 파일을 탭하면 여기에서 열립니다. 저장을 탭하고 사진 앱과 파일 앱 중 저장할 곳을 선택하세요. 앱을 벗어나지 않아도 됩니다.',
+    saveAll: '{n}개를 모두 ZIP 하나로 저장', saveAllHint: '파일 앱에 저장됩니다. 파일 앱에서 탭하면 압축이 풀립니다. 사진 앱에 넣으려면 폴더를 열고 사진을 모두 선택한 다음 공유를 탭하여 저장하세요.', saveAllStarted: '다운로드를 시작했습니다. 끝날 때까지 화면을 켜 두세요.',
+    connectedTo: '{name}에 연결됨', disconnect: '이 iPhone 연결 해제', disconnected: '연결을 해제했습니다',
+    noSpace: '컴퓨터의 저장 공간이 부족합니다.', pcOffline: '연결이 끊어졌습니다.', pcCanceled: '컴퓨터에서 취소했습니다.',
+    chat: '채팅', chatEmpty: '컴퓨터로 메시지, 사진 또는 파일을 보내세요. 컴퓨터에서 보낸 것은 여기에 표시됩니다.', chatPlaceholder: '메시지', copy: '복사', copied: '복사했습니다', newMsg: '새 메시지', camera: '카메라', photos: '사진', files: '파일', open: '열기',
+    helpTitle: '사용 방법', help1: '보내기: 사진이나 파일을 선택하고 보내기를 탭하세요. 컴퓨터에 확인 창이 뜨면 승인하세요.', help2: '채팅: 메시지를 입력하거나, 사진을 찍거나, 파일을 첨부하세요. 컴퓨터에 바로 표시됩니다.', help3: '받기: 컴퓨터에서 보낸 파일이 여기에 표시됩니다. 저장을 탭하여 파일을 연 다음 저장을 한 번 더 탭하세요. 또는 사진을 길게 눌러 사진 앱에 저장하세요.', help4: '연결되지 않나요? 두 기기가 같은 Wi-Fi에 연결되어 있고 컴퓨터에서 LocalFlow가 열려 있는지 확인하세요.',
+    save: '저장', preparing: '준비 중… {n}%', saved: '저장했습니다', saving: '저장 중…', imgHint: '도움말: 이미지를 길게 누르면 사진 앱에 저장할 수 있습니다. 또는 저장을 탭하세요.', closeLabel: '닫기',
+    reconnecting: '다시 연결하는 중…', installTitle: 'LocalFlow를 홈 화면에 추가', installBody: '공유를 탭한 다음 ‘홈 화면에 추가’를 선택하세요. 아이콘으로 처음 열 때는 컴퓨터에 표시된 6자리 코드를 입력하세요. 컴퓨터의 Wi-Fi 주소가 바뀌지 않는 한 계속 사용할 수 있습니다.', dismiss: '확인',
+  },
 };
-const lang = (navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
+const lang = ((l) => (L[l] ? l : 'en'))((navigator.language || 'en').split('-')[0].toLowerCase());
 document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 const t = (k, v = {}) => { let s = L[lang][k] || L.en[k] || k; for (const [a, b] of Object.entries(v)) s = s.replace('{' + a + '}', b); return s; };
 const $ = (s) => document.querySelector(s);
@@ -156,7 +283,7 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 const ic = { chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', clip: '<path d="m21 11.5-8.6 8.6a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15 8"/>', up: '<path d="M12 19V5M5 12l7-7 7 7"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>', file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>' };
 const svg = (n) => `<svg class="ic" viewBox="0 0 24 24">${ic[n]}</svg>`;
 const canPickDir = 'webkitdirectory' in document.createElement('input');
-function fmt(n) { const u = ['B', 'KB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return '⁦' + (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i] + '⁩'; }
+function fmt(n) { const u = ['B', 'KB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } let s = (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i]; if (/^(fr|de|it)$/.test(lang)) s = s.replace('.', ','); if (lang === 'fr') s = s.replace('B', 'o'); return '⁦' + s + '⁩'; }
 const isImg = (n) => /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(n);
 const isVid = (n) => /\.(mp4|mov|m4v)$/i.test(n);
 function toast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 3500); }
