@@ -297,7 +297,7 @@
           <div class="card"><h2>${t('send.to')}</h2>
             ${tg.length ? tg.map((d) => `<button class="target ${d.id === target ? 'sel' : ''}" data-act="pick-target" data-id="${d.id}">
               <div class="avatar">${icon(d.role === 'peer' || (d.role === 'ls' && d.deviceType !== 'mobile') ? 'laptop' : 'phone')}</div>
-              <div class="grow"><div class="title ellipsis">${esc(d.name)}</div><div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${esc(d.label)}</div></div>
+              <div class="grow"><div class="title ellipsis">${esc(d.name)}</div><div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')} · ${esc(d.label)}</div></div>
               ${d.id === target ? icon('check') : ''}</button>`).join('')
               : emptyState('devices', t('send.noTargets'), `<button class="btn primary" data-act="nav" data-view="devices">${t('send.pairNow')}</button>`)}
             ${sel ? `<div class="note" style="margin-top:6px">${t(sel.role === 'ls' ? 'ls.sendHint' : sel.role === 'peer' ? 'send.peerHint' : 'send.phoneHint')}</div>` : ''}
@@ -660,10 +660,13 @@
   }, true);
 
   // Errors arrive in English, or as Windows reports them ("ENOENT: …"). i18n.js has the words to show under "err."
+  // One it has no words for gets the general sentence, with the original words after it.
   const errText = (e) => {
     const m = String(e?.message ?? e ?? '');
-    const words = [m, m.replace(/ \(\d+\)$/, ''), /\bE[A-Z]{3,}\b/.exec(m)?.[0]].map((k) => window.I18N[lang]['err.' + k]);
-    return words.find(Boolean) || m || t('err.generic');
+    const keys = [m, m.replace(/ \(\d+\)$/, ''), /\bE[A-Z]{3,}\b/.exec(m)?.[0]].filter(Boolean).map((k) => 'err.' + k);
+    const known = keys.find((k) => window.I18N.ar[k]); // English has no entry for its own words; every other language has them all
+    if (known) return window.I18N[lang][known] || m;
+    return m ? `${t('err.generic')} (\u2066${m}\u2069)` : t('err.generic'); // marked left-to-right: the original words are English
   };
 
   function viewHelp() {

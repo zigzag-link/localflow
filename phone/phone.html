@@ -52,6 +52,7 @@ nav button.on{color:var(--primary);background:color-mix(in srgb,var(--primary) 1
 #toasts{position:fixed;inset-inline:16px;top:calc(env(safe-area-inset-top) + 10px);display:flex;flex-direction:column;gap:8px;z-index:9;pointer-events:none}
 .toast{background:var(--text);color:var(--bg);padding:12px 16px;border-radius:14px;box-shadow:var(--shadow);animation:rise .25s ease;text-align:center}
 .spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--primary);animation:sp 0.9s linear infinite;display:inline-block}@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.card,.toast{animation:none}}
 .err{color:var(--err)}.ok{color:var(--ok)}
 .chat{display:flex;flex-direction:column;height:calc(100vh - 205px - env(safe-area-inset-bottom));height:calc(100dvh - 205px - env(safe-area-inset-bottom));min-height:260px}
 .clist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 10px;-webkit-overflow-scrolling:touch}
