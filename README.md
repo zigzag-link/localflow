@@ -31,7 +31,7 @@ It works with an iPhone through the browser (no app to install), with other comp
 
 Free, for Windows 10 and 11. In the Store it is called **LocalFlow Share**: search for that name, or use the button below.
 
-<a href="https://apps.microsoft.com/detail/9MV8ZTPVMM2L"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft"></a>
+<a href="https://apps.microsoft.com/detail/9MV8ZTPVMM2L"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download from the Microsoft Store"></a>
 
 Microsoft signs the Store copy, so Windows installs it without a SmartScreen warning.
 
