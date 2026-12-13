@@ -1,14 +1,74 @@
-# LocalFlow
+<p align="center">
+  <img src="docs/img/icon.png" width="80" height="80" alt="LocalFlow icon">
+</p>
 
-**Your Files. Your Devices. No Internet.**
+<h1 align="center">LocalFlow</h1>
 
-LocalFlow is a Windows desktop app for moving files, folders and messages between your computer and your phones and other computers on the same Wi-Fi or LAN. Nothing is uploaded anywhere: transfers go straight from device to device.
+<p align="center">
+  <b>Your Files. Your Devices. No Internet.</b><br>
+  Send files between your iPhone and your PC over your own Wi-Fi.
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="https://zigzag-link.github.io/localflow/">Website</a> ·
+  <a href="README.ar.md">العربية</a>
+</p>
+
+<p align="center">
+  <img src="docs/img/en-og.jpg" width="800" alt="LocalFlow on a Windows PC and on an iPhone: a video on its way from the phone to the computer">
+</p>
+
+LocalFlow is a free Windows app for moving files, folders and messages between your computer and your phones and other computers on the same Wi-Fi or LAN. Nothing is uploaded anywhere: transfers go straight from device to device.
 
 It works with an iPhone through the browser (no app to install), with other computers running LocalFlow, and with any device running [LocalSend](https://localsend.org) (Android, iOS, macOS, Linux, Windows).
 
 > LocalFlow is an independent project. It implements the published LocalSend protocol so the two apps can talk to each other. It is not affiliated with or endorsed by the LocalSend project.
 
-[العربية ↓](#بالعربية)
+## Install
+
+### Microsoft Store
+
+Free, for Windows 10 and 11. In the Store it is called **LocalFlow Share**: search for that name, or use the button below.
+
+<a href="https://apps.microsoft.com/detail/9MV8ZTPVMM2L"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft"></a>
+
+Microsoft signs the Store copy, so Windows installs it without a SmartScreen warning.
+
+### From GitHub
+
+Download the `LocalFlow-Setup-….exe` file under **Assets** in the [latest release](https://github.com/zigzag-link/localflow/releases/latest) and run it. This copy tells you itself when a new version is out. The installer is not code-signed, so Windows SmartScreen may warn you: click **More info**, then **Run anyway**.
+
+On first run, allow LocalFlow on **private networks** when Windows Firewall asks.
+
+## Connect an iPhone in three steps
+
+1. Put the iPhone and the PC on the same Wi-Fi, then scan the code in LocalFlow with the iPhone camera.
+2. Tap **Connect** on the page that opens.
+3. Approve the request on the PC.
+
+The iPhone uses its browser, so there is nothing to install on it. Then send files in either direction.
+
+<table>
+  <tr>
+    <th>1</th>
+    <th>2</th>
+    <th>3</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/img/en-code.webp" width="300" alt="LocalFlow on the PC: the QR code and the 6-digit pairing code"></td>
+    <td valign="top"><img src="docs/img/en-connect.webp" width="160" alt="The page on the iPhone, with the pairing code and the Connect button"></td>
+    <td valign="top"><img src="docs/img/en-approve.webp" width="300" alt="LocalFlow on the PC: the connection request from the iPhone, with Deny and Approve"></td>
+  </tr>
+</table>
+
+### Other devices
+
+- **Another Windows PC with LocalFlow:** pair the two with a 6-digit code.
+- **Android, Mac, Linux, iPhone or Windows with the LocalSend app:** they appear under Nearby devices. No pairing needed.
+- **Any device with a browser:** open a share link on it. No app needed.
+
+Your devices must be on the same network. Some guest and public networks stop devices from reaching each other.
 
 ## Features
 
@@ -33,11 +93,9 @@ It works with an iPhone through the browser (no app to install), with other comp
 - Traffic to LocalSend devices uses HTTPS with a self-signed certificate. The iPhone page and share links use plain HTTP inside your local network. Use LocalFlow on networks you trust.
 - What LocalFlow stores and shares is described in the [privacy policy](PRIVACY.md).
 
-## Install
+## For developers
 
-Download `LocalFlow-Setup-<version>.exe` from the Releases page and run it. The installer is not code-signed, so Windows SmartScreen may warn you: click **More info**, then **Run anyway**. On first run, allow LocalFlow on **private networks** when Windows Firewall asks.
-
-## Build from source
+### Build from source
 
 Requires Node.js 20 or newer.
 
@@ -53,7 +111,7 @@ The app identity in `build.appx` in `package.json` comes from Partner Center (Pr
 
 Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast on `224.0.0.167`).
 
-## Project layout
+### Project layout
 
 | Path | What it is |
 | --- | --- |
@@ -71,22 +129,4 @@ Ports: `53318` (LocalFlow, HTTP) and `53317` (LocalSend, HTTPS + UDP multicast o
 
 ## License
 
-[MIT](LICENSE)
-
----
-
-## بالعربية
-
-**LocalFlow** برنامج لويندوز لنقل الملفات والمجلدات والرسائل بين الحاسوب والهواتف والحواسيب الأخرى على نفس شبكة Wi-Fi أو الشبكة المحلية، دون إنترنت ودون رفع أي شيء إلى خوادم خارجية.
-
-- **آيفون دون تطبيق:** امسح رمز QR من الشاشة الرئيسية بكاميرا الآيفون، ووافق على الطلب، ثم أرسل الملفات أو استقبلها من Safari.
-- **بين الحواسيب:** تتعرّف حواسيب LocalFlow على بعضها وتقترن برمز من 6 أرقام.
-- **متوافق مع LocalSend:** إرسال واستقبال الملفات والمجلدات والرسائل مع أي جهاز عليه LocalSend، مع رمز PIN، والحفظ السريع، والمفضلة، وبصمة التحقق، واختيار الملفات قبل القبول.
-- **المشاركة عبر رابط:** رابط ورمز QR لتنزيل ملفات محددة من أي متصفح على الشبكة، بموافقتك على كل متصفح.
-- **8 لغات** في البرنامج وصفحة الهاتف: العربية والإنجليزية والإسبانية والفرنسية والألمانية والإيطالية واليابانية والكورية.
-
-**التثبيت:** نزّل ملف `LocalFlow-Setup-<version>.exe` من صفحة Releases وشغّله. إذا ظهر تحذير ويندوز اضغط **More info** ثم **Run anyway**، واسمح للبرنامج بالشبكات الخاصة عند أول تشغيل.
-
-LocalFlow مشروع مستقل يطبّق بروتوكول LocalSend المنشور، وليس تابعًا لمشروع LocalSend.
-
-الترخيص: [MIT](LICENSE)
+[MIT](LICENSE). iPhone is a trademark of Apple Inc.
