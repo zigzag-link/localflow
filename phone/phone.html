@@ -78,6 +78,7 @@ nav button{position:relative}
 .vbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
 .vbody img,.vbody video{max-width:100%;max-height:100%;border-radius:10px;object-fit:contain}
 .vfile{text-align:center;opacity:.9}.vfile svg{width:64px;height:64px}
+.vfile audio{display:block;width:min(420px,86vw);margin:18px auto 0}
 .vbar{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .vhint{font-size:13px;opacity:.75;text-align:center;min-height:18px}
 .b button.f{border:0;background:transparent;color:inherit;text-align:start;width:100%;font:inherit;padding:2px 0}
@@ -287,6 +288,7 @@ const canPickDir = 'webkitdirectory' in document.createElement('input');
 function fmt(n) { const u = ['B', 'KB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } let s = (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i]; if (/^(fr|de|it)$/.test(lang)) s = s.replace('.', ','); if (lang === 'fr') s = s.replace('B', 'o'); return '⁦' + s + '⁩'; }
 const isImg = (n) => /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(n);
 const isVid = (n) => /\.(mp4|mov|m4v)$/i.test(n);
+const isAud = (n) => /\.(mp3|m4a|aac|wav|aiff?|flac|caf)$/i.test(n);
 function toast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 3500); }
 function buzz(p = 15) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
 
@@ -761,7 +763,8 @@ for (const id of ['chatPhoto', 'chatCam', 'chatFile']) $('#' + id).onchange = (e
 
 // ---------- viewer: opens files inside the page so the chat is never left ----------
 const viewer = { open: false };
-const MIMES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', pdf: 'application/pdf', txt: 'text/plain' };
+const MIMES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', pdf: 'application/pdf', txt: 'text/plain',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', aif: 'audio/aiff', aiff: 'audio/aiff', flac: 'audio/flac', caf: 'audio/x-caf' };
 const mimeOf = (n) => MIMES[(n.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 const withToken = (u) => u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
 const BIG_FILE = 250 * 1024 * 1024; // above this we do not hold the file in memory; the browser downloads it instead
@@ -777,10 +780,17 @@ function openOutboxFile(id) {
 function openViewer(v) {
   try { viewer.ctl && viewer.ctl.abort(); } catch {}
   Object.assign(viewer, { open: true, file: null, ready: false, pct: 0, err: false, ack: null, ctl: null }, v);
-  viewer.kind = isImg(v.name) ? 'img' : isVid(v.name) ? 'vid' : 'file';
+  viewer.kind = isImg(v.name) ? 'img' : isVid(v.name) ? 'vid' : isAud(v.name) ? 'aud' : 'file';
   $('#vbody').innerHTML = viewer.kind === 'img' ? `<img src="${withToken(v.url)}" alt="">`
     : viewer.kind === 'vid' ? `<video src="${withToken(v.url)}" controls playsinline preload="metadata"></video>`
-    : `<div class="vfile">${svg('file')}<div style="margin-top:8px">${fmt(v.size)}</div></div>`;
+    : `<div class="vfile">${svg('file')}<div style="margin-top:8px">${fmt(v.size)}</div>${viewer.kind === 'aud' ? `<audio src="${withToken(v.url)}" controls preload="metadata"></audio>` : ''}</div>`;
+  const au = $('#vbody').querySelector('audio');
+  if (au) {
+    // nothing could be loaded (a type this browser can't play): the file stays, Save still works.
+    // An error after the song has started (Wi-Fi dropped) leaves the player where it is.
+    au.onerror = () => { if (au.readyState === 0) au.remove(); };
+    if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: v.name, artist: 'LocalFlow' });
+  }
   $('#vname').textContent = v.name;
   $('#vhint').textContent = viewer.kind === 'img' ? t('imgHint') : '';
   $('#vw').hidden = false; document.body.style.overflow = 'hidden';
@@ -852,7 +862,8 @@ function closeViewer(fromPop) {
   if (!viewer.open) return;
   viewer.open = false;
   try { viewer.ctl && viewer.ctl.abort(); } catch {}
-  const vid = $('#vbody').querySelector('video'); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
+  const vid = $('#vbody').querySelector('video,audio'); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
   $('#vbody').innerHTML = ''; $('#vw').hidden = true; document.body.style.overflow = '';
   if (!fromPop && history.state && history.state.v) history.back();
 }

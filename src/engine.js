@@ -27,6 +27,8 @@ const MIME = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
   '.webp': 'image/webp', '.heic': 'image/heic', '.mp4': 'video/mp4', '.mov': 'video/quicktime',
   '.m4v': 'video/x-m4v', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8',
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav',
+  '.aif': 'audio/aiff', '.aiff': 'audio/aiff', '.flac': 'audio/flac', '.caf': 'audio/x-caf',
 };
 
 const rid = (n = 8) => crypto.randomBytes(n).toString('hex');
@@ -176,6 +178,7 @@ class Engine extends EventEmitter {
     this.share = new Share(this);
     this.phoneDir = phoneDir;
     this.thumbnailer = null; // async (path) => JPEG Buffer | null, set by the app
+    this.sentRecently = new Map(); // id -> { item, until }: saved files the phone may still be playing
     this.settingsStore = new JsonStore(path.join(dataDir, 'settings.json'), {});
     this.devicesStore = new JsonStore(path.join(dataDir, 'devices.json'), []);
     this.historyStore = new JsonStore(path.join(dataDir, 'history.json'), []);
@@ -489,6 +492,16 @@ class Engine extends EventEmitter {
     return files.length;
   }
 
+  // A file the phone has saved leaves the list at once, but its viewer may still be playing it: the
+  // player's own requests (a seek, the next chunk) keep working for a few hours. A file taken off the
+  // list on the computer is not kept.
+  markSent(item) {
+    const now = Date.now();
+    for (const [id, r] of this.sentRecently) if (r.until < now) this.sentRecently.delete(id);
+    this.sentRecently.set(item.id, { item, until: now + 3 * 60 * 60 * 1000 });
+    this.removeOutbox(item.id);
+  }
+
   removeOutbox(id) {
     this.outbox = this.outbox.filter((o) => o.id !== id);
     this.saveOutbox();
@@ -584,7 +597,7 @@ class Engine extends EventEmitter {
       if (!item) return json(res, 404, { error: 'file not found' });
       const t = this.newTransfer({ direction: 'out', name: path.basename(item.name), size: item.size, peerName: dev.name });
       this.finish(t, 'done');
-      this.removeOutbox(item.id);
+      this.markSent(item);
       return json(res, 200, { ok: true });
     }
     if (method === 'GET' && p === '/api/outbox/zip') return this.handleZip(res, dev);
@@ -760,7 +773,11 @@ class Engine extends EventEmitter {
   }
 
   handleDownload(req, res, url, dev, id) {
-    const item = this.outbox.find((o) => o.id === id && o.deviceId === dev.id);
+    let item = this.outbox.find((o) => o.id === id && o.deviceId === dev.id);
+    if (!item && url.searchParams.get('inline') === '1') {
+      const r = this.sentRecently.get(id);
+      if (r && r.item.deviceId === dev.id && r.until > Date.now()) item = r.item;
+    }
     if (!item) return json(res, 404, { error: 'file not found' });
     if (url.searchParams.get('thumb') === '1') {
       // a small picture for the list on the phone, instead of loading every full photo
@@ -785,7 +802,7 @@ class Engine extends EventEmitter {
       pipeline(stream, res, (e) => {
         if (e) return this.finish(t, t.userCanceled ? 'canceled' : 'error', t.userCanceled ? null : 'Connection lost');
         this.finish(t, 'done');
-        this.removeOutbox(item.id);
+        this.markSent(item);
       });
     });
   }

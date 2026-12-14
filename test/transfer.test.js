@@ -47,10 +47,10 @@ function readZip(buf) {
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-transfer-'));
 const agent = new http.Agent({ keepAlive: true, maxSockets: 8 });
-function req(port, method, p, { token, body, json } = {}) {
+function req(port, method, p, { token, body, json, headers: extra } = {}) {
   return new Promise((resolve, reject) => {
     const data = json ? Buffer.from(JSON.stringify(json)) : body;
-    const headers = { ...(token ? { 'x-lf-token': token } : {}), ...(data ? { 'Content-Length': data.length } : {}) };
+    const headers = { ...(token ? { 'x-lf-token': token } : {}), ...(data ? { 'Content-Length': data.length } : {}), ...extra };
     const r = http.request({ host: '127.0.0.1', port, path: p, method, headers, agent }, (res) => {
       const c = []; res.on('data', (x) => c.push(x));
       res.on('end', () => { const buf = Buffer.concat(c); let b = null; try { b = JSON.parse(buf); } catch { /* not json */ } resolve({ status: res.statusCode, headers: res.headers, buf, body: b }); });
@@ -123,6 +123,25 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   assert.strictEqual(th.status, 200); assert.strictEqual(th.buf.toString(), 'THUMB'); assert.strictEqual(th.headers['content-type'], 'image/jpeg');
   assert.strictEqual((await req(port, 'GET', '/api/download/o1?thumb=1&token=wrong')).status, 401, 'thumbnails need the token');
   assert.ok(e.outbox.some((o) => o.id === 'o1'), 'a thumbnail does not count as a download');
+
+  // audio plays inside the phone page: Safari needs the real audio type and byte ranges to play and seek it
+  const song = path.join(tmp, 'song.mp3'); fs.writeFileSync(song, 'ID3AUDIODATA');
+  e.outbox.push({ id: 'o2', deviceId: 'ph1', name: 'song.mp3', size: 12, path: song, addedAt: Date.now() });
+  const au = await req(port, 'GET', `/api/download/o2?inline=1&token=${token}`, { headers: { Range: 'bytes=0-3' } });
+  assert.strictEqual(au.status, 206, 'a range of the audio');
+  assert.strictEqual(au.headers['content-type'], 'audio/mpeg', 'mp3 is sent as audio');
+  assert.strictEqual(au.buf.toString(), 'ID3A');
+  assert.ok(e.outbox.some((o) => o.id === 'o2'), 'playing a song does not count as a download');
+  // saved while it plays: it leaves the list, but the player's next ranges (a seek, the next chunk) still work
+  assert.strictEqual((await req(port, 'POST', '/api/outbox/ack', { token, json: { id: 'o2' } })).status, 200);
+  assert.ok(!e.outbox.some((o) => o.id === 'o2'), 'saved: off the list');
+  const seek = await req(port, 'GET', `/api/download/o2?inline=1&token=${token}`, { headers: { Range: 'bytes=4-7' } });
+  assert.strictEqual(seek.status, 206, 'still plays after it was saved'); assert.strictEqual(seek.buf.toString(), 'UDIO');
+  assert.strictEqual((await req(port, 'GET', `/api/download/o2?token=${token}`)).status, 404, 'but it cannot be downloaded again');
+  const otherTok = crypto.randomBytes(16).toString('hex');
+  e.devices.push({ id: 'phx', name: 'Other phone', kind: 'phone', role: 'client', token: otherTok, address: '127.0.0.1', createdAt: Date.now(), lastSeen: Date.now() });
+  assert.strictEqual((await req(port, 'GET', `/api/download/o2?inline=1&token=${otherTok}`)).status, 404, 'another phone cannot play it');
+  e.devices.splice(e.devices.findIndex((d) => d.id === 'phx'), 1);
 
   // "Save all": everything waiting for the phone in one ZIP
   e.outbox = [];
@@ -402,7 +421,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   assert.strictEqual((onFile() || []).length, 3, 'the waiting list is written out on stop');
   await stopping;
   const onDisk = JSON.parse(fs.readFileSync(path.join(tmp, 'd', 'history.json'), 'utf8'));
-  assert.strictEqual(onDisk.length, N + 23, 'history flushed on stop');
+  assert.strictEqual(onDisk.length, N + 24, 'history flushed on stop');
 
   // after a restart: the same files under the same ids, so a phone page that stayed open carries on
   const e2 = open();
