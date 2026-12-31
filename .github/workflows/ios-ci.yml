@@ -79,13 +79,14 @@ jobs:
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
 
   # Pictures of the screens, for a person to look at: put [screens] in the commit message.
-  # [store] takes the ones for the App Store instead, in full size on the largest iPhone.
+  # [store] takes the ones for the App Store instead, in full size on the largest iPhone, and every other language on the
+  # smallest one.
   screens:
     if: contains(github.event.head_commit.message, '[screens]') || contains(github.event.head_commit.message, '[store]')
     strategy:
       fail-fast: false
       matrix:
-        text: ${{ fromJSON(contains(github.event.head_commit.message, '[store]') && '["store"]' || '["normal", "largest"]') }}
+        text: ${{ fromJSON(contains(github.event.head_commit.message, '[store]') && '["store", "languages"]' || '["normal", "largest"]') }}
     runs-on: macos-26
     timeout-minutes: 50
     steps:
@@ -110,16 +111,32 @@ jobs:
           shoot() { # name language locale [screens [settings…]]
             for screen in ${4:-$all}; do
               xcrun simctl launch --terminate-running-process "$udid" com.zigzag.localflow -lfScreen "$screen" -AppleLanguages "($2)" -AppleLocale "$3" "${@:5}" >/dev/null
-              sleep 2
+              sleep ${{ matrix.text == 'store' && 4 || 2 }}
               xcrun simctl io "$udid" screenshot "shots/$screen.$1.png" >/dev/null 2>&1
             done
           }
           xcrun simctl launch "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
           if [ "${{ matrix.text }}" = store ]; then
-            for language in "en en_US" "ar ar_SA"; do
-              shoot "${language% *}" $language "home-choose send-running send-done pick-albums settings" -lfStore YES
-              shoot "${language% *}-blue-dark" $language home-choose -lfStore YES -look.color blue -look.appearance dark
+            while IFS=';' read -r -u 3 language locale albums; do # not stdin: simctl reads that
+              shoot "$language" "$language" "$locale" "home-choose send-running send-done pick-albums settings" -lfStore YES -lfAlbums "$albums"
+              shoot "$language-blue-dark" "$language" "$locale" home-choose -lfStore YES -look.color blue -look.appearance dark
+            done 3<<'LANGUAGES'
+          en;en_US;Favorites|Videos|Screenshots|Family|Summer trip|Work
+          ar;ar_SA;المفضلة|الفيديوهات|لقطات الشاشة|العائلة|رحلة أسوان|العمل
+          es;es_ES;Favoritos|Vídeos|Capturas de pantalla|Familia|Viaje de verano|Trabajo
+          fr;fr_FR;Favoris|Vidéos|Captures d’écran|Famille|Voyage d’été|Travail
+          de;de_DE;Favoriten|Videos|Bildschirmfotos|Familie|Sommerreise|Arbeit
+          it;it_IT;Preferiti|Video|Istantanee|Famiglia|Viaggio estivo|Lavoro
+          ja;ja_JP;お気に入り|ビデオ|スクリーンショット|家族|夏の旅行|仕事
+          ko;ko_KR;즐겨찾기|비디오|스크린샷|가족|여름 여행|업무
+          LANGUAGES
+          elif [ "${{ matrix.text }}" = languages ]; then
+            for language in "es es_ES" "fr fr_FR" "de de_DE" "it it_IT" "ja ja_JP" "ko ko_KR"; do
+              shoot "${language% *}" $language "connect home-choose home-first home-limited home-again send-running send-done send-part send-lost pick-number plans tab-plans-both transfers settings settings-scrolled code hint"
             done
+            xcrun simctl ui "$udid" content_size accessibility-extra-extra-extra-large
+            shoot de-largest de de_DE "home-choose send-running send-lost plans settings"
+            shoot ja-largest ja ja_JP "home-choose send-running plans settings"
           elif [ "${{ matrix.text }}" = normal ]; then
             shoot en-light en en_US
             shoot ar-light ar ar_SA

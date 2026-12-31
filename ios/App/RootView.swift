@@ -122,7 +122,7 @@ private struct ScreenGallery: View {
         case "code": NavigationStack { CodeEntryView(address: PCAddress(host: "192.168.1.5", port: 53318), scanned: nil) }
         case "hint": AcceptHintView {}
         case "splash": SplashView {}
-        case "pick-albums": AlbumsSheet(albums: ["Favorites", "Videos", "Screenshots", "Family", "رحلة أسوان", "Work"].enumerated().map { .init(id: "\($0)", name: $1, count: [96, 1204, 3310, 412, 87, 1][$0], cover: "1") }, chosen: ["1", "4"]) { _ in }
+        case "pick-albums": AlbumsSheet(albums: (UserDefaults.standard.string(forKey: "lfAlbums")?.components(separatedBy: "|") ?? ["Favorites", "Videos", "Screenshots", "Family", "رحلة أسوان", "Work"]).enumerated().map { .init(id: "\($0)", name: $1, count: [96, 1204, 3310, 412, 87, 1][$0], cover: "1") }, chosen: ["1", "4"]) { _ in }
         case "pick-albums-none": AlbumsSheet(albums: []) { _ in }
         case "plans": NavigationStack { PaywallContent(offers: offers, freeLeft: 640, limit: 1000, chosen: 1240, close: {}) }
         case "plans-none": NavigationStack { PaywallContent(offers: [], freeLeft: 0, limit: 1000, close: {}) }

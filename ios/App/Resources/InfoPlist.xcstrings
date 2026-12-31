@@ -14,6 +14,42 @@
             "state": "translated",
             "value": "LocalFlow"
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow"
+          }
         }
       }
     },
@@ -29,6 +65,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "يتصل LocalFlow بالكمبيوتر على شبكة Wi-Fi هذه ويرسل الملفات إليه."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow se conecta a tu computadora en esta red Wi-Fi y le envía archivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow se connecte à votre ordinateur sur ce Wi-Fi et lui envoie des fichiers."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow verbindet sich in diesem WLAN mit deinem Computer und sendet Dateien an ihn."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow si connette al tuo computer su questa rete Wi-Fi e gli invia i file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow は、この Wi-Fi にある PC に接続してファイルを送信します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow가 이 Wi-Fi에 있는 컴퓨터에 연결하여 파일을 보냅니다."
           }
         }
       }
@@ -46,6 +118,42 @@
             "state": "translated",
             "value": "يستخدم LocalFlow الكاميرا لمسح رمز QR الظاهر على الكمبيوتر."
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow usa la cámara para escanear el código QR de tu computadora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow utilise l’appareil photo pour scanner le code QR affiché sur votre ordinateur."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow verwendet die Kamera, um den QR-Code auf deinem Computer zu scannen."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow usa la fotocamera per scansionare il codice QR sul tuo computer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow は、PC に表示された QR コードを読み取るためにカメラを使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow가 컴퓨터에 표시된 QR 코드를 스캔하기 위해 카메라를 사용합니다."
+          }
         }
       }
     },
@@ -61,6 +169,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "يقرأ LocalFlow الصور التي تختارها من مكتبتك مباشرة ليرسلها إلى الكمبيوتر."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow lee directamente de tu fototeca las fotos que eliges, para enviarlas a tu computadora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow lit directement dans votre photothèque les photos que vous choisissez, pour les envoyer à votre ordinateur."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow liest die Fotos, die du auswählst, direkt aus deiner Mediathek, um sie an deinen Computer zu senden."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow legge direttamente dalla tua libreria le foto che scegli, per inviarle al tuo computer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow は、選んだ写真を PC に送信するために、写真ライブラリから直接読み込みます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자가 선택한 사진을 LocalFlow가 사진 보관함에서 직접 읽어 컴퓨터로 보냅니다."
           }
         }
       }

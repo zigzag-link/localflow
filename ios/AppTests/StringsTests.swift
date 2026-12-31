@@ -22,13 +22,15 @@ struct StringCatalog: Decodable {
 }
 
 @Test(arguments: ["Localizable", "InfoPlist"])
-func everyKeyHasArabic(_ name: String) throws {
+func everyKeyIsInEveryLanguage(_ name: String) throws {
     let catalog = try StringCatalog.load(name)
     #expect(!catalog.strings.isEmpty)
-    #expect(catalog.keysMissing(language: "ar") == [])
+    let languages = Bundle.main.localizations.filter { $0 != "en" && $0 != "Base" }
+    #expect(Set(languages) == ["ar", "es", "fr", "de", "it", "ja", "ko"])
+    for language in languages { #expect(catalog.keysMissing(language: language) == [], "\(language)") }
 }
 
-/// Text written in the views must be in the catalog, or Arabic phones show it in English.
+/// Text written in the views must be in the catalog, or phones in the other languages show it in English.
 @Test func everyTextInTheViewsIsInTheCatalog() throws {
     let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "App")
     let known = Set(try StringCatalog.load("Localizable").strings.keys)
