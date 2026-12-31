@@ -59,11 +59,14 @@ jobs:
           xcodebuild -version
           xcodebuild build-for-testing -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
             -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
+      # The oldest iOS on the machine: from iOS 26.4 on, Apple's test shop refuses every purchase when the tests start
+      # from the command line (StoreKitError.notEntitled).
       - name: Start an iPhone simulator
         if: matrix.runner == 'macos-26'
         timeout-minutes: 10
         run: |
-          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl list runtimes
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | {version: (.key | [scan("[0-9]+") | tonumber]), device: .value[]} | select(.device.name | startswith("iPhone"))] | sort_by(.version)[0].device.udid')
           test -n "$udid" && test "$udid" != null
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
