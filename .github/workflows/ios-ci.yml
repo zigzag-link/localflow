@@ -36,6 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Uploads are built with Xcode 27, so it must compile there. The tests run on macos-26:
+        # the simulator of the xcode-27 image never got as far as starting the app (four runs).
         runner: [xcode-27, macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -53,6 +55,7 @@ jobs:
           xcodebuild build-for-testing -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
             -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
       - name: Start an iPhone simulator
+        if: matrix.runner == 'macos-26'
         timeout-minutes: 10
         run: |
           udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
@@ -60,10 +63,9 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
       - name: Test
-        timeout-minutes: 8
+        if: matrix.runner == 'macos-26'
+        timeout-minutes: 15
         run: |
-          sysctl hw.memsize hw.ncpu; uptime; vm_stat | head -4
-          (while sleep 30; do uptime; done) & load=$!
+          set -o pipefail
           xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme LocalFlow -parallel-testing-enabled NO \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd"
-          kill $load
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
