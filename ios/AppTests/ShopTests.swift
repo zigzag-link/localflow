@@ -1,4 +1,5 @@
 import Foundation
+import StoreKit
 import StoreKitTest
 import Testing
 @testable import LocalFlow
@@ -21,6 +22,22 @@ import Testing
         return shop
     }
 
+    /// The test shop may need a moment before it lists a purchase.
+    private func bought(_ shop: Shop) async throws -> Set<Plan> {
+        for i in 0..<50 {
+            await shop.refresh()
+            if shop.isPaid {
+                print("ShopTests: listed after \(i) tries")
+                return shop.plans
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        for await entitlement in Transaction.currentEntitlements {
+            if case .unverified(let transaction, let error) = entitlement { Issue.record("\(transaction.productID) is not verified: \(error)") }
+        }
+        return []
+    }
+
     @Test func everyPlanIsForSale() async throws {
         let session = try session()
         let shop = try await shop()
@@ -34,8 +51,7 @@ import Testing
         let session = try session()
         let shop = try await shop()
         try await session.buyProduct(identifier: Plan.month.rawValue)
-        await shop.refresh()
-        #expect(shop.isPaid && shop.plans == [.month])
+        #expect(try await bought(shop) == [.month] && shop.isPaid)
         try session.expireSubscription(productIdentifier: Plan.month.rawValue)
         await shop.refresh()
         #expect(!shop.isPaid)
@@ -46,8 +62,7 @@ import Testing
         let session = try session()
         let shop = try await shop()
         try await session.buyProduct(identifier: Plan.lifetime.rawValue)
-        await shop.refresh()
-        #expect(shop.isPaid && shop.plans == [.lifetime])
+        #expect(try await bought(shop) == [.lifetime] && shop.isPaid)
         session.clearTransactions()
     }
 }
