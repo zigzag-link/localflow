@@ -34,15 +34,29 @@ jobs:
             test -n "${!name}" || { echo "::error::$name is not set"; exit 1; }
           done
           (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8")
+      # Signing while archiving asks for a development profile, and Apple makes one only for a team with a
+      # registered iPhone. So the archive carries just its entitlements, and the export signs it for the App Store.
       - name: Archive
         run: |
           set -o pipefail
           xcodebuild archive -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/LocalFlow.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" | xcbeautify
+          codesign --force --sign - --entitlements ios/App/LocalFlow.entitlements \
+            "$RUNNER_TEMP/LocalFlow.xcarchive/Products/Applications/LocalFlow.app"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" ios/ExportOptions.plist
+      - name: Sign for the App Store and check
+        run: |
+          cp ios/ExportOptions.plist "$RUNNER_TEMP/check.plist"
+          plutil -replace destination -string export "$RUNNER_TEMP/check.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/LocalFlow.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/check.plist" -exportPath "$RUNNER_TEMP/check" \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
-      - name: Export and upload
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          unzip -q "$RUNNER_TEMP/check/"*.ipa -d "$RUNNER_TEMP/ipa"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa/Payload/LocalFlow.app" | plutil -convert xml1 -o - - | tee "$RUNNER_TEMP/signed.plist"
+          grep -q group.app.localflow.ios "$RUNNER_TEMP/signed.plist"
+      - name: Upload
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/LocalFlow.xcarchive" \
             -exportOptionsPlist ios/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
