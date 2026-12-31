@@ -31,8 +31,7 @@ struct PlanOffer: Identifiable, Equatable {
         updates = Task { [weak self] in
             await self?.refresh()
             for await update in Transaction.updates { // also renewals, refunds, and purchases a parent approved
-                if case .verified(let transaction) = update { await transaction.finish() }
-                await self?.refresh()
+                if case .verified(let transaction) = update { await self?.take(transaction) } else { await self?.refresh() }
             }
         }
     }
@@ -45,9 +44,9 @@ struct PlanOffer: Identifiable, Equatable {
 
     func product(_ plan: Plan) -> Product? { products.first { $0.id == plan.rawValue } }
 
-    func finish(_ result: VerificationResult<Transaction>) async {
-        if case .verified(let transaction) = result { await transaction.finish() }
-        await refresh()
+    func take(_ transaction: Transaction) async {
+        await transaction.finish()
+        await refresh(with: transaction)
     }
 
     /// Throws when the App Store could not be asked: then nobody knows that there is no purchase.
@@ -59,11 +58,14 @@ struct PlanOffer: Identifiable, Equatable {
         await refresh()
     }
 
-    func refresh() async {
+    /// The App Store needs a moment to list a new purchase, so the one just made counts without it: who paid must
+    /// not wait.
+    func refresh(with new: Transaction? = nil) async {
         var now: Set<Plan> = []
         for await entitlement in Transaction.currentEntitlements {
             if case .verified(let transaction) = entitlement, let plan = Plan(rawValue: transaction.productID) { now.insert(plan) }
         }
+        if let new, new.revocationDate == nil, new.expirationDate ?? .distantFuture > .now, let plan = Plan(rawValue: new.productID) { now.insert(plan) }
         plans = now
         isPaid = if now.isEmpty { await Self.isUnlockedForTests() } else { true }
         UserDefaults.standard.set(isPaid, forKey: "isPaid")

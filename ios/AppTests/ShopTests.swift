@@ -58,6 +58,15 @@ import Testing
         session.clearTransactions()
     }
 
+    /// Seen on the simulator: right after a purchase the App Store does not list it yet.
+    @Test func aPurchaseOpensAtOnce() async throws {
+        let session = try session()
+        let shop = try await shop()
+        await shop.take(try await session.buyProduct(identifier: Plan.year.rawValue))
+        #expect(shop.isPaid && shop.plans == [.year])
+        session.clearTransactions()
+    }
+
     @Test func onePaymentStays() async throws {
         let session = try session()
         let shop = try await shop()

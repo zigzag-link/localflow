@@ -24,7 +24,7 @@ struct PaywallSheet: View {
         guard let product = shop.product(plan) else { return }
         work {
             switch try await purchase(product) {
-            case .success(let result): await shop.finish(result)
+            case .success(let result): await shop.take(try result.payloadValue) // throws when it is not Apple's
             case .pending: problem = "The purchase is waiting for approval. It opens by itself afterwards."
             case .userCancelled: break
             @unknown default: break
