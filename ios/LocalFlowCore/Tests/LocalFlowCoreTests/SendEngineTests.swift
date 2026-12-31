@@ -321,6 +321,18 @@ actor FakePC: PCLink {
         #expect((0..<30).allSatisfy { record.contains("asset\($0)#1") })
     }
 
+    @Test func clearingForgetsAndLeavesNoCopies() async throws {
+        let pc = FakePC()
+        await pc.set(answer: .denied, asks: true)
+        let e = try engine(pc, patient: false)
+        let (ids, source) = try source(5)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        _ = try await until(e) { $0.phase == .stopped(.declined) }
+        await e.clear()
+        #expect(await e.snapshot() == SendProgress.empty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path) == [])
+    }
+
     @Test func choosingTheSameTwiceSendsItOnce() async throws {
         let pc = FakePC()
         await pc.set { _, _, _ in try await Task.sleep(for: .milliseconds(30)) }
@@ -375,6 +387,11 @@ actor FakePC: PCLink {
         await second.start(newIDs, assetIDs: (5..<12).map { "asset\($0)" }, source: again)
         #expect(try await until(second) { $0.phase == .finished }.needsReselect == 0)
     }
+}
+
+extension SendProgress {
+    /// Idle, with nothing known: an empty sum of sizes is 0, not unknown.
+    static var empty: SendProgress { var p = SendProgress(); p.bytesTotal = 0; return p }
 }
 
 final class Flag: @unchecked Sendable {

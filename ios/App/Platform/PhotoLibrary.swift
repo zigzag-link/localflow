@@ -14,6 +14,8 @@ struct PhotoLibrary: ItemSource {
         return status == .authorized || status == .limited
     }
 
+    static func wasRefused() -> Bool { [.denied, .restricted].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite)) }
+
     static func askForAccess() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         return status == .authorized || status == .limited

@@ -6,10 +6,19 @@ struct RootView: View {
 
     var body: some View {
         #if DEBUG
-        if let screen = UserDefaults.standard.string(forKey: "lfScreen") { ScreenGallery(screen: screen).environment(app) } else { content }
+        if let screen = UserDefaults.standard.string(forKey: "lfScreen") { ScreenGallery(screen: screen).environment(app) } else { opening }
         #else
-        content
+        opening
         #endif
+    }
+
+    @State private var isOpening = true
+
+    private var opening: some View {
+        ZStack {
+            content
+            if isOpening { SplashView { withAnimation(.easeInOut(duration: 0.45)) { isOpening = false } }.zIndex(1).transition(.opacity) }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -52,16 +61,14 @@ private struct ScreenGallery: View {
         case "connect": ConnectView()
         case "hint": AcceptHintView {}
         case "settings": SettingsView()
-        case "choose": NavigationStack { ChooseList(state: .ready(scan)).navigationTitle("Send photos").navigationBarTitleDisplayMode(.inline) }
-        case "choose-looking": NavigationStack { ChooseList(state: .looking(3200)).navigationTitle("Send photos").navigationBarTitleDisplayMode(.inline) }
-        case "choose-refused": NavigationStack { ChooseList(state: .refused).navigationTitle("Send photos").navigationBarTitleDisplayMode(.inline) }
-        default: NavigationStack { SendView(progress: progress, failed: failed, current: current, lastSent: last, pcName: "DESKTOP-ONE").toolbar { Button("Settings", systemImage: "gearshape") {} } }
+        case "splash": SplashView {}
+        default: NavigationStack { HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, lastSent: screen == "home-first" ? nil : last, pcName: "DESKTOP-ONE").toolbar { Button("Settings", systemImage: "gearshape") {} } }
         }
     }
 
     private var progress: SendProgress {
         var p = SendProgress()
-        guard screen != "send-idle" else { return p }
+        guard !screen.hasPrefix("home") else { return p }
         p.total = 1000; p.prepared = 640; p.sent = 212; p.bytesSent = 1_240_000_000; p.bytesTotal = 6_800_000_000
         switch screen {
         case "send-approval": p.phase = .waitingForApproval
@@ -73,6 +80,16 @@ private struct ScreenGallery: View {
         default: p.phase = .sending
         }
         return p
+    }
+
+    private var photos: PhotoCounts {
+        switch screen {
+        case "home-first": .notAsked
+        case "home-refused": .refused
+        case "home-looking": .looking(3200)
+        case "home-done": .known({ var s = scan; s.notSent = []; s.photosNotSent = 0; return s }())
+        default: .known(scan)
+        }
     }
 
     private var scan: PhotoLibrary.Scan {

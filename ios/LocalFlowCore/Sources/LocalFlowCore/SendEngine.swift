@@ -185,6 +185,16 @@ public actor SendEngine {
         try? ledger.save()
     }
 
+    /// Forgets a send that has ended. Prepared copies nobody will send go with it.
+    public func clear() {
+        guard uploading.isEmpty, offering == nil, settling == nil else { return }
+        for item in ledger.items where item.localFile != nil { deletePrepared(item.id) }
+        ledger.remove { _ in true }
+        halt = nil
+        publish()
+        try? ledger.save()
+    }
+
     public func items() -> [SendItem] { ledger.items }
 
     /// The few rows a screen shows.

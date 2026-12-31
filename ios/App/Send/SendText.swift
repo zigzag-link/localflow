@@ -35,7 +35,7 @@ enum SendText {
     }
 
     /// The button that goes on after a stop.
-    static func goOn(_ reason: StopReason) -> LocalizedStringResource {
+    static func goOn(_ reason: StopReason) -> LocalizedStringKey {
         switch reason {
         case .declined, .noAnswer: "Ask again"
         case .byPerson, .relaunched, .noSpace, .unreachable: "Send the rest"

@@ -51,9 +51,9 @@ import Testing
 
     @Test func sizeOnlyWhenAllAreKnown() {
         let known = SendItem(batch: UUID(), size: 5), unknown = SendItem(batch: UUID())
-        #expect(ChooseList.size([known, known]) == 10)
-        #expect(ChooseList.size([known, unknown]) == nil)
-        #expect(ChooseList.size([]) == nil)
+        #expect(HomeContent.size([known, known]) == 10)
+        #expect(HomeContent.size([known, unknown]) == nil)
+        #expect(HomeContent.size([]) == nil)
     }
 
     @Test func photoTypes() {

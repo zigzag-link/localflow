@@ -12,18 +12,23 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
     private(set) var lastSent: LastSent?
     /// Photos that were not ready when the app was closed.
     private(set) var toReselect: [String] = []
+    private(set) var photos = PhotoCounts.notAsked
+    private(set) var isOnline: Bool?
+    private let client: PCClient
     private let engine: SendEngine?
     /// What this computer already has.
     let record: SentRecord
     private var watching: Task<Void, Never>?
+    private let signedOut: () -> Void
 
     static let mostCompatibleKey = "mostCompatible"
 
     init(pairing: Pairing, token: String, signedOut: @escaping () -> Void) {
+        self.signedOut = signedOut
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpMaximumConnectionsPerHost = 6 // 4 uploads and the short requests
         configuration.waitsForConnectivity = false
-        let client = PCClient(address: pairing.address, token: token, transport: URLSessionTransport(configuration: configuration))
+        client = PCClient(address: pairing.address, token: token, transport: URLSessionTransport(configuration: configuration))
         let folder = SharedPaths.container.appending(path: "send")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         record = SentRecord(file: folder.appending(path: "sent-\(pairing.pcID).txt"))
@@ -76,6 +81,29 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
     func resume() { Task { await engine?.resume() } }
     func retry() { Task { await engine?.retryFailed() } }
     func save() { Task { await engine?.save() } }
+
+    /// Counts what is on the phone and what of it the computer does not have yet.
+    func lookAtPhotos(asks: Bool) async {
+        if asks { _ = await PhotoLibrary.askForAccess() }
+        guard PhotoLibrary.hasAccess() else {
+            photos = PhotoLibrary.wasRefused() ? .refused : .notAsked
+            return
+        }
+        if case .known = photos {} else { photos = .looking(0) }
+        let scan = await PhotoLibrary.scan(record: record) { n in Task { @MainActor [weak self] in if case .looking = self?.photos { self?.photos = .looking(n) } } }
+        if !Task.isCancelled { photos = .known(scan) }
+    }
+
+    /// Runs while the app is in front. It also makes this phone show as connected on the computer.
+    func watchTheComputer() async {
+        while !Task.isCancelled {
+            do { _ = try await client.me(); isOnline = true } catch PCError.unauthorized { signedOut() } catch { if !Task.isCancelled { isOnline = false } }
+            try? await Task.sleep(for: .seconds(4))
+        }
+    }
+
+    /// Back to the start after a send.
+    func close() { Task { await engine?.clear(); await lookAtPhotos(asks: false) } }
 
     private func take(_ progress: SendProgress) async {
         guard let engine else { return }
