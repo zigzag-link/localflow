@@ -1,0 +1,47 @@
+'use strict';
+// Run: npx electron ios/demo/pc.js <folder>
+// The computer's side of the recording for App Review: the real src/main.js with a profile of its own. It presses
+// Approve and Accept like a person would, and keeps a picture of the window about ten times a second.
+const { app } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+const out = path.resolve(process.argv[2]);
+const dir = (name) => { const d = path.join(out, name); fs.mkdirSync(d, { recursive: true }); return d; };
+app.setPath('userData', dir('data'));
+app.setPath('downloads', dir('downloads'));
+fs.writeFileSync(path.join(out, 'data', 'settings.json'), JSON.stringify({ language: 'en', theme: 'light', deviceName: 'Test computer', onboarded: true, autoUpdate: false, notifications: false }));
+const main = require('../../src/main');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const page = (code) => main.getWindow().webContents.executeJavaScript(code, true);
+const press = async (act) => {
+  if (!await page(`!!document.querySelector('[data-act="${act}"]')`)) return false;
+  await sleep(2500); // long enough to read
+  await page(`document.querySelector('[data-act="${act}"]')?.click()`);
+  console.log(new Date().toISOString(), act);
+  return true;
+};
+
+(async () => {
+  await app.whenReady();
+  while (!main.getWindow() || !main.getEngine()?.code) await sleep(200);
+  const engine = main.getEngine();
+  await sleep(2000);
+  const tell = () => fs.writeFileSync(path.join(out, 'pc.json'), JSON.stringify({ address: `${process.env.LF_IP}:${engine.port}`, code: engine.code }));
+  tell();
+  setInterval(tell, 1000);
+  const frames = dir('frames');
+  (async () => {
+    for (;;) {
+      const at = Date.now();
+      const image = await main.getWindow().webContents.capturePage();
+      if (!image.isEmpty()) fs.writeFileSync(path.join(frames, `${at}.jpg`), image.toJPEG(90));
+      await sleep(Math.max(0, 100 - (Date.now() - at)));
+    }
+  })().catch((e) => { console.error(e); app.exit(1); });
+  while (!await press('pair-yes')) await sleep(200);
+  while (!await press('offer-yes')) await sleep(200);
+  await sleep(1000);
+  await page(`document.querySelector('[data-act="nav"][data-view="transfers"]').click()`);
+})().catch((e) => { console.error(e); app.exit(1); });

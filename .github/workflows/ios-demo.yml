@@ -1,0 +1,55 @@
+name: iOS demo video
+
+# Records the iPhone app in the simulator, sending to the real computer app, for App Review: [demo] in the commit message.
+on:
+  push:
+    branches: ['ios/dev']
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: contains(github.event.head_commit.message, '[demo]')
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen ffmpeg
+      - run: npm ci
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/LocalFlow.xcodeproj -scheme Demo \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
+      - name: Record
+        run: |
+          mkdir -p /tmp/lf-demo/photos
+          ffmpeg -loglevel error -f lavfi -i "gradients=s=4032x3024:n=5:speed=0.3:r=1" -vf noise=alls=10 -frames:v 80 -q:v 2 /tmp/lf-demo/photos/%03d.jpg
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid')
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl addmedia "$udid" /tmp/lf-demo/photos/*.jpg
+          LF_IP=$(ipconfig getifaddr en0) npx electron ios/demo/pc.js /tmp/lf-demo > /tmp/lf-demo/pc.log 2>&1 & pc=$!
+          for i in $(seq 60); do [ -f /tmp/lf-demo/pc.json ] && break; sleep 1; done
+          cat /tmp/lf-demo/pc.json
+          xcrun simctl io "$udid" recordVideo --codec h264 /tmp/lf-demo/phone.mov 2> /tmp/lf-demo/phone.log & video=$!
+          until grep -q "Recording started" /tmp/lf-demo/phone.log; do sleep 0.1; done
+          python3 -c 'import time; print(int(time.time() * 1000))' > /tmp/lf-demo/phone.start
+          set +e
+          xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme Demo -destination "id=$udid" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO | tee /tmp/lf-demo/test.log | xcbeautify
+          result=${PIPESTATUS[0]}
+          kill -INT $video; wait $video
+          kill $pc
+          cat /tmp/lf-demo/pc.log
+          ls /tmp/lf-demo/downloads/LocalFlow | wc -l
+          rm -rf /tmp/lf-demo/photos /tmp/lf-demo/downloads /tmp/lf-demo/data
+          exit $result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo
+          path: /tmp/lf-demo

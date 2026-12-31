@@ -41,7 +41,24 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: LocalFlow
+  DemoTests: # the recording for App Review
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [DemoTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zigzag.localflow.demo
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: LocalFlow
 schemes:
+  Demo:
+    build:
+      targets:
+        LocalFlow: all
+        DemoTests: [test]
+    test:
+      targets: [DemoTests]
   LocalFlow:
     build:
       targets:
