@@ -195,7 +195,7 @@ private struct ScreenGallery: View {
         func past(_ hours: Double, _ sent: Int, _ bytes: Int64, failed: Int = 0, _ outcome: PastSend.Outcome = .done) -> PastSend {
             PastSend(id: UUID(), date: Date() - hours * 3600, pcName: "DESKTOP-ONE", sent: sent, failed: failed, bytes: bytes, outcome: outcome)
         }
-        return ["home-first", "transfers-empty"].contains(screen) ? [] : [past(2, 1000, 6_800_000_000), past(27, 212, 1_240_000_000, failed: 2), past(75, 64, 310_000_000, .canceled), past(200, 1, 2_400_000)]
+        return ["home-first", "transfers-empty"].contains(screen) ? [] : [past(2, 1000, 6_800_000_000), past(27, 212, 1_240_000_000, failed: isStore ? 0 : 2), past(75, 64, 310_000_000, isStore ? .done : .canceled), past(200, 1, 2_400_000)]
     }
     private func item(_ name: String, _ size: Int64, _ sample: Int = 0) -> SendItem { SendItem(batch: UUID(), assetID: Self.samples.indices.contains(sample) ? Self.samples[sample] : nil, name: name, size: size) }
     private var failed: [SendItem] { ["send-failed", "transfers"].contains(screen) ? [item("IMG_0098.MOV", 0), item("IMG_0099.HEIC", 0)] : [] }

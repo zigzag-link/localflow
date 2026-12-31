@@ -112,7 +112,11 @@ jobs:
             for screen in ${4:-$all}; do
               xcrun simctl launch --terminate-running-process "$udid" com.zigzag.localflow -lfScreen "$screen" -AppleLanguages "($2)" -AppleLocale "$3" "${@:5}" >/dev/null
               sleep ${{ matrix.text == 'store' && 4 || 2 }}
-              xcrun simctl io "$udid" screenshot "shots/$screen.$1.png" >/dev/null 2>&1
+              for try in 1 2 3 4 5; do
+                xcrun simctl io "$udid" screenshot "shots/$screen.$1.png" >/dev/null 2>&1
+                [ "$(stat -f %z "shots/$screen.$1.png")" -gt 120000 ] && break # smaller: still the empty launch screen
+                sleep 4
+              done
             done
           }
           xcrun simctl launch "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
