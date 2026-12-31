@@ -17,6 +17,14 @@ struct TestSource: ItemSource {
     }
 }
 
+/// Finishes its copy even when nobody waits for it any more, as the photo library does.
+struct StubbornSource: ItemSource {
+    let source: TestSource
+    func prepare(_ item: SendItem, into folder: URL, mayDownload: Bool) async throws -> PreparedFile {
+        try await Task.detached { try await source.prepare(item, into: folder, mayDownload: mayDownload) }.value
+    }
+}
+
 extension SendEngine {
     func start(_ ids: [UUID], assetIDs: [String?], source: TestSource) { start(zip(ids, assetIDs).map { SendItem(id: $0, batch: UUID(), assetID: $1) }, source: source) }
 }
@@ -32,7 +40,9 @@ actor FakePC: PCLink {
     /// Runs before an upload counts as arrived; may throw.
     var trouble: (@Sendable (_ name: String, _ row: Int, _ nth: Int) async throws -> Void)?
     var receipt: [Int]?
+    private var isGone = false
 
+    func leave() { isGone = true }
     func set(answer: OfferState = .accepted, asks: Bool = false, receipt: [Int]? = nil, trouble: (@Sendable (String, Int, Int) async throws -> Void)? = nil) {
         self.answer = answer; self.asks = asks; self.receipt = receipt; self.trouble = trouble
     }
@@ -46,6 +56,7 @@ actor FakePC: PCLink {
     }
     func offerState(id: String) async throws -> OfferState { answer }
     func cancelOffer(id: String) async throws -> [Int] {
+        if isGone { throw PCError.unreachable }
         canceled.append(id)
         if let receipt { saved[id] = Set(receipt); self.receipt = nil; return receipt }
         return Array(saved[id] ?? [])
@@ -234,8 +245,21 @@ actor FakePC: PCLink {
         await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
         try await Task.sleep(for: .milliseconds(100))
         #expect(await e.snapshot().prepared == 0)
+        #expect(await e.snapshot().isPhoneFull)
         isFull.value = false
         #expect(try await until(e) { $0.phase == .finished }.sent == 5)
+    }
+
+    /// People may delete photos when they read that the phone is full.
+    @Test func aBigFileWaitingForItsTurnIsNotAFullPhone() async throws {
+        let pc = FakePC()
+        let (items, source) = try library(2, delay: 0.3)
+        let e = try engine(pc, ahead: 50, library: source)
+        await e.start(items, source: nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await e.snapshot().prepared == 0)
+        #expect(await e.snapshot().isPhoneFull == false)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 2)
     }
 
     // MARK: - from the photo library: sizes are known before a file is prepared
@@ -361,8 +385,19 @@ actor FakePC: PCLink {
         let (ids, source) = try source(6)
         await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
         _ = try await until(e) { $0.phase == .stopped(.unreachable) }
+        await pc.leave()
         await e.cancelRest()
         #expect(await e.snapshot() == SendProgress.empty)
+    }
+
+    @Test func aCopyThatComesTooLateIsDeleted() async throws {
+        let (items, source) = try library(4, delay: 0.2)
+        let e = try engine(FakePC(), library: StubbornSource(source: source))
+        await e.start(items, source: nil)
+        try await Task.sleep(for: .milliseconds(50))
+        await e.cancelRest()
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path) == [])
     }
 
     @Test func choosingTheSameTwiceSendsItOnce() async throws {
@@ -417,7 +452,8 @@ actor FakePC: PCLink {
 
         let (newIDs, again) = try self.source(7)
         await second.start(newIDs, assetIDs: (5..<12).map { "asset\($0)" }, source: again)
-        #expect(try await until(second) { $0.phase == .finished }.needsReselect == 0)
+        let all = try await until(second) { $0.phase == .finished && $0.needsReselect == 0 }
+        #expect(all.sent == 12 && all.total == 12) // still one send, with what had arrived before
     }
 }
 
