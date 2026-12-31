@@ -82,7 +82,7 @@ jobs:
   # [store] takes the ones for the App Store instead, in full size on the largest iPhone, and every other language on the
   # smallest one.
   screens:
-    if: contains(github.event.head_commit.message, '[screens]') || contains(github.event.head_commit.message, '[store]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screens]') || contains(github.event.head_commit.message, '[store]')
     strategy:
       fail-fast: false
       matrix:
