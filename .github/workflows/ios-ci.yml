@@ -33,8 +33,12 @@ jobs:
       - run: swift test --package-path ios/LocalFlowCore
 
   app:
-    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen
@@ -56,8 +60,10 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
       - name: Test
-        timeout-minutes: 15
+        timeout-minutes: 8
         run: |
-          set -o pipefail
+          sysctl hw.memsize hw.ncpu; uptime; vm_stat | head -4
+          (while sleep 30; do uptime; done) & load=$!
           xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme LocalFlow -parallel-testing-enabled NO \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd"
+          kill $load
