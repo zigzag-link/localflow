@@ -27,7 +27,7 @@ struct LabPhotoPicker: UIViewControllerRepresentable {
 }
 
 /// An item provider only ever used by the one task that loads it.
-private struct Item: @unchecked Sendable { let provider: NSItemProvider }
+struct LabItem: @unchecked Sendable { let provider: NSItemProvider }
 
 struct LabPhotoResult: Sendable {
     var size: Int64 = 0
@@ -38,8 +38,7 @@ struct LabPhotoResult: Sendable {
 
 enum LabPhotos {
     /// Loads every picked item, 4 at a time, the way the app will. Copies are measured and deleted.
-    static func load(_ results: [PHPickerResult], progress: @escaping @MainActor (Int) -> Void) async -> (first: Double, total: Double, all: [LabPhotoResult]) {
-        let items = results.map { Item(provider: $0.itemProvider) }
+    static func load(_ items: [LabItem], progress: @escaping @MainActor (Int) -> Void) async -> (first: Double, total: Double, all: [LabPhotoResult]) {
         let started = Date()
         return await withTaskGroup(of: LabPhotoResult.self) { group in
             var left = items[...]
@@ -60,7 +59,7 @@ enum LabPhotos {
         }
     }
 
-    private static func load(_ item: Item) async -> LabPhotoResult {
+    private static func load(_ item: LabItem) async -> LabPhotoResult {
         let started = Date()
         let type = item.provider.registeredTypeIdentifiers.first {
             guard let type = UTType($0) else { return false }

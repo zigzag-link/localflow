@@ -111,7 +111,7 @@ import SwiftUI
         guard !results.isEmpty else { return }
         await run("جارٍ تجهيز \(results.count)…") {
             let listDelay = Date().timeIntervalSince(doneAt)
-            let (first, total, all) = await LabPhotos.load(results) { self.busy = "تم تجهيز \($0) من \(results.count)" }
+            let (first, total, all) = await LabPhotos.load(results.map { LabItem(provider: $0.itemProvider) }) { self.busy = "تم تجهيز \($0) من \(results.count)" }
             let good = all.filter { $0.problem == nil }
             let kinds = Dictionary(grouping: good, by: \.kind).map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", ")
             let problems = Dictionary(grouping: all.compactMap(\.problem), by: { $0 }).map { "\($0.key) x\($0.value.count)" }.joined(separator: ", ")
