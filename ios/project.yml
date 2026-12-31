@@ -23,7 +23,7 @@ targets:
         excludes: [Info.plist, LocalFlow.entitlements]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.localflow.ios
+        PRODUCT_BUNDLE_IDENTIFIER: com.zigzag.localflow
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: App/LocalFlow.entitlements
@@ -37,7 +37,7 @@ targets:
     sources: [AppTests]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.localflow.ios.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.zigzag.localflow.tests
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: LocalFlow

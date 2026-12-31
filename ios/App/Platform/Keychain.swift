@@ -8,7 +8,7 @@ enum Keychain {
     private static var item: [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "app.localflow.ios.token",
+            kSecAttrService: "com.zigzag.localflow.token",
             kSecAttrAccount: "pc",
             kSecAttrAccessGroup: SharedPaths.group,
         ]

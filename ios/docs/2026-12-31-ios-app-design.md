@@ -88,7 +88,7 @@ Rules that shape it:
 - One "PC link" protocol with two implementations: the real client and `DemoPC`.
 - State that must survive a relaunch (pairing, ledger) is stored in the App Group container so the share extension reads the same data. The token is in the Keychain.
 
-Identifiers (to confirm with the owner): bundle `app.localflow.ios`, extension `app.localflow.ios.share`, App Group `group.app.localflow.ios`. Minimum iOS 18.0 (covers iPhone XR/XS and later; Apple's last published figure is iOS 26 on 79% of all iPhones, June 2026 [doc: https://developer.apple.com/support/app-store/]).
+Identifiers (to confirm with the owner): bundle `com.zigzag.localflow`, extension `com.zigzag.localflow.share`, App Group `group.app.localflow.ios`. Minimum iOS 18.0 (covers iPhone XR/XS and later; Apple's last published figure is iOS 26 on 79% of all iPhones, June 2026 [doc: https://developer.apple.com/support/app-store/]).
 
 ## 6. Screens
 
