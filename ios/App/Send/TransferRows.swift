@@ -47,7 +47,9 @@ struct PastSendRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(send.sent) files").font(.subheadline.weight(.semibold)).foregroundStyle(Color(.ink))
                 Text("Sent to \(send.pcName.unbroken)").font(.footnote).foregroundStyle(Color(.muted))
-                Text(verbatim: "\(send.date.formatted(.relative(presentation: .named))) · \(send.bytes.formatted(.byteCount(style: .file)))").font(.footnote).foregroundStyle(Color(.muted))
+                TimelineView(.everyMinute) { _ in
+                    Text(verbatim: "\(send.date.formatted(.relative(presentation: .named))) · \(send.bytes.asSize)").font(.footnote).foregroundStyle(Color(.muted))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             switch kind {

@@ -24,12 +24,12 @@ struct ConnectView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Card("No QR code?") {
-                    Text("LocalFlow on the computer shows an address under it.").font(.subheadline).foregroundStyle(Color(.muted))
+                    Text("LocalFlow on the computer shows an address next to it.").font(.subheadline).foregroundStyle(Color(.muted))
                     SecondaryButton("Enter the address", systemImage: "keyboard") { path.append(.address) }
                 }
                 Card("LocalFlow is not on the computer yet?") {
                     Text("Open this link on your PC.").font(.subheadline).foregroundStyle(Color(.muted))
-                    ShareLink(item: Self.pcApp) { Label("Get LocalFlow for Windows", systemImage: "square.and.arrow.up") }.font(.headline).frame(minHeight: 44)
+                    ShareLink(item: Self.pcApp) { Label("Get LocalFlow for Windows", systemImage: "square.and.arrow.up").font(.headline).frame(minHeight: 44).contentShape(.rect) }
                 }
             }
             .navigationTitle("Connect")
@@ -68,11 +68,12 @@ private struct AddressView: View {
             } footer: {
                 if isWrong {
                     Label("This is not an address on your Wi-Fi. It looks like 192.168.1.5.", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color(.badInk))
                 } else {
                     Text("LocalFlow on the computer shows it next to the QR code.")
                 }
             }
+            .listRowBackground(Color(.surface))
         }
         .onBrandGround()
         .navigationTitle("Enter the address")

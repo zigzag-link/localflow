@@ -7,7 +7,8 @@ enum SendText {
     static func headline(_ p: SendProgress) -> LocalizedStringResource {
         switch p.phase {
         case .stopped: "Stopped. \(p.sent) of \(p.total) files sent"
-        case .finished where p.sent == p.total: "All \(p.total) files are on the computer"
+        case .finished where p.isComplete: "All \(p.total) files are on the computer"
+        case .finished: "\(p.sent) of \(p.total + p.canceled) files sent"
         default: "\(p.sent) of \(p.total) files sent"
         }
     }
@@ -18,7 +19,7 @@ enum SendText {
         case .reconnecting: "Reconnecting…"
         case .preparing, .sending:
             if p.isPhoneFull { "This iPhone is almost full. Free some space to go on." }
-            else if p.late > 0, p.prepared + p.failed + p.late >= p.total { "The last \(p.late) are being downloaded from iCloud" }
+            else if p.late > 0, p.prepared + p.failed + p.late >= p.total { "Some files are taking longer. They may be downloading from iCloud." }
             else if p.phase == .preparing { "Getting photos ready" }
             else { nil }
         case .stopped(.declined): "The computer declined the files."
@@ -35,7 +36,8 @@ enum SendText {
         case .waitingForApproval: "Waiting for approval"
         case .reconnecting: "Reconnecting…"
         case .stopped, .signedOut: "Stopped"
-        case .finished: "Done"
+        case .finished where p.isComplete: "Done"
+        case .finished: "Not sent (\(p.missing))"
         default: "Transferring"
         }
     }
@@ -44,13 +46,13 @@ enum SendText {
     static func amount(_ p: SendProgress, speed: Double?, secondsLeft: Double?) -> String? {
         guard let total = p.bytesTotal, total > 0 else { return nil }
         var parts = [part(p.bytesSent, of: total)]
-        if let speed { parts.append("\(Int64(speed).formatted(.byteCount(style: .file)))/s") }
+        if let speed { parts.append(String(localized: "\(Int64(speed).asSize)/s")) }
         if let secondsLeft { parts.append(String(localized: left(secondsLeft))) }
         return parts.joined(separator: " · ")
     }
 
     static func part(_ sent: Int64, of total: Int64) -> String {
-        String(localized: "\(min(sent, total).formatted(.byteCount(style: .file))) of \(total.formatted(.byteCount(style: .file)))")
+        String(localized: "\(min(sent, total).asSize) of \(total.asSize)")
     }
 
     /// In whole minutes, rounded up: a guess should not look like a clock.
@@ -67,6 +69,11 @@ enum SendText {
         case .byPerson, .relaunched, .noSpace, .unreachable: "Send the rest"
         }
     }
+}
+
+extension Int64 {
+    /// Counted in 1024s like the Windows app, so that both show the same size for the same file.
+    var asSize: String { formatted(.byteCount(style: .memory)) }
 }
 
 extension String {

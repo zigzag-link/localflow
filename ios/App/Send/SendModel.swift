@@ -32,9 +32,9 @@ import SwiftUI
         configuration.waitsForConnectivity = false
         client = PCClient(address: pairing.address, token: token, transport: URLSessionTransport(configuration: configuration))
         let folder = SharedPaths.container.appending(path: "send")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let own = Self.folder(for: pairing.pcID, in: folder)
         record = SentRecord(file: folder.appending(path: "sent-\(pairing.pcID).txt"))
-        engine = try? SendEngine(link: client, folder: folder, library: PhotoLibrary(), record: record, freeSpace: Self.freeSpace)
+        engine = try? SendEngine(link: client, folder: own, library: PhotoLibrary(), record: record, freeSpace: Self.freeSpace)
         history = SendHistory(file: folder.appending(path: "history.json"))
         guard let engine else { return }
         watching = Task { [weak self] in
@@ -46,6 +46,17 @@ import SwiftUI
                 try? await Task.sleep(for: .milliseconds(150)) // the stream keeps only the newest
             }
         }
+    }
+
+    /// A send belongs to one computer: "all files are on the computer" must never be said of another one. What a
+    /// send to another computer left behind is deleted; what arrived there stays in its record.
+    nonisolated static func folder(for pcID: String, in folder: URL) -> URL {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name != pcID && name != "history.json" && !name.hasPrefix("sent-") {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
+        let own = folder.appending(path: pcID)
+        try? FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        return own
     }
 
     func send(_ items: [SendItem]) {
@@ -62,7 +73,7 @@ import SwiftUI
 
     private func remember(_ p: SendProgress, _ outcome: PastSend.Outcome) {
         let id = UserDefaults.standard.string(forKey: "sendID").flatMap(UUID.init) ?? UUID()
-        history.put(PastSend(id: id, date: Date(), pcName: pcName, sent: p.sent, failed: p.failed, bytes: p.bytesSent, outcome: outcome))
+        history.put(PastSend(id: id, pcName: pcName, p, outcome))
     }
 
     func clearHistory() { history.clear() }
@@ -76,8 +87,10 @@ import SwiftUI
         if PhotoLibrary.hasAccess(), !UserDefaults.standard.bool(forKey: Self.mostCompatibleKey), names.count == results.count {
             Task {
                 let scan = await PhotoLibrary.scan(ids: names, record: record) { _ in }
-                if scan.photos == results.count { return await engine.start(scan.all, source: nil) }
-                await sendFromPicker(results, to: engine) // some of them are not open to us
+                if !scan.all.isEmpty { await engine.start(scan.all, source: nil) }
+                let seen = Set(scan.all.compactMap(\.assetID))
+                let rest = results.filter { $0.assetIdentifier.map(seen.contains) != true } // not open to us, or without a file we know
+                if !rest.isEmpty { await sendFromPicker(rest, to: engine) }
             }
         } else { Task { await sendFromPicker(results, to: engine) } }
     }
@@ -93,6 +106,15 @@ import SwiftUI
     func retry() { Task { await engine?.retryFailed() } }
     func save() { Task { await engine?.save() } }
 
+    /// This computer is let go of. Nothing looks at this model any more, so it cleans up by itself.
+    func leave() {
+        Task {
+            await engine?.stop()
+            if let end = await engine?.snapshot(), end.hasRest { remember(end, .canceled) }
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+
     /// Counts what is on the phone and what of it the computer does not have yet.
     func lookAtPhotos(asks: Bool) async {
         if asks { _ = await PhotoLibrary.askForAccess() }
@@ -100,7 +122,7 @@ import SwiftUI
             photos = PhotoLibrary.wasRefused() ? .refused : .notAsked
             return
         }
-        if case .known = photos {} else { photos = .looking(0) }
+        photos = .looking(0) // people delete by what the last look said, so an old one is not shown
         let scan = await PhotoLibrary.scan(record: record) { n in Task { @MainActor [weak self] in if case .looking = self?.photos { self?.photos = .looking(n) } } }
         if !Task.isCancelled { photos = .known(scan) }
     }
@@ -116,11 +138,13 @@ import SwiftUI
     /// Back to the start after a send.
     func close() {
         if progress.phase != .finished, progress.total > 0 { remember(progress, .done) } // stopped, with nothing left to send
+        photos = .looking(0) // the last look was before this send
         Task { await engine?.clear(); await lookAtPhotos(asks: false) }
     }
 
     /// Gives up the rest of a stopped send. What did not arrive counts as not sent, and can be sent another time.
     func cancelSend() {
+        photos = .looking(0)
         Task {
             guard let end = await engine?.cancelRest() else { return }
             if end.total > 0 { remember(end, .canceled) }
@@ -134,12 +158,13 @@ import SwiftUI
         failed = rows.failed
         current = rows.uploading
         toReselect = progress.needsReselect == 0 ? [] : await engine.items().filter { $0.state == .needsReselect }.compactMap(\.assetID)
-        if progress.phase == .finished, self.progress.phase != .finished, progress.sent > 0, self.progress.phase != .idle {
+        if progress.phase == .finished, self.progress.phase != .finished, self.progress.phase != .idle {
             remember(progress, .done)
         }
         if progress.phase == .sending { rate.add(progress.bytesSent) } else { rate.reset() }
         speed = rate.bytesPerSecond
-        secondsLeft = progress.bytesTotal.flatMap { rate.secondsLeft(of: $0) }
+        let lost = failed.reduce(0) { $0 + ($1.size ?? 0) } // these do not come any more
+        secondsLeft = progress.bytesTotal.flatMap { rate.secondsLeft(of: $0 - lost) }
         self.progress = progress
         UIApplication.shared.isIdleTimerDisabled = progress.isActive
     }

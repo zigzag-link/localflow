@@ -35,7 +35,7 @@ struct SettingsContent: View {
             }
             Card("Photos and videos") {
                 Toggle("Most compatible format", isOn: $isMostCompatible).tint(Color(.buttonFill)).foregroundStyle(Color(.ink))
-                Text("For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored.")
+                Text("For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare, and without the video of a Live Photo or the original of an edited photo. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored.")
                     .font(.footnote).foregroundStyle(Color(.muted))
             }
             Card("Connection and security") {

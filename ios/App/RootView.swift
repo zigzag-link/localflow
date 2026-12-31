@@ -73,7 +73,7 @@ struct HomeView: View {
         .onChange(of: phase) { if phase == .background { send.save() } }
         .sensoryFeedback(trigger: send.progress.phase) { _, new in
             switch new {
-            case .finished: send.progress.failed == 0 ? .success : .warning
+            case .finished: send.progress.isComplete ? .success : .warning
             case .stopped(.declined), .stopped(.noAnswer), .stopped(.noSpace), .stopped(.unreachable): .warning
             default: nil
             }
@@ -81,8 +81,8 @@ struct HomeView: View {
         .task(id: phase) {
             guard phase == .active else { return }
             if !send.progress.isActive { await send.lookAtPhotos(asks: false) } // a look at the whole library would slow a send down
-            await send.watchTheComputer()
         }
+        .task(id: phase) { if phase == .active { await send.watchTheComputer() } }
     }
 }
 
@@ -123,6 +123,7 @@ private struct ScreenGallery: View {
         case "send-approval": p.phase = .waitingForApproval
         case "send-no-answer": p.phase = .stopped(.noAnswer)
         case "send-reselect": p.phase = .stopped(.relaunched); p.total = 600; p.needsReselect = 388
+        case "send-leftover": p.phase = .finished; p.total = 597; p.needsReselect = 388; p.canceled = 3; p.sent = 209; p.prepared = 209
         case "send-done": p.phase = .finished; p.sent = 1000; p.bytesSent = 6_800_000_000
         case "send-cloud": p.phase = .sending; p.sent = 850; p.prepared = 862; p.late = 138; p.bytesSent = 6_100_000_000
         case "send-failed": p.phase = .finished; p.total = 214; p.failed = 2

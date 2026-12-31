@@ -17,6 +17,22 @@
         }
       }
     },
+    "%@/s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/s"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/ث"
+          }
+        }
+      }
+    },
     "%lld files": {
       "localizations": {
         "en": {
@@ -74,6 +90,70 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld ملف"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files were canceled on the computer.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file was canceled on the computer."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files were canceled on the computer."
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لم يُلغَ أي ملف على الكمبيوتر."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُلغي ملف واحد على الكمبيوتر."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُلغي ملفان على الكمبيوتر."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُلغيت %lld ملفات على الكمبيوتر."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُلغي %lld ملفًا على الكمبيوتر."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُلغي %lld ملف على الكمبيوتر."
                 }
               }
             }
@@ -897,18 +977,18 @@
         }
       }
     },
-    "For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored.": {
+    "For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare, and without the video of a Live Photo or the original of an edited photo. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored."
+            "value": "For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare, and without the video of a Live Photo or the original of an edited photo. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "للصور التي تختارها بنفسك. عند التفعيل: تُرسل بصيغة JPEG وH.264 ويستغرق تجهيزها وقتًا أطول. عند الإيقاف: تُرسل كما هي محفوظة، وتحتاج بعض أجهزة Windows إلى إضافة لفتح صور HEIC وفيديوهات HEVC. إرسال كل الصور مرة واحدة يرسلها دائمًا كما هي محفوظة."
+            "value": "للصور التي تختارها بنفسك. عند التفعيل: تُرسل بصيغة JPEG وH.264 ويستغرق تجهيزها وقتًا أطول، وبدون فيديو Live Photo أو أصل الصورة المعدّلة. عند الإيقاف: تُرسل كما هي محفوظة، وتحتاج بعض أجهزة Windows إلى إضافة لفتح صور HEIC وفيديوهات HEVC. إرسال كل الصور مرة واحدة يرسلها دائمًا كما هي محفوظة."
           }
         }
       }
@@ -1025,22 +1105,6 @@
         }
       }
     },
-    "Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تُرسل Live Photos مع الفيديو الخاص بها، والصور المعدّلة مع الأصل. الصور المخفية لا تُرسل. لا يُحذف شيء من هذا الآيفون."
-          }
-        }
-      }
-    },
     "LocalFlow can only see the photos you allowed. To send all of them, allow full access in Settings.": {
       "localizations": {
         "en": {
@@ -1089,12 +1153,12 @@
         }
       }
     },
-    "LocalFlow on the computer shows an address under it.": {
+    "LocalFlow on the computer shows an address next to it.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow on the computer shows an address under it."
+            "value": "LocalFlow on the computer shows an address next to it."
           }
         },
         "ar": {
@@ -1313,22 +1377,6 @@
         }
       }
     },
-    "Nothing has been transferred yet.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing has been transferred yet."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لم يتم نقل أي شيء بعد."
-          }
-        }
-      }
-    },
     "Nothing is being sent now.": {
       "localizations": {
         "en": {
@@ -1437,6 +1485,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "الصور والفيديوهات"
+          }
+        }
+      }
+    },
+    "Photos you choose yourself are sent as you see them: without the video of a Live Photo, and without the original of an edited photo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos you choose yourself are sent as you see them: without the video of a Live Photo, and without the original of an edited photo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصور التي تختارها بنفسك تُرسل كما تراها: بدون فيديو Live Photo، وبدون أصل الصورة المعدّلة."
           }
         }
       }
@@ -1645,6 +1709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإعدادات"
+          }
+        }
+      }
+    },
+    "Some files are taking longer. They may be downloading from iCloud.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some files are taking longer. They may be downloading from iCloud."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعض الملفات تأخذ وقتًا أطول. قد تكون قيد التنزيل من iCloud."
           }
         }
       }
@@ -1869,22 +1949,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر حفظ الاتصال على الآيفون. حاول مرة أخرى."
-          }
-        }
-      }
-    },
-    "The last %lld are being downloaded from iCloud": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The last %lld are being downloaded from iCloud"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ تنزيل آخر %lld من iCloud"
           }
         }
       }
@@ -2125,6 +2189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "بانتظار الموافقة"
+          }
+        }
+      }
+    },
+    "When all are sent at once, Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When all are sent at once, Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند إرسال الكل مرة واحدة، تُرسل Live Photos مع الفيديو الخاص بها، والصور المعدّلة مع الأصل. الصور المخفية لا تُرسل. لا يُحذف شيء من هذا الآيفون."
           }
         }
       }

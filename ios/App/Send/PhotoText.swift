@@ -17,7 +17,7 @@ enum PhotoText {
     static func amount(_ items: [SendItem]) -> String {
         let files = String(localized: "\(items.count) files")
         guard let size = size(items) else { return files }
-        return "\(files) · \(size.formatted(.byteCount(style: .file)))"
+        return "\(files) · \(size.asSize)"
     }
 
     /// Only when every size is known: half a sum would mislead.

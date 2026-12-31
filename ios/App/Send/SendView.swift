@@ -12,11 +12,11 @@ struct SendScreen: View {
 
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
-                    speed: model.speed, secondsLeft: model.secondsLeft,
+                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible,
                     actions: .init(send: model.send, choose: { preselected = []; isPicking = true }, chooseAgain: { preselected = model.toReselect; isPicking = true },
                                    allowPhotos: { Task { await model.lookAtPhotos(asks: true) } }, openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
                                    stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers))
-            .sheet(isPresented: $isPicking) {
+            .sheet(isPresented: $isPicking) { [preselected] in // read here, or the first picker opens with the old choice
                 PhotoPicker(preselected: preselected, isMostCompatible: isMostCompatible) { results in
                     isPicking = false
                     model.pickedPhotos(results)
@@ -54,6 +54,7 @@ struct HomeContent: View {
     let pcName: String
     var speed: Double?
     var secondsLeft: Double?
+    var isMostCompatible = false
     var actions = Actions()
     @State var asksToSendAll = false
 
@@ -65,7 +66,7 @@ struct HomeContent: View {
                 choices
             } else { sending }
             Card("Recent transfers", action: history.isEmpty ? nil : CardAction("View all", run: actions.showTransfers)) {
-                if history.isEmpty { EmptyRow("Nothing has been transferred yet.") } else { Rows(items: Array(history.prefix(3))) { PastSendRow(send: $0) } }
+                if history.isEmpty { EmptyRow("History is empty.") } else { Rows(items: Array(history.prefix(3))) { PastSendRow(send: $0) } }
             }
         }
         .navigationTitle(Text(verbatim: "LocalFlow"))
@@ -137,11 +138,13 @@ struct HomeContent: View {
             Card("Photos and videos") {
                 Text("Send every photo and video on this iPhone at once. LocalFlow reads them from your library, so it asks for access first.").foregroundStyle(Color(.muted))
                 SecondaryButton("Choose photos", systemImage: "photo.on.rectangle", action: actions.choose)
+                asSeen
             }
         case .refused:
             Card("Photos and videos") {
                 Text("To send all photos at once, LocalFlow needs access to your photos.").foregroundStyle(Color(.muted))
                 SecondaryButton("Open Settings", systemImage: "gearshape", action: actions.openSettings)
+                asSeen
             }
         case .looking(let n):
             Card("Photos and videos") {
@@ -155,8 +158,9 @@ struct HomeContent: View {
             Card("Photos and videos") {
                 if !scan.newest.isEmpty {
                     HStack(spacing: 8) {
-                        ForEach(scan.newest, id: \.self) { id in Color.clear.aspectRatio(1, contentMode: .fit).overlay { PhotoThumb(assetID: id) } }
+                        ForEach(scan.newest, id: \.self) { id in Color.clear.aspectRatio(1, contentMode: .fit).overlay { PhotoThumb(assetID: id) }.frame(maxWidth: 64) }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Beside {
                     if PhotoText.isAllSent(scan) { Avatar(systemImage: "checkmark", kind: .good) }
@@ -178,9 +182,15 @@ struct HomeContent: View {
                             Button("Send \(scan.photos - scan.unreadable) photos and videos") { actions.send(scan.all) }
                         } message: { Text(verbatim: PhotoText.amount(scan.all)) }
                 }
-                Text("Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone.").font(.footnote).foregroundStyle(Color(.muted))
+                Text("When all are sent at once, Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone.").font(.footnote).foregroundStyle(Color(.muted))
+                if isMostCompatible { asSeen }
             }
         }
+    }
+
+    /// The picker hands over one file for each photo.
+    private var asSeen: some View {
+        Text("Photos you choose yourself are sent as you see them: without the video of a Live Photo, and without the original of an edited photo.").font(.footnote).foregroundStyle(Color(.muted))
     }
 
     // MARK: - a send
@@ -188,7 +198,8 @@ struct HomeContent: View {
     @ViewBuilder private var sending: some View {
         if let detail = SendText.detail(progress, pc: pcName.unbroken) { Note(detail, isTrouble ? .warning : .info) }
         if progress.needsReselect > 0 { Note("\(progress.needsReselect) photos were not ready when LocalFlow closed.", .warning) }
-        if progress.needsReselect > 0, progress.hasRest { SecondaryButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain) }
+        if progress.canceled > 0 { Note("\(progress.canceled) files were canceled on the computer.", .warning) }
+        if progress.needsReselect > 0, progress.hasRest || progress.phase == .finished { SecondaryButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain) }
         if !failed.isEmpty {
             Card("Not sent (\(progress.failed))") {
                 Rows(items: Array(failed.prefix(3))) { FailedRow(item: $0) }

@@ -19,7 +19,10 @@ struct Card<Content: View>: View {
             if let title {
                 Beside {
                     Text(title).font(.headline).foregroundStyle(Color(.ink)).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
-                    if let action { Button(action.title, action: action.run).font(.subheadline.weight(.semibold)) }
+                    if let action {
+                        // easy to hit, without making the header higher
+                        Button(action: action.run) { Text(action.title).font(.subheadline.weight(.semibold)).contentShape(Rectangle().inset(by: -13)) }
+                    }
                 }
             }
             content

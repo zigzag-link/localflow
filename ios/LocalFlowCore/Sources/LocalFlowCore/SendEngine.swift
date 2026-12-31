@@ -32,6 +32,11 @@ public struct SendProgress: Sendable, Equatable {
     public var bytesTotal: Int64?
 
     public init() {}
+
+    /// Chosen, and not on the PC (yet).
+    public var missing: Int { total + canceled - sent }
+    /// Over, and every chosen file is on the PC.
+    public var isComplete: Bool { phase == .finished && sent > 0 && missing == 0 }
 }
 
 /// A file on its way, with the bytes that have left the phone.
@@ -80,7 +85,7 @@ public actor SendEngine {
     private var sources: [UUID: any ItemSource] = [:]
     private var numbers: [UUID: Int] = [:]
     private var loading: Set<UUID> = [], slow: Set<UUID> = []
-    private var isHeld = false
+    private var isHeld = false, isFull = false
     private var preparing: [UUID: (number: Int, task: Task<Void, Never>)] = [:]
     private var loads = 0
     private var uploading: [UUID: Task<Void, Never>] = [:]
@@ -123,7 +128,8 @@ public actor SendEngine {
     public func start(_ new: [SendItem], source: (any ItemSource)?) {
         let batch = UUID()
         if ledger.count(.open) == 0 {
-            ledger.remove { $0.state == .sent || $0.state == .canceled }
+            // with photos that had to be chosen again the same send goes on
+            if ledger.count(.needsReselect) == 0 { ledger.remove { $0.state == .sent || $0.state == .canceled } }
             offersMade = 0
             startedAt = Date()
             firstReadyAt = nil
@@ -248,6 +254,7 @@ public actor SendEngine {
 
     private func prepareMore() {
         isHeld = false
+        isFull = false
         while loading.count < Self.parallel {
             let busy = loading.union(slow)
             let isLate: Bool, item: SendItem
@@ -260,7 +267,8 @@ public actor SendEngine {
             }
             let size = item.size ?? 0
             let isFirst = ledger.count(.onDisk) == 0 && busy.isEmpty // one file may be bigger than the limit
-            guard isFirst || ledger.bytesOnDisk + size <= timing.aheadLimit, freeSpace() >= Self.minimumFreeSpace + size else { isHeld = true; return }
+            isFull = freeSpace() < Self.minimumFreeSpace + size
+            guard isFirst || ledger.bytesOnDisk + size <= timing.aheadLimit, !isFull else { isHeld = true; return }
             load(item, from: source, mayDownload: isLate)
         }
     }
@@ -285,7 +293,11 @@ public actor SendEngine {
     }
 
     private func finished(_ id: UUID, _ number: Int, _ result: Result<PreparedFile, Error>) {
-        guard preparing[id]?.number == number else { return } // stopped meanwhile
+        guard preparing[id]?.number == number else { // stopped meanwhile
+            // The photo library finishes a copy also after it was canceled. A newer one has the same name.
+            if case .success(let late) = result, preparing[id] == nil, ledger[id]?.localFile != late.file.lastPathComponent { try? FileManager.default.removeItem(at: late.file) }
+            return
+        }
         preparing[id] = nil
         loading.remove(id)
         slow.remove(id)
@@ -552,7 +564,7 @@ public actor SendEngine {
         p.prepared = p.sent + ledger.count(.onDisk)
         p.late = ledger.count(.late)
         p.canceled = ledger.count(.canceled)
-        p.isPhoneFull = isHeld && ledger.count(.onDisk) == 0
+        p.isPhoneFull = isFull && ledger.count(.onDisk) == 0
         p.bytesSent = ledger.bytesSent + bytes.values.reduce(0, +)
         p.bytesTotal = ledger.unmeasured == 0 ? ledger.bytesTotal : nil
         switch halt {

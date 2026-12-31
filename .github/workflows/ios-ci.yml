@@ -100,7 +100,7 @@ jobs:
           xcrun simctl privacy "$udid" grant photos com.zigzag.localflow # the sample photos show in the small pictures
           mkdir -p shots
           shoot() { # name language locale
-            for screen in splash connect home home-first home-looking home-refused home-offline home-done home-limited home-again send-running send-cloud send-done send-approval send-no-answer send-reselect send-failed transfers transfers-empty settings code hint; do
+            for screen in splash connect home home-first home-looking home-refused home-offline home-done home-limited home-again send-running send-cloud send-done send-approval send-no-answer send-reselect send-leftover send-failed transfers transfers-empty settings code hint; do
               xcrun simctl launch --terminate-running-process "$udid" com.zigzag.localflow -lfScreen "$screen" -AppleLanguages "($2)" -AppleLocale "$3" >/dev/null
               sleep 2
               xcrun simctl io "$udid" screenshot "shots/$screen.$1.png" >/dev/null 2>&1

@@ -23,6 +23,7 @@ struct CodeEntryView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                .listRowBackground(Color(.surface))
             } else {
                 Section {
                     TextField("Pairing code", text: $code, prompt: Text(verbatim: "000000"))
@@ -31,14 +32,16 @@ struct CodeEntryView: View {
                         .environment(\.layoutDirection, .leftToRight)
                 } footer: {
                     if let problem {
-                        Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                        Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(Color(.badInk))
                     } else {
                         Text("The 6 digits LocalFlow shows on the computer.")
                     }
                 }
+                .listRowBackground(Color(.surface))
                 Section("Name of this iPhone") {
                     TextField("Name of this iPhone", text: $phoneName)
                 }
+                .listRowBackground(Color(.surface))
             }
         }
         .onBrandGround()

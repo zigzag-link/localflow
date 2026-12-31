@@ -32,7 +32,7 @@ import SwiftUI
         try? Keychain.setToken(nil)
         try? store.save(nil)
         pairing = nil
-        send?.stop()
+        send?.leave()
         send = nil
         showsAcceptHint = false
     }

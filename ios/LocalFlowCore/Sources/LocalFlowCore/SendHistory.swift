@@ -6,7 +6,9 @@ public struct PastSend: Codable, Sendable, Equatable, Identifiable {
     public let id: UUID
     public var date: Date
     public var pcName: String
-    public var sent, failed: Int
+    public var sent: Int
+    /// Everything that was chosen and did not arrive, for whatever reason.
+    public var failed: Int
     public var bytes: Int64
     public var outcome: Outcome
 
@@ -18,6 +20,10 @@ public struct PastSend: Codable, Sendable, Equatable, Identifiable {
         self.failed = failed
         self.bytes = bytes
         self.outcome = outcome
+    }
+
+    public init(id: UUID, date: Date = Date(), pcName: String, _ progress: SendProgress, _ outcome: Outcome) {
+        self.init(id: id, date: date, pcName: pcName, sent: progress.sent, failed: progress.missing, bytes: progress.bytesSent, outcome: outcome)
     }
 }
 
@@ -32,8 +38,10 @@ public struct SendHistory: Sendable {
         sends = (try? JSONDecoder().decode([PastSend].self, from: Data(contentsOf: file))) ?? []
     }
 
-    /// Files tried again belong to the same send, so it replaces its earlier entry.
+    /// Files tried again belong to the same send, so it replaces its earlier entry. Its date is that of the last file that arrived.
     public mutating func put(_ send: PastSend) {
+        var send = send
+        if let old = sends.first(where: { $0.id == send.id }), old.sent == send.sent { send.date = old.date }
         sends.removeAll { $0.id == send.id }
         sends = Array(([send] + sends).prefix(Self.limit))
         save()
