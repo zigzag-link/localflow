@@ -67,7 +67,7 @@ struct HomeView: View {
 
     var body: some View {
         MainTabs(page: $page, live: send.current.count) {
-            SendScreen(model: send, shop: app.shop, pcName: pairing.pcName) { page = .transfers }
+            SendScreen(model: send, shop: app.shop, pcName: pairing.pcName, showTransfers: { page = .transfers }, showPlans: { page = .plans })
         } transfers: {
             TransfersContent(progress: send.progress, current: send.current, failed: send.failed, history: send.history.sends, pcName: pairing.pcName, speed: send.speed, secondsLeft: send.secondsLeft,
                              stop: send.stop, retry: send.retry, clearHistory: send.clearHistory)

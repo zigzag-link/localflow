@@ -2,10 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>com.zigzag.localflow.lab.*</string>
-	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -33,21 +29,15 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_localflow._tcp</string>
-	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>LocalFlow uses the camera to scan the QR code on your computer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>LocalFlow looks for your computer on this Wi-Fi and sends files to it.</string>
+	<string>LocalFlow connects to your computer on this Wi-Fi and sends files to it.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>LocalFlow reads the photos you choose straight from your library, to send them to your computer.</string>
 	<key>UIApplicationSceneManifest</key>
@@ -55,8 +45,6 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<key>UIFileSharingEnabled</key>
-	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

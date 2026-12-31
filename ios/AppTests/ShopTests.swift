@@ -53,7 +53,11 @@ import Testing
         try await session.buyProduct(identifier: Plan.month.rawValue)
         #expect(try await bought(shop) == [.month] && shop.isPaid)
         try session.expireSubscription(productIdentifier: Plan.month.rawValue)
-        await shop.refresh()
+        for i in 0..<50 { // the end is listed late too
+            await shop.refresh()
+            guard shop.isPaid else { print("ShopTests: ended after \(i) tries"); break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
         #expect(!shop.isPaid)
         session.clearTransactions()
     }

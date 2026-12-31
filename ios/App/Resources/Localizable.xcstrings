@@ -1361,6 +1361,22 @@
         }
       }
     },
+    "Help and contact": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help and contact"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المساعدة والتواصل"
+          }
+        }
+      }
+    },
     "History": {
       "localizations": {
         "en": {
@@ -1437,6 +1453,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "قيد التنفيذ"
+          }
+        }
+      }
+    },
+    "Keep LocalFlow open until it finishes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep LocalFlow open until it finishes."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أبقِ LocalFlow مفتوحًا حتى ينتهي."
           }
         }
       }
@@ -2065,6 +2097,22 @@
         }
       }
     },
+    "Plans and purchases": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plans and purchases"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الباقات والمشتريات"
+          }
+        }
+      }
+    },
     "Privacy policy": {
       "localizations": {
         "en": {
@@ -2673,6 +2721,22 @@
         }
       }
     },
+    "The first %lld photos and videos are free. After that you choose a plan.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first %lld photos and videos are free. After that you choose a plan."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أول %lld صورة وفيديو مجانًا، وبعدها تختار باقة."
+          }
+        }
+      }
+    },
     "The free photos are used up": {
       "localizations": {
         "en": {
@@ -3164,7 +3228,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الدفع من خلال حساب Apple الخاص بك. يتجدد الاشتراك تلقائيًا ما لم تُلغِه قبل نهايته بـ24 ساعة على الأقل، من إعدادات هذا الآيفون."
+            "value": "الدفع من خلال حساب Apple الخاص بك. يتجدد الاشتراك تلقائيًا ما لم تُلغِه قبل نهايته بيوم كامل على الأقل، من إعدادات هذا الآيفون."
           }
         }
       }

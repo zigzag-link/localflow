@@ -6,19 +6,20 @@ struct SendScreen: View {
     let shop: Shop
     let pcName: String
     let showTransfers: () -> Void
+    let showPlans: () -> Void
     @State private var sheet: Sheet?
     @AppStorage(SendModel.mostCompatibleKey) private var isMostCompatible = false
     @Environment(\.openURL) private var openURL
 
     private enum Sheet: Identifiable {
-        case picker([String]), albums, number, plans, pay(WaitingSend)
-        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2; case .plans: 3; case .pay: 4 } }
+        case picker([String]), albums, number, pay(WaitingSend)
+        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2; case .pay: 3 } }
     }
 
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
                     speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left,
-                    actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: { sheet = .plans },
+                    actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: showPlans,
                                    openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
                                    stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers))
             .sheet(item: shown) { which in
@@ -31,7 +32,6 @@ struct SendScreen: View {
                     .ignoresSafeArea()
                 case .albums: AlbumsSheet { model.choose(.albums($0)) }
                 case .number: NumberSheet { model.choose(.newest($0)) }
-                case .plans: PaywallSheet(shop: shop)
                 case .pay(let waiting): PaywallSheet(shop: shop, waiting: waiting)
                 }
             }
@@ -255,6 +255,7 @@ struct HomeContent: View {
     @ViewBuilder private var sending: some View {
         if leftOut > 0 { Note("\(leftOut) of the photos you chose are not part of this send.", .warning) }
         if let detail = SendText.detail(progress, pc: pcName.unbroken) { Note(detail, isTrouble ? .warning : .info) }
+        if progress.isActive { Note("Keep LocalFlow open until it finishes.") }
         if progress.needsReselect > 0 { Note("\(progress.needsReselect) photos were not ready when LocalFlow closed.", .warning) }
         if progress.canceled > 0 { Note("\(progress.canceled) files were canceled on the computer.", .warning) }
         if progress.needsReselect > 0, progress.hasRest || progress.phase == .finished { SecondaryButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain) }

@@ -85,7 +85,7 @@ struct PaywallContent: View {
     let limit: Int
     var chosen: Int?
     var isPaid = false
-    /// What was bought. Empty for someone who pays only in the test builds.
+    /// What was bought. Empty for a moment after the start, until the App Store answered.
     var plans: Set<Plan> = []
     var isBusy = false
     var problem: LocalizedStringResource?
@@ -95,9 +95,6 @@ struct PaywallContent: View {
     var load: () -> Void = {}
     var close: (() -> Void)?
     @State private var managesSubscription = false
-
-    private static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    private static let privacy = URL(string: "https://github.com/zigzag-link/localflow/blob/master/PRIVACY.md")!
 
     var body: some View {
         Page {
@@ -114,16 +111,16 @@ struct PaywallContent: View {
             if isPaid {
                 if !plans.isEmpty { owned }
             } else { forSale }
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
                 if !isPaid {
                     Text("You pay through your Apple account. A subscription renews by itself unless you cancel it at least 24 hours before it ends, in the Settings of this iPhone.")
-                    Button("Restore purchases", action: restore).frame(minHeight: 44)
+                        .font(.footnote).foregroundStyle(Color(.muted)).padding(.bottom, 6)
+                    Button("Restore purchases", action: restore).fontWeight(.semibold).frame(minHeight: 44)
                 }
-                Link("Terms of use", destination: Self.terms).frame(minHeight: 44)
-                Link("Privacy policy", destination: Self.privacy).frame(minHeight: 44)
+                Link("Terms of use", destination: WebPage.terms).frame(minHeight: 44)
+                Link("Privacy policy", destination: WebPage.privacy).frame(minHeight: 44)
             }
-            .font(.footnote)
-            .foregroundStyle(Color(.muted))
+            .font(.subheadline)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(isBusy)

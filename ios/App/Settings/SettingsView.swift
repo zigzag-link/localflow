@@ -1,5 +1,11 @@
 import SwiftUI
 
+enum WebPage {
+    static let help = URL(string: "https://github.com/zigzag-link/localflow/issues")!
+    static let privacy = URL(string: "https://github.com/zigzag-link/localflow/blob/master/PRIVACY.md")!
+    static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+}
+
 struct SettingsContent: View {
     let pcName: String
     let phoneName: String
@@ -45,7 +51,10 @@ struct SettingsContent: View {
                 BrandName()
                 Text("Your files. Your devices. No internet.").font(.subheadline).foregroundStyle(Color(.muted))
                 Text("Version \(Self.info("CFBundleShortVersionString")) (\(Self.info("CFBundleVersion")))").font(.footnote).foregroundStyle(Color(.muted))
-                NavigationLink { LabView() } label: { Text(verbatim: "اختبارات (مؤقتة)").frame(minHeight: 44) }
+                VStack(alignment: .leading, spacing: 0) {
+                    Link("Help and contact", destination: WebPage.help).frame(minHeight: 44)
+                    Link("Privacy policy", destination: WebPage.privacy).frame(minHeight: 44)
+                }
             }
         }
         .navigationTitle("Settings")

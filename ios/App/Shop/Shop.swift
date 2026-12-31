@@ -67,18 +67,8 @@ struct PlanOffer: Identifiable, Equatable {
         }
         if let new, new.revocationDate == nil, new.expirationDate ?? .distantFuture > .now, let plan = Plan(rawValue: new.productID) { now.insert(plan) }
         plans = now
-        isPaid = if now.isEmpty { await Self.isUnlockedForTests() } else { true }
+        isPaid = !now.isEmpty
         UserDefaults.standard.set(isPaid, forKey: "isPaid")
         free.setPaid(isPaid)
-    }
-
-    // MARK: - for the test builds, gone with the lab
-
-    static let testKey = "labUnlocked"
-
-    /// Never in the App Store: there the environment is production.
-    private static func isUnlockedForTests() async -> Bool {
-        guard UserDefaults.standard.bool(forKey: testKey), case .verified(let app)? = try? await AppTransaction.shared else { return false }
-        return app.environment != .production
     }
 }

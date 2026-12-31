@@ -202,6 +202,41 @@ actor FakePC: PCLink {
         #expect(await pc.savedNames.count == 12)
     }
 
+    /// Stopping is not the files' fault.
+    @Test func stoppingOftenFailsNothing() async throws {
+        let pc = FakePC()
+        await pc.set { _, _, _ in try await Task.sleep(for: .seconds(30)) }
+        let e = try engine(pc)
+        let (ids, source) = try source(12)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        for _ in 0..<5 {
+            _ = try await until(e) { $0.phase == .sending }
+            await e.stop()
+            #expect(await e.snapshot().failed == 0)
+            await e.resume()
+        }
+        await pc.set()
+        await e.stop()
+        await e.resume()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 12)
+    }
+
+    /// One that the PC never takes ends as failed, and does not hold the others back for ever.
+    @Test(arguments: [PCError.mismatch(canceled: false), .http(500)])
+    func aFileThePCNeverTakesFailsAlone(_ error: PCError) async throws {
+        let pc = FakePC()
+        await pc.set { name, _, _ in if name == "f002.bin" { throw error } }
+        let e = try engine(pc)
+        let (ids, source) = try source(6)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        var end = try await until(e) { !$0.isRunning }
+        for _ in 0..<5 where end.phase != .finished {
+            await e.resume()
+            end = try await until(e) { !$0.isRunning }
+        }
+        #expect(end.phase == .finished && end.sent == 5 && end.failed == 1)
+    }
+
     @Test func removedOnThePCStopsEverything() async throws {
         let pc = FakePC()
         await pc.set { _, row, _ in if row == 2 { throw PCError.unauthorized } }
@@ -471,6 +506,8 @@ actor FakePC: PCLink {
 }
 
 extension SendProgress {
+    var isRunning: Bool { if case .stopped = phase { false } else { phase != .finished } }
+
     /// Idle, with nothing known: an empty sum of sizes is 0, not unknown.
     static var empty: SendProgress { var p = SendProgress(); p.bytesTotal = 0; return p }
 }

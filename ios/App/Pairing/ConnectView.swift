@@ -12,6 +12,8 @@ struct ConnectView: View {
 
     @State private var path: [Step] = []
     @State private var isScanning = false
+    @State private var showsPlans = false
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -31,6 +33,15 @@ struct ConnectView: View {
                     Text("Open this link on your PC.").font(.subheadline).foregroundStyle(Color(.muted))
                     ShareLink(item: Self.pcApp) { Label("Get LocalFlow for Windows", systemImage: "square.and.arrow.up").font(.headline).frame(minHeight: 44).contentShape(.rect) }
                 }
+                // who paid before must not need a computer to get it back
+                Card("Subscription") {
+                    Group {
+                        if app.shop.isPaid { Text("Send as many photos and videos as you like.") } else { Text("The first \(app.shop.free.limit) photos and videos are free. After that you choose a plan.") }
+                    }
+                    .font(.subheadline).foregroundStyle(Color(.muted))
+                    SecondaryButton("Plans and purchases", systemImage: "infinity") { showsPlans = true }
+                }
+                .sheet(isPresented: $showsPlans) { PaywallSheet(shop: app.shop) }
             }
             .navigationTitle("Connect")
             .navigationBarTitleDisplayMode(.inline)

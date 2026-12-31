@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow looks for your computer on this Wi-Fi and sends files to it."
+            "value": "LocalFlow connects to your computer on this Wi-Fi and sends files to it."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يبحث LocalFlow عن الكمبيوتر على شبكة Wi-Fi هذه ويرسل الملفات إليه."
+            "value": "يتصل LocalFlow بالكمبيوتر على شبكة Wi-Fi هذه ويرسل الملفات إليه."
           }
         }
       }
