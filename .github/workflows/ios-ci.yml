@@ -40,12 +40,25 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen generate
         working-directory: ios
-      - name: Test on the first available iPhone simulator
+      - name: Boot an iPhone simulator
+        timeout-minutes: 8
         run: |
-          set -o pipefail
           xcodebuild -version
           udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          echo "simulator: $udid"
           test -n "$udid" && test "$udid" != null
-          xcodebuild test -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
-            -destination "platform=iOS Simulator,id=$udid" | xcbeautify
+          xcrun simctl list devices available | grep -B30 "$udid" | grep -E "^--|$udid" | tail -2
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" # goes on starting while the next step builds
+      - name: Build
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
+      - name: Test
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcrun simctl bootstatus "$UDID"
+          xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme LocalFlow -parallel-testing-enabled NO \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
