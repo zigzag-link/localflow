@@ -5,10 +5,13 @@ public struct ComeBack: Sendable {
 
     public init() {}
 
+    /// The send will go on by itself. Not so when the computer answers all the time and only the files do not get through.
+    public func isDue(_ progress: SendProgress) -> Bool { wasAway && progress.isWaitingForTheComputer }
+
     /// Called with every answer, or missing answer, of the computer.
     public mutating func goesOn(isOnline: Bool, _ progress: SendProgress) -> Bool {
         guard isOnline else { wasAway = true; return false }
-        guard wasAway, progress.isWaitingForTheComputer else { return false }
+        guard isDue(progress) else { return false }
         wasAway = false
         return true
     }

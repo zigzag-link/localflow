@@ -71,6 +71,21 @@ import Testing
         session.clearTransactions()
     }
 
+    /// Canceled, but paid until the end: nobody is told to cancel again.
+    @Test func aCanceledSubscriptionDoesNotRenew() async throws {
+        let session = try session()
+        let shop = try await shop()
+        let transaction = try await session.buyProduct(identifier: Plan.month.rawValue)
+        #expect(try await bought(shop) == [.month] && shop.renews)
+        try session.disableAutoRenewForTransaction(identifier: UInt(transaction.id))
+        for _ in 0..<100 where shop.renews {
+            await shop.refresh()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!shop.renews && shop.isPaid)
+        session.clearTransactions()
+    }
+
     /// Coming back to the app asks the App Store again, which may not list the purchase yet.
     @Test func aNewPurchaseSurvivesAnotherLook() async throws {
         let session = try session()

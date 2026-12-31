@@ -163,6 +163,11 @@ public actor SendEngine {
         pump()
     }
 
+    /// As `resume`, but only for a send that lost the computer: the person may have stopped it in the meantime.
+    public func comeBack() {
+        if case .stopped(.unreachable)? = halt { resume() }
+    }
+
     public func retryFailed() {
         for item in ledger.all(.failed) {
             ledger.update(item.id) {

@@ -5,6 +5,8 @@ import VisionKit
 
 /// Asks for the camera when it opens, and only then.
 struct QRScannerView: View {
+    /// The address can be entered where this was opened.
+    var mayType = true
     var found: (QRLink) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -19,13 +21,13 @@ struct QRScannerView: View {
                     ContentUnavailableView {
                         Label("The camera is off for LocalFlow", systemImage: "camera")
                     } description: {
-                        Text("Turn it on in Settings, or enter the address instead.")
+                        Text(mayType ? "Turn it on in Settings, or enter the address instead." : "Turn it on in Settings.")
                     } actions: {
                         Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
                     }
                 } else if isAllowed == true {
                     ContentUnavailableView("This iPhone cannot scan here", systemImage: "qrcode",
-                                           description: Text("Enter the address instead."))
+                                           description: mayType ? Text("Enter the address instead.") : nil)
                 }
             }
             .navigationTitle("Scan the QR code")

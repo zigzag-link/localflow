@@ -22,6 +22,16 @@ import Testing
         #expect(answers([(true, lost), (false, lost), (true, lost), (true, lost)]) == [false, false, true, false])
     }
 
+    /// Uploads that the computer cannot write fail while it answers everything else.
+    @Test func promisesNothingWhenTheComputerWasNeverAway() {
+        let lost = progress(.stopped(.unreachable))
+        var back = ComeBack()
+        _ = back.goesOn(isOnline: true, lost)
+        #expect(!back.isDue(lost))
+        _ = back.goesOn(isOnline: false, lost)
+        #expect(back.isDue(lost) && !back.isDue(progress(.stopped(.byPerson))))
+    }
+
     /// The upload gives up a little later than the computer answers again.
     @Test func waitsForTheUploadToGiveUp() {
         let trying = progress(.reconnecting)

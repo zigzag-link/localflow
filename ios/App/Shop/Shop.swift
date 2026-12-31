@@ -18,6 +18,8 @@ struct PlanOffer: Identifiable, Equatable {
 @MainActor @Observable final class Shop {
     private(set) var isPaid: Bool
     private(set) var plans: Set<Plan> = []
+    /// False once the subscription is canceled; it stays open until its time is over.
+    private(set) var renews = true
     /// nil until the App Store answered; empty when it did not.
     private(set) var offers: [PlanOffer]?
     private var products: [Product] = []
@@ -63,12 +65,16 @@ struct PlanOffer: Identifiable, Equatable {
     }
 
     func refresh() async {
-        var now: Set<Plan> = []
+        var now: Set<Plan> = [], renewals: [Bool] = []
         for await entitlement in Transaction.currentEntitlements {
-            if case .verified(let transaction) = entitlement, let plan = Plan(rawValue: transaction.productID) { now.insert(plan) }
+            if case .verified(let transaction) = entitlement, let plan = Plan(rawValue: transaction.productID) {
+                now.insert(plan)
+                if plan != .lifetime { renewals.append((try? await transaction.subscriptionStatus?.renewalInfo.payloadValue.willAutoRenew) ?? true) }
+            }
         }
         if let justBought, justBought.until > .now, let plan = Plan(rawValue: justBought.transaction.productID) { now.insert(plan) }
         plans = now
+        renews = renewals.isEmpty || renewals.contains(true)
         isPaid = !now.isEmpty
         UserDefaults.standard.set(isPaid, forKey: "isPaid")
         free.setPaid(isPaid)

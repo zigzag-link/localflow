@@ -214,6 +214,26 @@ actor FakePC: PCLink {
         #expect(try await until(e) { $0.phase == .finished }.sent == 50)
     }
 
+    @Test func onlyALostSendComesBack() async throws {
+        let pc = FakePC()
+        let isLost = Flag(true)
+        await pc.set { _, _, _ in if isLost.value { throw PCError.unreachable } }
+        let (items, source) = try library(5)
+        let e = try engine(pc, library: source)
+        await e.start(items, source: nil)
+        _ = try await until(e) { $0.phase == .stopped(.unreachable) }
+        await e.stop()
+        isLost.value = false
+        await e.comeBack()
+        #expect(await e.snapshot().phase == .stopped(.byPerson))
+        isLost.value = true
+        await e.resume()
+        _ = try await until(e) { $0.phase == .stopped(.unreachable) }
+        isLost.value = false
+        await e.comeBack()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 5)
+    }
+
     /// Copies the PC did not accept take up the room for copies; what it did accept must get past them.
     @Test func unacceptedCopiesDoNotBlockAcceptedFiles() async throws {
         let pc = FakePC()

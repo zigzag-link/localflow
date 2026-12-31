@@ -119,7 +119,7 @@ private struct ScreenGallery: View {
         default:
             MainTabs(page: $page, live: current.count) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: !["home-offline", "send-lost"].contains(screen), failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
-                                    speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, asksToSendAll: screen == "home-again"))
+                                    speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, goesOnByItself: screen == "send-lost", asksToSendAll: screen == "home-again"))
             } transfers: {
                 AnyView(TransfersContent(progress: progress, current: current, failed: failed, history: history, pcName: "DESKTOP-ONE", speed: speed, secondsLeft: secondsLeft))
             } plans: {

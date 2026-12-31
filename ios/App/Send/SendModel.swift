@@ -196,8 +196,14 @@ import SwiftUI
     /// Runs while the app is in front. It also makes this phone show as connected on the computer.
     func watchTheComputer() async {
         while !Task.isCancelled {
-            do { _ = try await client.me(); isOnline = true } catch PCError.unauthorized { signedOut() } catch { if !Task.isCancelled { isOnline = false } }
-            if !Task.isCancelled, let isOnline, back.goesOn(isOnline: isOnline, progress) { resume() }
+            let asked = place.address
+            var isThere = true, isKnown = true
+            do { _ = try await client.me() } catch PCError.unauthorized { isKnown = false } catch { isThere = false }
+            if Task.isCancelled { return }
+            if place.address != asked { continue } // the answer of the old address
+            if !isKnown { return signedOut() }
+            isOnline = isThere
+            if back.goesOn(isOnline: isThere, progress) { Task { await engine?.comeBack() } }
             keepAwake()
             try? await Task.sleep(for: .seconds(4))
         }
@@ -209,9 +215,11 @@ import SwiftUI
         isOnline = nil
     }
 
+    var goesOnByItself: Bool { back.isDue(progress) }
+
     /// A locked phone cannot see that the computer is back. After half an hour the battery matters more.
     private func keepAwake() {
-        if !progress.isWaitingForTheComputer { waitsSince = nil } else if waitsSince == nil { waitsSince = .now }
+        if !goesOnByItself { waitsSince = nil } else if waitsSince == nil { waitsSince = .now }
         UIApplication.shared.isIdleTimerDisabled = progress.isActive || waitsSince.map { Date.now.timeIntervalSince($0) < 1800 } == true
     }
 

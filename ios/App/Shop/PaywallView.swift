@@ -25,10 +25,11 @@ struct Paywall: View {
     @Environment(\.purchase) private var purchase
 
     var body: some View {
-        PaywallContent(offers: shop.offers, freeLeft: freeLeft, limit: shop.free.limit, chosen: waiting?.photos, isPaid: shop.isPaid, plans: shop.plans, isBusy: isBusy, problem: problem,
-                       buy: buy, sendFree: { waiting?.sendFree(); close?() }, restore: restore, load: { Task { await shop.loadOffers() } }, close: close)
+        PaywallContent(offers: shop.offers, freeLeft: freeLeft, limit: shop.free.limit, chosen: waiting?.photos, isPaid: shop.isPaid, plans: shop.plans, renews: shop.renews, isBusy: isBusy, problem: problem,
+                       buy: buy, sendFree: { waiting?.sendFree(); close?() }, restore: restore, refresh: { Task { await shop.refresh() } }, load: { Task { await shop.loadOffers() } }, close: close)
             .task { if shop.offers?.isEmpty != false { await shop.loadOffers() } } // the page is opened again and again
             .interactiveDismissDisabled(isBusy)
+            .onChange(of: shop.plans) { problem = nil } // "waiting for approval" is over
             .onChange(of: shop.isPaid) { finish() } // also a purchase that was approved later
     }
 
@@ -89,11 +90,13 @@ struct PaywallContent: View {
     var isPaid = false
     /// What was bought. Empty for a moment after the start, until the App Store answered.
     var plans: Set<Plan> = []
+    var renews = true
     var isBusy = false
     var problem: LocalizedStringResource?
     var buy: (Plan) -> Void = { _ in }
     var sendFree: () -> Void = {}
     var restore: () -> Void = {}
+    var refresh: () -> Void = {}
     var load: () -> Void = {}
     var close: (() -> Void)?
     @State private var managesSubscription = false
@@ -115,7 +118,7 @@ struct PaywallContent: View {
                 if !plans.isEmpty, !plans.contains(.lifetime), let offer = offers?.first(where: { $0.plan == .lifetime }) {
                     Card("Pay once instead") {
                         PlanRow(offer: offer, buy: buy)
-                        Text(PlanText.both).font(.footnote).foregroundStyle(Color(.muted))
+                        if renews { Text(PlanText.both).font(.footnote).foregroundStyle(Color(.muted)) }
                     }
                 }
             } else { forSale }
@@ -159,8 +162,9 @@ struct PaywallContent: View {
                 .accessibilityElement(children: .combine)
             }
             if !plans.isDisjoint(with: [.month, .year]) {
-                if plans.contains(.lifetime) { Note(PlanText.both, .warning) }
+                if renews, plans.contains(.lifetime) { Note(PlanText.both, .warning) }
                 SecondaryButton("Manage subscription", systemImage: "creditcard") { managesSubscription = true }.manageSubscriptionsSheet(isPresented: $managesSubscription)
+                    .onChange(of: managesSubscription) { if !managesSubscription { refresh() } }
             }
         }
     }

@@ -21,11 +21,12 @@ struct SendScreen: View {
 
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
-                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left, scanProblem: scanProblem,
+                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left, scanProblem: scanProblem, goesOnByItself: model.goesOnByItself,
                     actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: showPlans,
                                    openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
                                    stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers,
                                    scanAgain: { scanProblem = nil; sheet = .scan }))
+            .onChange(of: model.isOnline) { if model.isOnline == true { scanProblem = nil } }
             .sheet(item: shown) { which in
                 switch which {
                 case .picker(let ticked):
@@ -37,7 +38,7 @@ struct SendScreen: View {
                 case .albums: AlbumsSheet { model.choose(.albums($0)) }
                 case .number: NumberSheet { model.choose(.newest($0)) }
                 case .scan:
-                    QRScannerView { link in
+                    QRScannerView(mayType: false) { link in
                         sheet = nil
                         Task { scanProblem = await app.move(to: link.address) }
                     }
@@ -110,6 +111,8 @@ struct HomeContent: View {
     /// nil for someone who pays.
     var freeLeft: Int?
     var scanProblem: LocalizedStringResource?
+    /// The computer is away, and the send waits for it.
+    var goesOnByItself = false
     var actions = Actions()
     @State var asksToSendAll = false
 
@@ -279,7 +282,7 @@ struct HomeContent: View {
         if leftOut > 0 { Note("\(leftOut) of the photos you chose are not part of this send.", .warning) }
         if let detail = SendText.detail(progress, pc: pcName.unbroken) { Note(detail, isTrouble ? .warning : .info) }
         if progress.isActive { Note("Keep LocalFlow open until it finishes.") }
-        if progress.isWaitingForTheComputer { Note("Keep LocalFlow open. The send goes on by itself when the computer is back.") }
+        if goesOnByItself { Note("Keep LocalFlow open. The send goes on by itself when the computer is back.") }
         if progress.phase == .stopped(.unreachable), isOnline == false { scanAgain }
         if progress.needsReselect > 0 { Note("\(progress.needsReselect) photos were not ready when LocalFlow closed.", .warning) }
         if progress.canceled > 0 { Note("\(progress.canceled) files were canceled on the computer.", .warning) }
