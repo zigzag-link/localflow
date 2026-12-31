@@ -1,0 +1,64 @@
+import SwiftUI
+
+/// Measures what iOS really allows on this phone. In Arabic only, and gone before the release.
+struct LabView: View {
+    @State private var model = LabModel()
+    @State private var isPicking = false
+    @State private var isCopied = false
+
+    var body: some View {
+        List {
+            Section {
+                if let busy = model.busy {
+                    HStack(spacing: 12) { ProgressView(); Text(verbatim: busy) }
+                } else if !model.message.isEmpty {
+                    Text(verbatim: model.message).bold()
+                } else {
+                    Text(verbatim: "نفّذ الخطوات بالترتيب. يجب أن يكون LocalFlow مفتوحًا على الكمبيوتر.")
+                }
+            }
+            Section {
+                step("1. القياس السريع", "T4") { await model.quick() }
+            } footer: { Text(verbatim: "حوالي دقيقة. لا تغلق الشاشة.") }
+            Section {
+                Button { isPicking = true } label: { label("2. تجهيز الصور", "T5") }
+            } footer: { Text(verbatim: "اختر أكبر عدد تقدر عليه، والأفضل حوالي 1000 صورة. لا يُرسل منها شيء.") }
+            Section {
+                step("3. قفل الشاشة: أ", "T3a") { await model.lock(.T3a) }
+                step("4. قفل الشاشة: ب", "T3b") { await model.lock(.T3b) }
+                step("5. قفل الشاشة: ملفات صغيرة", "T3c") { await model.lock(.T3c) }
+                step("6. قفل الشاشة: مهمة مستمرة", "T6") { await model.lock(.T6) }
+            } footer: { Text(verbatim: "في كل خطوة: اضغطها، وعندما تظهر «اقفل الشاشة الآن» اقفل الآيفون دقيقتين، ثم افتحه وارجع إلى التطبيق قبل الخطوة التالية.") }
+            Section {
+                Button {
+                    UIPasteboard.general.string = model.report()
+                    isCopied = true
+                } label: { Text(verbatim: isCopied ? "تم النسخ" : "7. نسخ التقرير") }
+                ShareLink(item: model.report()) { Text(verbatim: "مشاركة التقرير") }
+            } footer: { Text(verbatim: "التقرير أرقام فقط: لا أسماء صور ولا اسم الشبكة. ملفات الاختبار على الكمبيوتر في مجلد «LocalFlow lab» ويمكنك حذفه.") }
+        }
+        .navigationTitle(Text(verbatim: "اختبارات"))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $isPicking) {
+            LabPhotoPicker { results in
+                let now = Date()
+                isPicking = false
+                Task { await model.photos(results, doneAt: now) }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private func step(_ title: String, _ test: String, _ work: @escaping () async -> Void) -> some View {
+        Button { isCopied = false; Task { await work() } } label: { label(title, test) }
+            .disabled(model.busy != nil)
+    }
+
+    private func label(_ title: String, _ test: String) -> some View {
+        HStack {
+            Text(verbatim: title)
+            Spacer()
+            if model.isDone(test) { Image(systemName: "checkmark").accessibilityLabel(Text(verbatim: "تم")) }
+        }
+    }
+}

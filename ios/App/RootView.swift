@@ -28,6 +28,9 @@ private struct ConnectedView: View {
                     Text("Connected to \(app.pairing?.pcName ?? "")")
                 }
                 Section {
+                    NavigationLink { LabView() } label: { Text(verbatim: "اختبارات (مؤقتة)") }
+                }
+                Section {
                     Button("Disconnect", role: .destructive) { asksToDisconnect = true }
                         .confirmationDialog("To connect again you need the code from the computer.", isPresented: $asksToDisconnect, titleVisibility: .visible) {
                             Button("Disconnect", role: .destructive) { app.disconnect() }
