@@ -164,6 +164,25 @@ actor FakePC: PCLink {
         #expect(await pc.savedNames.count == 5)
     }
 
+    /// Nobody is at the PC any more: what was accepted still goes, and only then it stops for the rest.
+    @Test func anUnansweredQuestionDoesNotStopAcceptedFiles() async throws {
+        let pc = FakePC()
+        let slowly: @Sendable (String, Int, Int) async throws -> Void = { _, _, _ in try await Task.sleep(for: .milliseconds(100)) }
+        await pc.set(asks: true, trouble: slowly)
+        let e = try engine(pc)
+        let (ids, source) = try source(20)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        _ = try await until(e) { $0.sent >= 1 }
+        await pc.set(answer: .expired, asks: true, trouble: slowly)
+        let (more, moreSource) = try self.source(10)
+        await e.start(more, assetIDs: more.map { _ in nil }, source: moreSource)
+        let end = try await until(e) { $0.phase == .stopped(.noAnswer) }
+        #expect(end.sent == 20 && end.failed == 0 && end.total == 30)
+        await pc.set()
+        await e.resume()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 30)
+    }
+
     /// The answers of rows 3 and 7 get lost; the PC has row 3.
     @Test func lostAnswersAreSettledByTheReceipt() async throws {
         let pc = FakePC()
@@ -283,6 +302,20 @@ actor FakePC: PCLink {
         #expect(await e.snapshot().isPhoneFull)
         isFull.value = false
         #expect(try await until(e) { $0.phase == .finished }.sent == 5)
+    }
+
+    /// The first one needs more space than there is; the ones behind it do not.
+    @Test func aFileThatDoesNotFitLetsTheOthersPass() async throws {
+        let pc = FakePC()
+        let isRoomy = Flag(false)
+        let (items, source) = try library(5)
+        let big = SendItem(batch: UUID(), assetID: "big", part: 1, key: "big#1", name: "big.mov", size: 5000)
+        let all = TestSource(files: source.files.merging([big.id: .init(url: try files.make("big.mov", bytes: 5000), name: nil, delay: 0)]) { a, _ in a })
+        let e = try engine(pc, library: all, freeSpace: { isRoomy.value ? .max : 500_001_000 })
+        await e.start([big] + items, source: nil)
+        _ = try await until(e, seconds: 5) { $0.sent == 5 && $0.isPhoneFull }
+        isRoomy.value = true
+        #expect(try await until(e) { $0.phase == .finished }.sent == 6)
     }
 
     /// People may delete photos when they read that the phone is full.
