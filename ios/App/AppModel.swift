@@ -7,6 +7,7 @@ import SwiftUI
     /// True from the moment of pairing until the person has seen how to be asked less.
     var showsAcceptHint = false
     private let store: PairingStore
+    let shop = Shop()
 
     init(store: PairingStore = PairingStore(folder: SharedPaths.container)) {
         self.store = store
@@ -25,7 +26,7 @@ import SwiftUI
 
     private func connectSend() {
         guard let pairing, let token = Keychain.token() else { return }
-        send = SendModel(pairing: pairing, token: token) { [weak self] in self?.disconnect() }
+        send = SendModel(pairing: pairing, token: token, shop: shop) { [weak self] in self?.disconnect() }
     }
 
     func disconnect() {

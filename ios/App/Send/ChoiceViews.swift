@@ -134,3 +134,19 @@ struct NumberSheet: View {
         }
     }
 }
+
+/// How many photos can still be sent without paying.
+struct FreeCard: View {
+    let left: Int
+    let showPlans: () -> Void
+
+    var body: some View {
+        Card {
+            Beside {
+                Avatar(systemImage: "gift", kind: left > 0 ? .good : .off)
+                Text(left > 0 ? "\(left) free photos left" : "The free photos are used up").font(.subheadline.weight(.semibold)).foregroundStyle(Color(.ink)).frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: showPlans) { Text("Plans").font(.subheadline.weight(.semibold)).frame(minHeight: 44).contentShape(.rect) }
+            }
+        }
+    }
+}

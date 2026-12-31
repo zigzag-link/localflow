@@ -33,7 +33,7 @@ func everyKeyHasArabic(_ name: String) throws {
     let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "App")
     let known = Set(try StringCatalog.load("Localizable").strings.keys)
     let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
-    let text = #/(?:Text|Button|Label|PrimaryButton|Section|TextField|ShareLink|NavigationLink|ContentUnavailableView|navigationTitle|confirmationDialog|show|LabeledContent|Toggle|LocalizedStringResource|Card|CardAction|HeroButton|SecondaryButton|Chip|Note|EmptyRow|Tab|WayRow)\("([^"\\]+)"/#
+    let text = #/(?:Text|Button|Label|PrimaryButton|Section|TextField|ShareLink|NavigationLink|ContentUnavailableView|navigationTitle|confirmationDialog|show|LabeledContent|Toggle|LocalizedStringResource|Card|CardAction|HeroButton|SecondaryButton|Chip|Note|EmptyRow|Tab|WayRow|Link)\("([^"\\]+)"/#
     var missing: [String] = []
     for case let file as URL in files where file.pathExtension == "swift" {
         for match in try String(contentsOf: file, encoding: .utf8).matches(of: text) where !known.contains(String(match.1)) {

@@ -16,19 +16,40 @@ public final class FreePhotos: @unchecked Sendable { // everything goes through 
         self.limit = limit
         self.keep = keep
         photos = SentRecord(file: file)
-        self.used = used
+        self.used = max(used, photos.count)
     }
 
-    public var left: Int { limit }
+    public var left: Int { lock.withLock { max(limit - used, 0) } }
 
     /// Nothing is counted while the person pays.
-    public func setPaid(_ paid: Bool) {}
+    public func setPaid(_ paid: Bool) { lock.withLock { isPaid = paid } }
 
-    public func arrived(_ item: SendItem) {}
+    public func arrived(_ item: SendItem) {
+        let photo = Self.photo(of: item)
+        let now: Int? = lock.withLock {
+            guard !isPaid, used < limit, !photos.contains(photo) else { return nil }
+            photos.insert(photo)
+            used += 1
+            return used
+        }
+        if let now { keep(now) }
+    }
+
+    private static func photo(of item: SendItem) -> String { item.assetID ?? item.id.uuidString }
 
     /// How many photos of these would be counted.
-    public func count(_ items: [SendItem]) -> Int { 0 }
+    public func count(_ items: [SendItem]) -> Int { Set(items.map(Self.photo)).count { !photos.contains($0) } }
 
     /// The first of these that are still free, whole photos only.
-    public func part(of items: [SendItem]) -> [SendItem] { items }
+    public func part(of items: [SendItem]) -> [SendItem] {
+        let left = left
+        var new: Set<String> = []
+        return items.filter {
+            let photo = Self.photo(of: $0)
+            if photos.contains(photo) || new.contains(photo) { return true }
+            guard new.count < left else { return false }
+            new.insert(photo)
+            return true
+        }
+    }
 }

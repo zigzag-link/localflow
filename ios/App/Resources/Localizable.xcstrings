@@ -161,6 +161,70 @@
         }
       }
     },
+    "%lld free photos left": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld free photo left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld free photos left"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لم تتبقَّ صور مجانية"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تبقّت لك صورة مجانية واحدة"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تبقّت لك صورتان مجانًا"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تبقّت لك %lld صور مجانًا"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تبقّت لك %lld صورة مجانًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تبقّت لك %lld صورة مجانًا"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld not sent yet": {
       "localizations": {
         "en": {
@@ -237,6 +301,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "الملفات المرسلة: %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld free photos left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld free photos left"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتبقي لك مجانًا: %1$lld من %2$lld"
           }
         }
       }
@@ -881,6 +961,22 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق"
+          }
+        }
+      }
+    },
     "Computer": {
       "localizations": {
         "en": {
@@ -1117,6 +1213,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "تنتقل الملفات داخل شبكتك المحلية فقط ولا تُرفع إلى أي مكان. لكنها غير مشفّرة، لذلك استخدم شبكة تثق بها مثل شبكة المنزل أو نقطة اتصال خاصة بك."
+          }
+        }
+      }
+    },
+    "For life": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For life"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدى الحياة"
           }
         }
       }
@@ -1425,6 +1537,38 @@
         }
       }
     },
+    "Manage subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage subscription"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة الاشتراك"
+          }
+        }
+      }
+    },
+    "Monthly": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شهري"
+          }
+        }
+      }
+    },
     "Most compatible format": {
       "localizations": {
         "en": {
@@ -1549,6 +1693,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد أخطاء."
+          }
+        }
+      }
+    },
+    "No limit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No limit"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بلا حد"
+          }
+        }
+      }
+    },
+    "No purchase was found on this Apple account.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No purchase was found on this Apple account."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم نجد عملية شراء على حساب Apple هذا."
           }
         }
       }
@@ -1697,6 +1873,22 @@
         }
       }
     },
+    "One payment, not a subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One payment, not a subscription"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دفعة واحدة بدون اشتراك"
+          }
+        }
+      }
+    },
     "Open Settings": {
       "localizations": {
         "en": {
@@ -1777,6 +1969,38 @@
         }
       }
     },
+    "Plans": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plans"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الباقات"
+          }
+        }
+      }
+    },
+    "Privacy policy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سياسة الخصوصية"
+          }
+        }
+      }
+    },
     "Recent transfers": {
       "localizations": {
         "en": {
@@ -1805,6 +2029,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ إعادة الاتصال…"
+          }
+        }
+      }
+    },
+    "Renews every month until you cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renews every month until you cancel"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتجدد كل شهر حتى تلغيه"
+          }
+        }
+      }
+    },
+    "Renews every year until you cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renews every year until you cancel"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتجدد كل سنة حتى تلغيه"
+          }
+        }
+      }
+    },
+    "Restore purchases": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore purchases"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استعادة المشتريات"
           }
         }
       }
@@ -1905,6 +2177,70 @@
         }
       }
     },
+    "Send the first %lld free": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Send the first one free"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Send the first %lld free"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا شيء مجاني"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل صورة واحدة مجانًا"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل أول صورتين مجانًا"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل أول %lld صور مجانًا"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل أول %lld صورة مجانًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل أول %lld صورة مجانًا"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Send the rest": {
       "localizations": {
         "en": {
@@ -1917,6 +2253,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "أرسل الباقي"
+          }
+        }
+      }
+    },
+    "Send without a limit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send without a limit"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرسل بلا حد"
           }
         }
       }
@@ -2013,6 +2365,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم الإيقاف. الملفات المرسلة: %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "Terms of use": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of use"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شروط الاستخدام"
           }
         }
       }
@@ -2177,6 +2545,22 @@
         }
       }
     },
+    "The free photos are used up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The free photos are used up"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهت الصور المجانية"
+          }
+        }
+      }
+    },
     "The iPhone could not save the connection. Try again.": {
       "localizations": {
         "en": {
@@ -2269,6 +2653,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "الأحدث مما لم يُرسل بعد"
+          }
+        }
+      }
+    },
+    "The prices could not be loaded. Check the internet connection.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The prices could not be loaded. Check the internet connection."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحميل الأسعار. تحقق من الاتصال بالإنترنت."
+          }
+        }
+      }
+    },
+    "The purchase did not go through.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The purchase did not go through."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تكتمل عملية الشراء."
+          }
+        }
+      }
+    },
+    "The purchase is waiting for approval. It opens by itself afterwards.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The purchase is waiting for approval. It opens by itself afterwards."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشراء بانتظار الموافقة، وسيُفعَّل تلقائيًا بعدها."
           }
         }
       }
@@ -2577,6 +3009,54 @@
         }
       }
     },
+    "Yearly": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سنوي"
+          }
+        }
+      }
+    },
+    "You chose %lld photos and videos, and %lld are still free.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You chose %1$lld photos and videos, and %2$lld are still free."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عدد ما اخترته: %1$lld، والمتبقي لك مجانًا: %2$lld."
+          }
+        }
+      }
+    },
+    "You pay through your Apple account. A subscription renews by itself unless you cancel it at least 24 hours before it ends, in the Settings of this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You pay through your Apple account. A subscription renews by itself unless you cancel it at least 24 hours before it ends, in the Settings of this iPhone."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدفع من خلال حساب Apple الخاص بك. يتجدد الاشتراك تلقائيًا ما لم تُلغِه قبل نهايته بـ24 ساعة على الأقل، من إعدادات هذا الآيفون."
+          }
+        }
+      }
+    },
     "Your files. Your devices. No internet.": {
       "localizations": {
         "en": {
@@ -2605,6 +3085,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "صورك وفيديوهاتك من الآيفون إلى الكمبيوتر"
+          }
+        }
+      }
+    },
+    "Your plan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your plan"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باقتك"
           }
         }
       }

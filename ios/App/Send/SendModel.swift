@@ -26,10 +26,14 @@ import SwiftUI
     let record: SentRecord
     private var watching: Task<Void, Never>?
     private let signedOut: () -> Void
+    private let shop: Shop
+    /// Larger than what is still free: the person decides.
+    var waiting: WaitingSend?
 
     static let mostCompatibleKey = "mostCompatible"
 
-    init(pairing: Pairing, token: String, signedOut: @escaping () -> Void) {
+    init(pairing: Pairing, token: String, shop: Shop, signedOut: @escaping () -> Void) {
+        self.shop = shop
         self.signedOut = signedOut
         pcName = pairing.pcName
         let configuration = URLSessionConfiguration.ephemeral
@@ -39,7 +43,7 @@ import SwiftUI
         let folder = SharedPaths.container.appending(path: "send")
         let own = Self.folder(for: pairing.pcID, in: folder)
         record = SentRecord(file: folder.appending(path: "sent-\(pairing.pcID).txt"))
-        engine = try? SendEngine(link: client, folder: own, library: PhotoLibrary(), record: record, freeSpace: Self.freeSpace)
+        engine = try? SendEngine(link: client, folder: own, library: PhotoLibrary(), record: record, arrived: { [free = shop.free] in free.arrived($0) }, freeSpace: Self.freeSpace)
         history = SendHistory(file: folder.appending(path: "history.json"))
         guard let engine else { return }
         watching = Task { [weak self] in
@@ -65,6 +69,17 @@ import SwiftUI
     }
 
     func send(_ items: [SendItem]) {
+        mayPay(for: items) { [weak self] in self?.start($0) }
+    }
+
+    /// Goes on with all of them, or first asks: pay, or send only the part that is free.
+    private func mayPay(for items: [SendItem], _ go: @escaping ([SendItem]) -> Void) {
+        let photos = shop.free.count(items)
+        guard !shop.isPaid, photos > shop.free.left else { return go(items) }
+        waiting = WaitingSend(photos: photos, sendAll: { go(items) }, sendFree: { [free = shop.free] in go(free.part(of: items)) })
+    }
+
+    private func start(_ items: [SendItem]) {
         guard !items.isEmpty, let engine else { return }
         begin()
         Task { await engine.start(items, source: nil) }
@@ -87,6 +102,14 @@ import SwiftUI
     /// The picker only names the photos when the library may be read; else it hands them over itself.
     /// It also has to do that for the most compatible format, which only the picker can make.
     func pickedPhotos(_ results: [PHPickerResult]) {
+        let items = results.map { SendItem(batch: UUID(), assetID: $0.assetIdentifier) }
+        mayPay(for: items) { [weak self] part in
+            let ids = Set(part.map(\.id))
+            self?.start(zip(items, results).filter { ids.contains($0.0.id) }.map(\.1))
+        }
+    }
+
+    private func start(_ results: [PHPickerResult]) {
         guard !results.isEmpty, let engine else { return }
         begin()
         choice = nil

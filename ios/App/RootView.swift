@@ -60,18 +60,20 @@ struct HomeView: View {
     let pairing: Pairing
     let send: SendModel
     @State private var page = AppPage.home
+    @State private var showsPlans = false
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         MainTabs(page: $page, live: send.current.count) {
-            SendScreen(model: send, pcName: pairing.pcName) { page = .transfers }
+            SendScreen(model: send, shop: app.shop, pcName: pairing.pcName) { page = .transfers }
         } transfers: {
             TransfersContent(progress: send.progress, current: send.current, failed: send.failed, history: send.history.sends, pcName: pairing.pcName, speed: send.speed, secondsLeft: send.secondsLeft,
                              stop: send.stop, retry: send.retry, clearHistory: send.clearHistory)
         } settings: {
-            SettingsContent(pcName: pairing.pcName, phoneName: pairing.phoneName, isOnline: send.isOnline, disconnect: app.disconnect)
+            SettingsContent(pcName: pairing.pcName, phoneName: pairing.phoneName, isOnline: send.isOnline, isPaid: app.shop.isPaid, hasSubscription: !app.shop.plans.isDisjoint(with: [.month, .year]), freeLeft: app.shop.free.left, disconnect: app.disconnect, showPlans: { showsPlans = true })
         }
+        .sheet(isPresented: $showsPlans) { PaywallSheet(shop: app.shop) }
         .onChange(of: phase) { if phase == .background { send.save() } }
         .sensoryFeedback(trigger: send.progress.phase) { _, new in
             switch new {
@@ -96,7 +98,7 @@ private struct ScreenGallery: View {
 
     init(screen: String) {
         self.screen = screen
-        _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen == "settings" ? .settings : .home)
+        _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen.hasPrefix("settings") ? .settings : .home)
     }
 
     var body: some View {
@@ -107,15 +109,17 @@ private struct ScreenGallery: View {
         case "splash": SplashView {}
         case "pick-albums": AlbumsSheet(albums: ["Favorites", "Videos", "Screenshots", "Family", "رحلة أسوان", "Work"].enumerated().map { .init(id: "\($0)", name: $1, count: [96, 1204, 3310, 412, 87, 1][$0], cover: "1") }, chosen: ["1", "4"]) { _ in }
         case "pick-albums-none": AlbumsSheet(albums: []) { _ in }
+        case "plans": PaywallContent(offers: [.init(plan: .month, price: "$1.00"), .init(plan: .year, price: "$2.00"), .init(plan: .lifetime, price: "$3.00")], freeLeft: 640, limit: 1000, chosen: 1240)
+        case "plans-none": PaywallContent(offers: [], freeLeft: 0, limit: 1000)
         case "pick-number": NumberSheet { _ in }
         default:
             MainTabs(page: $page, live: current.count) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
-                                    speed: speed, secondsLeft: secondsLeft, asksToSendAll: screen == "home-again"))
+                                    speed: speed, secondsLeft: secondsLeft, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, asksToSendAll: screen == "home-again"))
             } transfers: {
                 AnyView(TransfersContent(progress: progress, current: current, failed: failed, history: history, pcName: "DESKTOP-ONE", speed: speed, secondsLeft: secondsLeft))
             } settings: {
-                AnyView(SettingsContent(pcName: "DESKTOP-ONE", phoneName: "iPhone", isOnline: true, disconnect: {}))
+                AnyView(SettingsContent(pcName: "DESKTOP-ONE", phoneName: "iPhone", isOnline: true, isPaid: screen == "settings-paid", hasSubscription: true, freeLeft: 640, disconnect: {}, showPlans: {}))
             }
         }
     }

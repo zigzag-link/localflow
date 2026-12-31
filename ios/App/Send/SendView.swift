@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SendScreen: View {
     let model: SendModel
+    let shop: Shop
     let pcName: String
     let showTransfers: () -> Void
     @State private var sheet: Sheet?
@@ -10,17 +11,17 @@ struct SendScreen: View {
     @Environment(\.openURL) private var openURL
 
     private enum Sheet: Identifiable {
-        case picker([String]), albums, number
-        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2 } }
+        case picker([String]), albums, number, plans, pay(WaitingSend)
+        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2; case .plans: 3; case .pay: 4 } }
     }
 
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
-                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible,
-                    actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) },
+                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, freeLeft: shop.isPaid ? nil : shop.free.left,
+                    actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: { sheet = .plans },
                                    openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
                                    stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers))
-            .sheet(item: $sheet) { which in
+            .sheet(item: shown) { which in
                 switch which {
                 case .picker(let ticked):
                     PhotoPicker(preselected: ticked, isMostCompatible: isMostCompatible) { results in
@@ -30,8 +31,18 @@ struct SendScreen: View {
                     .ignoresSafeArea()
                 case .albums: AlbumsSheet { model.choose(.albums($0)) }
                 case .number: NumberSheet { model.choose(.newest($0)) }
+                case .plans: PaywallSheet(shop: shop)
+                case .pay(let waiting): PaywallSheet(shop: shop, waiting: waiting)
                 }
             }
+    }
+
+    /// One sheet for everything: the plans can follow the picker right away, and two sheets would get in each other's way.
+    private var shown: Binding<Sheet?> {
+        Binding { model.waiting.map(Sheet.pay) ?? sheet } set: { new in
+            sheet = new
+            if new == nil { model.waiting = nil }
+        }
     }
 
     private func choose(_ way: WayToChoose) {
@@ -64,6 +75,7 @@ struct HomeContent: View {
         var choose: (WayToChoose) -> Void = { _ in }
         var chooseOther: () -> Void = {}
         var chooseAgain: () -> Void = {}
+        var showPlans: () -> Void = {}
         var openSettings: () -> Void = {}
         var stop: () -> Void = {}
         var resume: () -> Void = {}
@@ -84,6 +96,8 @@ struct HomeContent: View {
     var speed: Double?
     var secondsLeft: Double?
     var isMostCompatible = false
+    /// nil for someone who pays.
+    var freeLeft: Int?
     var actions = Actions()
     @State var asksToSendAll = false
 
@@ -93,6 +107,7 @@ struct HomeContent: View {
             if progress.phase == .idle {
                 if isOnline == false { Note("Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi.", .warning) }
                 choices
+                if let freeLeft { FreeCard(left: freeLeft, showPlans: actions.showPlans) }
             } else { sending }
             Card("Recent transfers", action: history.isEmpty ? nil : CardAction("View all", run: actions.showTransfers)) {
                 if history.isEmpty { EmptyRow("History is empty.", systemImage: "waveform.path.ecg") } else { Rows(items: Array(history.prefix(3))) { PastSendRow(send: $0) } }

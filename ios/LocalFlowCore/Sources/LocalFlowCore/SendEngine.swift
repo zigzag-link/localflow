@@ -516,7 +516,10 @@ public actor SendEngine {
 
     /// It is on the PC: its copy can go, and "not sent yet" leaves it out from now on.
     private func remember(_ id: UUID) {
-        if let key = ledger[id]?.key { record?.insert(key) }
+        if let item = ledger[id] {
+            if let key = item.key { record?.insert(key) }
+            arrived(item)
+        }
         deletePrepared(id)
     }
 

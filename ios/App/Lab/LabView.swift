@@ -5,6 +5,8 @@ struct LabView: View {
     @State private var model = LabModel()
     @State private var isPicking = false
     @State private var isCopied = false
+    @AppStorage(Shop.testKey) private var isUnlocked = false
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         List {
@@ -17,6 +19,9 @@ struct LabView: View {
                     Text(verbatim: "نفّذ الخطوات بالترتيب. يجب أن يكون LocalFlow مفتوحًا على الكمبيوتر.")
                 }
             }
+            Section {
+                Toggle(isOn: $isUnlocked) { Text(verbatim: "إرسال بلا حد (للتجربة)") }.onChange(of: isUnlocked) { Task { await app.shop.refresh() } }
+            } footer: { Text(verbatim: "في نسخ التجربة فقط، ولا يعمل في متجر التطبيقات.") }
             Section {
                 step("1. القياس السريع", "T4") { await model.quick() }
             } footer: { Text(verbatim: "حوالي دقيقة. لا تغلق الشاشة.") }
