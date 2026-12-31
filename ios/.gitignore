@@ -1,0 +1,4 @@
+LocalFlow.xcodeproj/
+.build/
+.swiftpm/
+Package.resolved

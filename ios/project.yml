@@ -1,0 +1,52 @@
+name: LocalFlow
+options:
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  LocalFlowCore:
+    path: LocalFlowCore
+targets:
+  LocalFlow:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: [Info.plist, LocalFlow.entitlements]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.localflow.ios
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: App/LocalFlow.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - package: LocalFlowCore
+  LocalFlowTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.localflow.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: LocalFlow
+schemes:
+  LocalFlow:
+    build:
+      targets:
+        LocalFlow: all
+    test:
+      targets: [LocalFlowTests]
+    archive:
+      config: Release

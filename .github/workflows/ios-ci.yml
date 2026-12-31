@@ -1,0 +1,51 @@
+name: iOS CI
+
+on:
+  push:
+    branches-ignore: ['ios/testflight']
+    paths:
+      - 'ios/**'
+      - '!ios/docs/**'
+      - '.github/workflows/ios-ci.yml'
+      - 'src/engine.js'
+      - 'src/localsend.js'
+      - 'src/share.js'
+      - 'src/zip.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    # The label that carries Xcode 27 (https://github.com/actions/runner-images); a rename is a settings change.
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the contract tests also run against the v1.5.1 tag
+      - run: swift --version
+      - run: swift test --package-path ios/LocalFlowCore
+
+  app:
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Test on the first available iPhone simulator
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "simulator: $udid"
+          test -n "$udid" && test "$udid" != null
+          xcodebuild test -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
+            -destination "platform=iOS Simulator,id=$udid" CODE_SIGNING_ALLOWED=NO | xcbeautify
