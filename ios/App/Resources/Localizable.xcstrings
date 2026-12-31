@@ -833,6 +833,22 @@
         }
       }
     },
+    "Appearance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المظهر"
+          }
+        }
+      }
+    },
     "Approve the connection on the computer.": {
       "localizations": {
         "en": {
@@ -861,6 +877,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "اطلب مرة أخرى"
+          }
+        }
+      }
+    },
+    "Blue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blue"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أزرق"
           }
         }
       }
@@ -1137,6 +1169,22 @@
         }
       }
     },
+    "Copper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copper"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نحاسي"
+          }
+        }
+      }
+    },
     "Could not be opened or sent": {
       "localizations": {
         "en": {
@@ -1153,18 +1201,18 @@
         }
       }
     },
-    "Counts them first, then sends what was not sent yet": {
+    "Dark": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Counts them first, then sends what was not sent yet"
+            "value": "Dark"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يحصرها أولًا، ثم يرسل ما لم يُرسل بعد"
+            "value": "داكن"
           }
         }
       }
@@ -1361,6 +1409,22 @@
         }
       }
     },
+    "Graphite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphite"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جرافيت"
+          }
+        }
+      }
+    },
     "Help and contact": {
       "localizations": {
         "en": {
@@ -1495,6 +1559,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "متبقي أقل من دقيقة"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فاتح"
           }
         }
       }
@@ -1943,6 +2023,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "العدد"
+          }
+        }
+      }
+    },
+    "Olive": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olive"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زيتوني"
           }
         }
       }
@@ -2559,6 +2655,38 @@
         }
       }
     },
+    "System": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسب الجهاز"
+          }
+        }
+      }
+    },
+    "Teal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teal"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فيروزي"
+          }
+        }
+      }
+    },
     "Terms of use": {
       "localizations": {
         "en": {
@@ -2883,18 +3011,18 @@
         }
       }
     },
-    "The newest ones that were not sent yet": {
+    "The newest first": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The newest ones that were not sent yet"
+            "value": "The newest first"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الأحدث مما لم يُرسل بعد"
+            "value": "الأحدث أولًا"
           }
         }
       }
@@ -3251,6 +3379,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ماذا تريد أن ترسل؟"
+          }
+        }
+      }
+    },
+    "What was not sent yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What was not sent yet"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما لم يُرسل بعد"
+          }
+        }
+      }
+    },
+    "Wine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wine"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نبيتي"
           }
         }
       }

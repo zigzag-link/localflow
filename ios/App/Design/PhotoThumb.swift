@@ -7,7 +7,7 @@ struct PhotoThumb: View {
     @State private var image: UIImage?
 
     var body: some View {
-        Color(.accentSoft)
+        Rectangle().fill(.brand(.soft))
             .overlay {
                 if let image { Image(uiImage: image).resizable().scaledToFill() } else { Image(systemName: "photo").foregroundStyle(.tint) }
             }

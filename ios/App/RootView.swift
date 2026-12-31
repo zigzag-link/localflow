@@ -3,8 +3,17 @@ import SwiftUI
 
 struct RootView: View {
     @State private var app = AppModel()
+    @AppStorage(Look.key) private var look = Look.wine
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
+        screen
+            .environment(\.look, look)
+            .tint(look.color(.accent))
+            .background { WindowLook(look: look, appearance: appearance) }
+    }
+
+    @ViewBuilder private var screen: some View {
         #if DEBUG
         if let screen = UserDefaults.standard.string(forKey: "lfScreen") { ScreenGallery(screen: screen).environment(app) } else { opening }
         #else

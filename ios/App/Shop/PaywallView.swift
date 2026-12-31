@@ -188,7 +188,7 @@ private struct PlanRow: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
-                    .background(Color(.buttonFill), in: .rect(cornerRadius: 12))
+                    .background(.brand(.fill), in: .rect(cornerRadius: 12))
             }
             .contentShape(.rect)
         }

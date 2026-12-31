@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The look of LocalFlow on Windows (renderer/style.css): its colours are in the asset catalog, its shapes here.
+// The look of LocalFlow on Windows (renderer/style.css): its greys are in the asset catalog, the colour people choose in Look.swift, its shapes here.
 
 /// White box with a title, and maybe one small action beside the title.
 struct Card<Content: View>: View {
@@ -64,10 +64,11 @@ struct Page<Content: View>: View {
     }
 }
 
-/// The dark red card at the top.
+/// The card in the chosen colour at the top.
 struct Hero<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.look) private var look
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { content }
@@ -76,7 +77,7 @@ struct Hero<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
-                    LinearGradient(stops: [.init(color: Color(red: 0.18, green: 0.055, blue: 0.09), location: 0), .init(color: Color(red: 0.4, green: 0.125, blue: 0.196), location: 0.55), .init(color: Color(red: 0.549, green: 0.188, blue: 0.286), location: 1)],
+                    LinearGradient(stops: [.init(color: look.color(.deep), location: 0), .init(color: look.color(.main), location: 0.55), .init(color: look.color(.bright), location: 1)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                     RadialGradient(colors: [.white.opacity(0.22), .clear], center: UnitPoint(x: direction == .rightToLeft ? 0.05 : 0.95, y: 0.05), startRadius: 0, endRadius: 130)
                 }
@@ -85,7 +86,7 @@ struct Hero<Content: View>: View {
     }
 }
 
-/// White with dark red text, for the one main action on the hero card.
+/// White with text in the chosen colour, for the one main action on the hero card.
 struct HeroButton: View {
     private let title: LocalizedStringKey
     private let systemImage: String
@@ -99,7 +100,7 @@ struct HeroButton: View {
 
     var body: some View {
         Button(action: action) { Label(title, systemImage: systemImage) }
-            .buttonStyle(Filled(ground: .white, text: Color(red: 0.4, green: 0.125, blue: 0.196)))
+            .buttonStyle(Filled(ground: .white, text: .brand(.main)))
     }
 }
 
@@ -118,7 +119,7 @@ struct PrimaryButton: View {
         Button(action: action) {
             if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
         }
-        .buttonStyle(Filled(ground: LinearGradient(colors: [Color(.buttonFill), Color(.buttonFillEnd)], startPoint: .topLeading, endPoint: .bottomTrailing), text: .white))
+        .buttonStyle(Filled(ground: BrandGradient(from: .fill, to: .fillEnd), text: .white))
     }
 }
 
@@ -142,9 +143,9 @@ struct SecondaryButton: View {
     }
 }
 
-private struct Filled<Ground: ShapeStyle>: ButtonStyle {
+private struct Filled<Ground: ShapeStyle, Ink: ShapeStyle>: ButtonStyle {
     let ground: Ground
-    let text: Color
+    let text: Ink
     var line = Color.clear
     @Environment(\.isEnabled) private var isEnabled
 
@@ -167,12 +168,12 @@ private struct Filled<Ground: ShapeStyle>: ButtonStyle {
 struct Chip: View {
     enum Kind {
         case good, bad, active, off
-        var colors: (text: Color, ground: Color) {
+        var colors: (text: AnyShapeStyle, ground: AnyShapeStyle) {
             switch self {
-            case .good: (Color(.goodInk), Color(.goodSoft))
-            case .bad: (Color(.badInk), Color(.badSoft))
-            case .active: (Color.accentColor, Color(.accentSoft))
-            case .off: (Color(.muted), Color(.surfaceSoft))
+            case .good: (AnyShapeStyle(Color(.goodInk)), AnyShapeStyle(Color(.goodSoft)))
+            case .bad: (AnyShapeStyle(Color(.badInk)), AnyShapeStyle(Color(.badSoft)))
+            case .active: (AnyShapeStyle(.brand(.accent)), AnyShapeStyle(.brand(.soft)))
+            case .off: (AnyShapeStyle(Color(.muted)), AnyShapeStyle(Color(.surfaceSoft)))
             }
         }
     }
@@ -207,7 +208,7 @@ struct Note: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(kind == .info ? Color(.accentSoft) : Color(.warnSoft), in: .rect(cornerRadius: 12))
+            .background(kind == .info ? AnyShapeStyle(.brand(.soft)) : AnyShapeStyle(Color(.warnSoft)), in: .rect(cornerRadius: 12))
     }
 }
 
@@ -229,14 +230,13 @@ struct Avatar: View {
 /// How far something is, from 0 to 1.
 struct ProgressLine: View {
     let value: Double
-    var isOnHero = false
 
     var body: some View {
         GeometryReader { space in
-            Capsule().fill(isOnHero ? Color.white.opacity(0.28) : Color(.surfaceSoft))
+            Capsule().fill(Color(.surfaceSoft))
                 .overlay(alignment: .leading) {
                     Capsule()
-                        .fill(isOnHero ? AnyShapeStyle(.white) : AnyShapeStyle(LinearGradient(colors: [.accentColor, Color(.accentEnd)], startPoint: .leading, endPoint: .trailing)))
+                        .fill(BrandGradient(from: .accent, to: .accentEnd, start: .leading, end: .trailing))
                         .frame(width: space.size.width * min(max(value, 0), 1))
                 }
                 .clipShape(.capsule)
@@ -248,6 +248,9 @@ struct ProgressLine: View {
 
 /// The mark and the name, as at the top of the Windows app.
 struct BrandName: View {
+    /// On the chosen colour, where the name is white.
+    var isOnColor = false
+
     var body: some View {
         HStack(spacing: 10) {
             Arrows()
@@ -255,8 +258,8 @@ struct BrandName: View {
                 .frame(width: 18, height: 18)
                 .environment(\.layoutDirection, .leftToRight)
                 .frame(width: 30, height: 30)
-                .background(LinearGradient(colors: [Color(.buttonFill), Color(.buttonFillEnd)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 9))
-            Text(verbatim: "LocalFlow").font(.headline.weight(.heavy)).foregroundStyle(Color(.ink))
+                .background(isOnColor ? AnyShapeStyle(.white.opacity(0.18)) : AnyShapeStyle(BrandGradient(from: .fill, to: .fillEnd)), in: .rect(cornerRadius: 9))
+            Text(verbatim: "LocalFlow").font(.headline.weight(.heavy)).foregroundStyle(isOnColor ? .white : Color(.ink))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "LocalFlow"))

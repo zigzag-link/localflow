@@ -93,7 +93,7 @@ struct EmptyRow: View {
                     .font(.title2)
                     .foregroundStyle(.tint)
                     .padding(16)
-                    .background(Color(.accentSoft), in: .rect(cornerRadius: 18))
+                    .background(.brand(.soft), in: .rect(cornerRadius: 18))
                     .accessibilityHidden(true)
                 line.multilineTextAlignment(.center)
             }

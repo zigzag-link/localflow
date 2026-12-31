@@ -115,10 +115,11 @@ struct HomeContent: View {
     var goesOnByItself = false
     var actions = Actions()
     @State var asksToSendAll = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Page {
-            hero
+        BridgePage { sky } content: {
+            mainButton
             if progress.phase == .idle {
                 if isOnline == false {
                     Note("Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi.", .warning)
@@ -133,38 +134,35 @@ struct HomeContent: View {
         }
         .navigationTitle(Text(verbatim: "LocalFlow"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { BrandName() } }
+        .toolbar { ToolbarItem(placement: .principal) { BrandName(isOnColor: true) } }
     }
 
-    // MARK: - the computer, and the one main action
+    // MARK: - the computer, and how far the send is
 
-    private var hero: some View {
-        Hero {
-            Label { Text(heroChip) } icon: { Image(systemName: progress.phase == .idle && isOnline == false ? "wifi.exclamationmark" : "wifi") }
-                .font(.footnote.weight(.semibold))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(.white.opacity(0.16), in: .capsule)
-            Text(verbatim: pcName).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.4).accessibilityAddTraits(.isHeader)
-            if progress.phase == .idle {
-                Text("Your files. Your devices. No internet.").font(.subheadline).foregroundStyle(.white.opacity(0.85))
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(SendText.headline(progress)).font(.headline).monospacedDigit().contentTransition(.numericText())
-                    ProgressLine(value: progress.fraction, isOnHero: true)
-                    if let amount = SendText.amount(progress, speed: speed, secondsLeft: secondsLeft) { Text(verbatim: amount).font(.subheadline).monospacedDigit().foregroundStyle(.white.opacity(0.85)) }
-                }
-                .accessibilityElement(children: .combine)
-            }
+    @ViewBuilder private var sky: some View {
+        // very large text needs the room
+        if !typeSize.isAccessibilitySize {
+            Bridge(fraction: progress.percent ?? progress.fraction, isSending: progress.phase == .sending, isAway: isAway, isDone: progress.isComplete)
+        }
+        Text(verbatim: pcName).font(progress.phase == .idle ? .title2.bold() : .headline).lineLimit(1).minimumScaleFactor(0.4).accessibilityAddTraits(.isHeader)
+        Label { Text(heroChip) } icon: { Image(systemName: isAway ? "wifi.exclamationmark" : "wifi") }
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(.black.opacity(0.18), in: .capsule)
+        if progress.phase != .idle {
             VStack(spacing: 4) {
-                mainButton
-                if case .stopped = progress.phase, progress.hasRest || progress.needsReselect > 0 {
-                    Button(action: actions.cancel) { Text("Cancel this send").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
+                if let percent = progress.percent {
+                    Text(percent, format: .percent.precision(.fractionLength(0))).font(.largeTitle.weight(.heavy)).monospacedDigit().contentTransition(.numericText()).animation(.default, value: percent)
                 }
+                Text(SendText.headline(progress)).font(progress.percent == nil ? .title3.bold() : .headline).monospacedDigit().contentTransition(.numericText())
+                if let amount = SendText.amount(progress, speed: speed, secondsLeft: secondsLeft) { Text(verbatim: amount).font(.subheadline).monospacedDigit() }
             }
-            .padding(.top, 6)
+            .accessibilityElement(children: .combine)
         }
     }
+
+    private var isAway: Bool { isOnline == false && (progress.phase == .idle || progress.phase == .stopped(.unreachable)) }
 
     private var heroChip: LocalizedStringResource {
         guard progress.phase == .idle else { return SendText.chip(progress) }
@@ -175,19 +173,25 @@ struct HomeContent: View {
         }
     }
 
+    // MARK: - the one main action
+
     @ViewBuilder private var mainButton: some View {
         switch progress.phase {
         case .idle:
             switch photos {
-            case .known(let scan) where scan.photosNotSent > 0: HeroButton("Send \(scan.photosNotSent) photos and videos", systemImage: "paperplane") { actions.send(scan.notSent) }
-            case .known: HeroButton("Choose something else", systemImage: "photo.on.rectangle", action: actions.chooseOther)
+            case .known(let scan) where scan.photosNotSent > 0: PrimaryButton("Send \(scan.photosNotSent) photos and videos", systemImage: "paperplane") { actions.send(scan.notSent) }
+            case .known: PrimaryButton("Choose something else", systemImage: "photo.on.rectangle", action: actions.chooseOther)
             case .notAsked, .refused, .ready, .looking: EmptyView() // the choices are right below
             }
-        case .stopped(let reason) where progress.hasRest: HeroButton(SendText.goOn(reason), systemImage: "arrow.clockwise", action: actions.resume)
-        case .stopped where progress.needsReselect > 0: HeroButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain)
-        case .stopped, .finished: HeroButton("Done", systemImage: "checkmark", action: actions.close)
-        case .preparing, .waitingForApproval, .sending, .reconnecting: HeroButton("Stop", systemImage: "stop.fill", action: actions.stop)
+        case .stopped(let reason) where progress.hasRest: PrimaryButton(SendText.goOn(reason), systemImage: "arrow.clockwise", action: actions.resume)
+        case .stopped where progress.needsReselect > 0: PrimaryButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain)
+        case .stopped, .finished: PrimaryButton("Done", systemImage: "checkmark", action: actions.close)
+        case .preparing, .waitingForApproval, .sending, .reconnecting: PrimaryButton("Stop", systemImage: "stop.fill", action: actions.stop)
         case .signedOut: EmptyView()
+        }
+        if case .stopped = progress.phase, progress.hasRest || progress.needsReselect > 0 {
+            Button(action: actions.cancel) { Text("Cancel this send").font(.subheadline.weight(.semibold)).foregroundStyle(Color(.ink)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
+                .padding(.vertical, -8)
         }
     }
 
@@ -236,25 +240,38 @@ struct HomeContent: View {
     }
 
     private func ways(note: Bool, isRefused: Bool = false, isLimited: Bool = false) -> some View {
-        Card("What do you want to send?") {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("What do you want to send?").font(.headline).foregroundStyle(Color(.ink)).accessibilityAddTraits(.isHeader)
             if isRefused {
                 Note("LocalFlow may not see your photos, so you can only choose by hand. For the other ways, allow access in Settings.", .warning)
                 SecondaryButton("Open Settings", systemImage: "gearshape", action: actions.openSettings)
             }
             if isLimited { limited }
-            VStack(alignment: .leading, spacing: 12) {
-                Group {
-                    WayRow("All photos and videos", "Counts them first, then sends what was not sent yet", systemImage: "photo.stack") { actions.choose(.all) }
-                    WayRow("Albums", "One or more", systemImage: "rectangle.stack") { actions.choose(.albums) }
-                    WayRow("A number of photos", "The newest ones that were not sent yet", systemImage: "number") { actions.choose(.number) }
-                }
-                .disabled(isRefused)
-                .opacity(isRefused ? 0.45 : 1)
-                WayRow("By hand", "Tick the photos yourself", systemImage: "hand.tap", isLast: true) { actions.choose(.byHand) }
-            }
+            tiles(isRefused: isRefused)
             if note { asSeen }
             Text("Nothing is deleted from this iPhone.").font(.footnote).foregroundStyle(Color(.muted))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Two by two, and one under the other when the text is very large.
+    @ViewBuilder private func tiles(isRefused: Bool) -> some View {
+        let all = WayTile("All photos and videos", "What was not sent yet", systemImage: "photo.stack") { actions.choose(.all) }
+        let albums = WayTile("Albums", "One or more", systemImage: "rectangle.stack") { actions.choose(.albums) }
+        let number = WayTile("A number of photos", "The newest first", systemImage: "number") { actions.choose(.number) }
+        let byHand = WayTile("By hand", "Tick the photos yourself", systemImage: "hand.tap") { actions.choose(.byHand) }
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(GridLayout(horizontalSpacing: 12, verticalSpacing: 12))
+        layout {
+            GridRow {
+                all.disabled(isRefused).opacity(isRefused ? 0.45 : 1)
+                albums.disabled(isRefused).opacity(isRefused ? 0.45 : 1)
+            }
+            GridRow {
+                number.disabled(isRefused).opacity(isRefused ? 0.45 : 1)
+                byHand
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var limited: some View {

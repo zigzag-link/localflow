@@ -13,6 +13,9 @@ struct SettingsContent: View {
     let disconnect: () -> Void
     @State private var asksToDisconnect = false
     @AppStorage(SendModel.mostCompatibleKey) private var isMostCompatible = false
+    @AppStorage(Look.key) private var look = Look.wine
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Page {
@@ -39,8 +42,18 @@ struct SettingsContent: View {
                         Button("Disconnect", role: .destructive, action: disconnect)
                     }
             }
+            Card("Appearance") {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(Appearance.allCases) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 200 : 84), spacing: 8)], spacing: 14) {
+                    ForEach(Look.allCases, content: swatch)
+                }
+            }
             Card("Photos and videos") {
-                Toggle("Most compatible format", isOn: $isMostCompatible).tint(Color(.buttonFill)).foregroundStyle(Color(.ink))
+                Toggle("Most compatible format", isOn: $isMostCompatible).tint(look.color(.fill)).foregroundStyle(Color(.ink))
                 Text("For photos you choose by hand. On: they are sent as JPEG and H.264, which takes longer to prepare, and without the video of a Live Photo or the original of an edited photo. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. The other ways always send them as they are stored.")
                     .font(.footnote).foregroundStyle(Color(.muted))
             }
@@ -58,6 +71,25 @@ struct SettingsContent: View {
             }
         }
         .navigationTitle("Settings")
+    }
+
+    private func swatch(_ color: Look) -> some View {
+        Button { look = color } label: {
+            VStack(spacing: 6) {
+                Circle()
+                    .fill(LinearGradient(colors: [color.color(.main), color.color(.bright)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 44, height: 44)
+                    .overlay { if color == look { Image(systemName: "checkmark").font(.headline).foregroundStyle(.white) } }
+                    .padding(4)
+                    .overlay { Circle().strokeBorder(color == look ? Color(.ink) : .clear, lineWidth: 2) }
+                Text(color.name).font(.footnote.weight(color == look ? .semibold : .regular)).foregroundStyle(Color(.ink))
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(color == look ? .isSelected : [])
     }
 
     private static func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }

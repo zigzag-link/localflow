@@ -2,39 +2,45 @@ import LocalFlowCore
 import SwiftUI
 
 /// One way to choose what is sent.
-struct WayRow: View {
+struct WayTile: View {
     private let title: LocalizedStringKey
     private let detail: LocalizedStringKey
     private let systemImage: String
-    private let isLast: Bool
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, systemImage: String, isLast: Bool = false, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) {
         self.title = title
         self.detail = detail
         self.systemImage = systemImage
-        self.isLast = isLast
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Beside {
-                    Avatar(systemImage: systemImage)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.headline).foregroundStyle(Color(.ink))
-                        Text(detail).font(.footnote).foregroundStyle(Color(.muted))
-                    }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Color(.muted)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Avatar(systemImage: systemImage).padding(.bottom, 6)
+                Text(title).font(.headline).foregroundStyle(Color(.ink))
+                Text(detail).font(.footnote).foregroundStyle(Color(.muted))
             }
-            .contentShape(.rect)
+            .multilineTextAlignment(.leading)
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color(.surface), in: .rect(cornerRadius: 18))
+            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.line)) }
+            .contentShape(.rect(cornerRadius: 18))
         }
-        .buttonStyle(.plain)
-        if !isLast { Divider().overlay(Color(.line)) }
+        .buttonStyle(Sinking())
+    }
+
+    /// Gives way under the finger.
+    private struct Sinking: ButtonStyle {
+        @Environment(\.accessibilityReduceMotion) private var reducesMotion
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(configuration.isPressed ? 0.8 : 1)
+                .scaleEffect(configuration.isPressed && !reducesMotion ? 0.96 : 1)
+                .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+        }
     }
 }
 
@@ -115,7 +121,7 @@ struct NumberSheet: View {
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(Color(.ink))
-                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(PhotoChoice.number(in: typed) == n ? Color.accentColor : Color(.line)) }
+                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(PhotoChoice.number(in: typed) == n ? AnyShapeStyle(.brand(.accent)) : AnyShapeStyle(Color(.line))) }
                             .accessibilityAddTraits(PhotoChoice.number(in: typed) == n ? .isSelected : [])
                         }
                     }

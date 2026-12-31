@@ -276,4 +276,10 @@ extension SendProgress {
         if let bytesTotal, bytesTotal > 0 { return Double(min(bytesSent, bytesTotal)) / Double(bytesTotal) }
         return Double(sent) / Double(max(total, 1))
     }
+
+    /// `fraction` in whole hundredths, for a send that is not over. Never 100 percent: the last word is the computer's.
+    var percent: Double? {
+        guard phase != .idle, phase != .finished, phase != .signedOut else { return nil }
+        return min((fraction * 100).rounded(.down) / 100, 0.99)
+    }
 }
