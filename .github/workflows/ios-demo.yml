@@ -17,6 +17,14 @@ jobs:
       - uses: actions/checkout@v5
       - run: brew install xcodegen ffmpeg
       - run: npm ci
+      - name: Start the computer app
+        run: |
+          mkdir -p /tmp/lf-demo
+          LF_IP=$(ipconfig getifaddr en0) nohup npx electron ios/demo/pc.js /tmp/lf-demo > /tmp/lf-demo/pc.log 2>&1 &
+          for i in $(seq 60); do [ "$(ls /tmp/lf-demo/frames 2>/dev/null | wc -l)" -gt 20 ] && exit 0; sleep 1; done
+          tail -20 /tmp/lf-demo/pc.log
+          screencapture -x /tmp/lf-demo/screen.png
+          exit 1
       - run: xcodegen generate
         working-directory: ios
       - name: Build
@@ -32,18 +40,16 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
           xcrun simctl addmedia "$udid" /tmp/lf-demo/photos/*.jpg
-          LF_IP=$(ipconfig getifaddr en0) npx electron ios/demo/pc.js /tmp/lf-demo > /tmp/lf-demo/pc.log 2>&1 & pc=$!
-          for i in $(seq 60); do [ -f /tmp/lf-demo/pc.json ] && break; sleep 1; done
-          cat /tmp/lf-demo/pc.json
           xcrun simctl io "$udid" recordVideo --codec h264 /tmp/lf-demo/phone.mov 2> /tmp/lf-demo/phone.log & video=$!
           until grep -q "Recording started" /tmp/lf-demo/phone.log; do sleep 0.1; done
+          find /tmp/lf-demo/frames -name '*.jpg' -delete
           python3 -c 'import time; print(int(time.time() * 1000))' > /tmp/lf-demo/phone.start
           set +e
           xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme Demo -destination "id=$udid" \
             -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO | tee /tmp/lf-demo/test.log | xcbeautify
           result=${PIPESTATUS[0]}
           kill -INT $video; wait $video
-          kill $pc
+          pkill -f ios/demo/pc.js
           cat /tmp/lf-demo/pc.log
           ls /tmp/lf-demo/downloads/LocalFlow | wc -l
           rm -rf /tmp/lf-demo/photos /tmp/lf-demo/downloads /tmp/lf-demo/data

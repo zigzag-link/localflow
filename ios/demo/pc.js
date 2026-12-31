@@ -8,6 +8,7 @@ const path = require('path');
 
 const out = path.resolve(process.argv[2]);
 const dir = (name) => { const d = path.join(out, name); fs.mkdirSync(d, { recursive: true }); return d; };
+app.disableHardwareAcceleration(); // the runner has no graphics card, and pictures of the window failed with it on
 app.setPath('userData', dir('data'));
 app.setPath('downloads', dir('downloads'));
 fs.writeFileSync(path.join(out, 'data', 'settings.json'), JSON.stringify({ language: 'en', theme: 'light', deviceName: 'Test computer', onboarded: true, autoUpdate: false, notifications: false }));
@@ -35,11 +36,11 @@ const press = async (act) => {
   (async () => {
     for (;;) {
       const at = Date.now();
-      const image = await main.getWindow().webContents.capturePage();
-      if (!image.isEmpty()) fs.writeFileSync(path.join(frames, `${at}.jpg`), image.toJPEG(90));
+      const image = await main.getWindow().webContents.capturePage().catch((e) => { console.log(new Date(at).toISOString(), 'no picture:', e.message); });
+      if (image && !image.isEmpty()) fs.writeFileSync(path.join(frames, `${at}.jpg`), image.toJPEG(90));
       await sleep(Math.max(0, 100 - (Date.now() - at)));
     }
-  })().catch((e) => { console.error(e); app.exit(1); });
+  })();
   while (!await press('pair-yes')) await sleep(200);
   while (!await press('offer-yes')) await sleep(200);
   await sleep(1000);
