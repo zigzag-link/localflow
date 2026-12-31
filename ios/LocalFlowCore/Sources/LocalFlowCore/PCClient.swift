@@ -1,0 +1,92 @@
+import Foundation
+
+public struct PCClient: PCLink {
+    public let address: PCAddress
+    private let token: String?
+    private let transport: any HTTPTransport
+
+    public init(address: PCAddress, token: String?, transport: any HTTPTransport) {
+        self.address = address
+        self.token = token
+        self.transport = transport
+    }
+
+    public func hello() async throws -> Hello {
+        let data = try await call("GET", "/api/hello")
+        guard let hello = try? JSONDecoder().decode(Hello.self, from: data), hello.app == "localflow" else { throw PCError.notLocalFlow }
+        return hello
+    }
+
+    /// Returns the id to ask `pairingStatus` about.
+    public func requestPairing(code: String, name: String) async throws -> String {
+        struct Answer: Decodable { let requestId: String }
+        let data = try await call("POST", "/api/pair/request", body: ["code": code, "name": name], errors: [403: .wrongCode, 429: .tooManyAttempts])
+        return try decode(Answer.self, data).requestId
+    }
+
+    public func pairingStatus(requestID: String) async throws -> PairStatus {
+        struct Answer: Decodable { let status, name, id: String; let token, deviceId: String? }
+        let a = try decode(Answer.self, await call("GET", "/api/pair/status", query: ["id": requestID]))
+        switch a.status {
+        case "pending": return .pending
+        case "denied": return .denied
+        case "approved":
+            guard let token = a.token, let deviceID = a.deviceId else { throw PCError.notLocalFlow }
+            return .approved(token: token, deviceID: deviceID, pcName: a.name, pcID: a.id)
+        default: return .expired
+        }
+    }
+
+    /// The PC's name, when it still knows this phone.
+    public func me() async throws -> String {
+        struct Answer: Decodable { let name: String }
+        return try decode(Answer.self, await call("GET", "/api/me")).name
+    }
+
+    // MARK: - requests
+
+    func request(_ method: String, _ path: String, query: [String: String] = [:]) -> URLRequest {
+        var parts = URLComponents(url: address.baseURL, resolvingAgainstBaseURL: false)!
+        parts.path = path
+        if !query.isEmpty {
+            // The PC reads the query as a form, where a bare + is a space.
+            parts.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        var request = URLRequest(url: parts.url!)
+        request.httpMethod = method
+        if let token { request.setValue(token, forHTTPHeaderField: "x-lf-token") }
+        return request
+    }
+
+    private func call(_ method: String, _ path: String, query: [String: String] = [:], body: [String: String]? = nil, errors: [Int: PCError] = [:]) async throws -> Data {
+        var request = request(method, path, query: query)
+        request.timeoutInterval = 8
+        if let body { request.httpBody = try JSONEncoder().encode(body) }
+        let (data, response) = try await reach { try await transport.send(request, bodyFile: nil, progress: nil) }
+        switch response.statusCode {
+        case 200: return data
+        case let status: throw errors[status] ?? Self.commonError(status)
+        }
+    }
+
+    private static func commonError(_ status: Int) -> PCError {
+        switch status {
+        case 401: .unauthorized
+        case 404: .notFound
+        case 507: .noSpace
+        default: .http(status)
+        }
+    }
+
+    private func reach<T>(_ work: () async throws -> T) async throws -> T {
+        do { return try await work() } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw PCError.unreachable
+        }
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+        do { return try JSONDecoder().decode(type, from: data) } catch { throw PCError.notLocalFlow }
+    }
+}

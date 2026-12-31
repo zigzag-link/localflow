@@ -32,6 +32,22 @@
           }
         }
       }
+    },
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow uses the camera to scan the QR code on your computer."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم LocalFlow الكاميرا لمسح رمز QR الظاهر على الكمبيوتر."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

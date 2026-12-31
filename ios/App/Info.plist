@@ -40,6 +40,8 @@
 	<array>
 		<string>_localflow._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>LocalFlow uses the camera to scan the QR code on your computer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>LocalFlow looks for your computer on this Wi-Fi and sends files to it.</string>
 	<key>UIApplicationSceneManifest</key>
