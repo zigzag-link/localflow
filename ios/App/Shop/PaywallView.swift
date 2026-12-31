@@ -100,6 +100,7 @@ struct PaywallContent: View {
     var load: () -> Void = {}
     var close: (() -> Void)?
     @State private var managesSubscription = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Page {
@@ -137,7 +138,7 @@ struct PaywallContent: View {
         .disabled(isBusy)
         .overlay { if isBusy { ProgressView().controlSize(.large) } }
         .navigationTitle(close == nil ? Text("Subscription") : Text(verbatim: "LocalFlow"))
-        .navigationBarTitleDisplayMode(close == nil ? .automatic : .inline)
+        .navigationBarTitleDisplayMode(close == nil && !typeSize.isAccessibilitySize ? .automatic : .inline) // a large title does not wrap
         .toolbar { if let close { ToolbarItem(placement: .cancellationAction) { Button("Close", action: close).disabled(isBusy) } } }
     }
 

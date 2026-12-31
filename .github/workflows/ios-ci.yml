@@ -139,7 +139,7 @@ jobs:
               shoot "${language% *}" $language "connect home-choose home-first home-limited home-again send-running send-done send-part send-lost pick-number plans tab-plans-both transfers settings settings-scrolled code hint"
             done
             xcrun simctl ui "$udid" content_size accessibility-extra-extra-extra-large
-            shoot de-largest de de_DE "home-choose send-running send-lost plans settings"
+            shoot de-largest de de_DE "home-choose send-running send-lost plans settings transfers tab-plans-both"
             shoot ja-largest ja ja_JP "home-choose send-running plans settings"
           elif [ "${{ matrix.text }}" = normal ]; then
             shoot en-light en en_US

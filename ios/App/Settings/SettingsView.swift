@@ -71,6 +71,7 @@ struct SettingsContent: View {
             }
         }
         .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic) // a large title does not wrap
     }
 
     private func swatch(_ color: Look) -> some View {

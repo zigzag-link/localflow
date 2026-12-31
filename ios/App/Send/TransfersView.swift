@@ -46,6 +46,7 @@ struct TransfersContent: View {
                 }
             }
         }
-        .navigationTitle(Text(typeSize.isAccessibilitySize ? "Transfers" : "Transfer center")) // the title does not wrap
+        .navigationTitle("Transfer center")
+        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic) // a large title does not wrap
     }
 }
