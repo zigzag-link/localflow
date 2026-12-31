@@ -83,7 +83,7 @@ struct HomeContent: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(.white.opacity(0.16), in: .capsule)
-            Text(verbatim: pcName.unbroken).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(verbatim: pcName).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.4).accessibilityAddTraits(.isHeader)
             if progress.phase == .idle {
                 Text("Your files. Your devices. No internet.").font(.subheadline).foregroundStyle(.white.opacity(0.85))
             } else {

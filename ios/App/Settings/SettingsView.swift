@@ -14,7 +14,7 @@ struct SettingsContent: View {
                 Beside {
                     Avatar(systemImage: "laptopcomputer")
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: pcName.unbroken).font(.headline).foregroundStyle(Color(.ink))
+                        Text(verbatim: pcName).font(.headline).foregroundStyle(Color(.ink)).lineLimit(1).minimumScaleFactor(0.4)
                         if let isOnline {
                             Label { Text(isOnline ? "Connected" : "Not reachable") } icon: { Image(systemName: isOnline ? "checkmark.circle.fill" : "wifi.exclamationmark").foregroundStyle(isOnline ? Color(.good) : Color(.warnInk)) }
                                 .font(.footnote).foregroundStyle(Color(.muted))

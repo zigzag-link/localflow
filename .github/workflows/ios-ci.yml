@@ -78,6 +78,10 @@ jobs:
   # Pictures of the screens, for a person to look at: put [screens] in the commit message.
   screens:
     if: contains(github.event.head_commit.message, '[screens]')
+    strategy:
+      fail-fast: false
+      matrix:
+        text: [normal, largest]
     runs-on: macos-26
     timeout-minutes: 50
     steps:
@@ -106,18 +110,22 @@ jobs:
               xcrun simctl io "$udid" screenshot "shots/$screen.$1.png" >/dev/null 2>&1
             done
           }
-          xcrun simctl launch "$udid" com.zigzag.localflow -lfScreen connect >/dev/null; sleep 15 # the first start is slow
-          shoot en-light en en_US
-          shoot ar-light ar ar_SA
-          xcrun simctl ui "$udid" appearance dark
-          shoot ar-dark ar ar_SA
-          xcrun simctl ui "$udid" appearance light
-          xcrun simctl ui "$udid" content_size accessibility-extra-extra-extra-large
-          shoot ar-largest ar ar_SA
-          shoot en-largest en en_US
+          xcrun simctl launch --stderr="$RUNNER_TEMP/out.txt" "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
+          cat "$RUNNER_TEMP/out.txt" || true
+          if [ "${{ matrix.text }}" = normal ]; then
+            shoot en-light en en_US
+            shoot ar-light ar ar_SA
+            xcrun simctl ui "$udid" appearance dark
+            shoot ar-dark ar ar_SA
+          else
+            xcrun simctl ui "$udid" content_size accessibility-extra-extra-extra-large
+            shoot ar-largest ar ar_SA
+            shoot en-largest en en_US
+          fi
+          sips -Z 1400 shots/*.png >/dev/null # small enough to fetch in a moment
           ls shots | wc -l
       - uses: actions/upload-artifact@v4
         with:
-          name: screens
+          name: screens-${{ matrix.text }}
           path: shots
           retention-days: 7

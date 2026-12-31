@@ -153,6 +153,7 @@ private struct ScreenGallery: View {
 
     /// The simulator's own sample photos, when it lets the app see them.
     private static let samples: [String] = {
+        FileHandle.standardError.write(Data("photos: access \(PHPhotoLibrary.authorizationStatus(for: .readWrite).rawValue), \(PHAsset.fetchAssets(with: nil).count) there\n".utf8)) // for the log of the picture job
         guard PhotoLibrary.hasAccess() else { return ["1", "2", "3", "4", "5"] }
         let all = PHAsset.fetchAssets(with: nil)
         return (0..<min(5, all.count)).map { all.object(at: $0).localIdentifier }
