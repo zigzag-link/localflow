@@ -6,11 +6,14 @@ public struct PreparedFile: Sendable {
     public init(file: URL, suggestedName: String?) { self.file = file; self.suggestedName = suggestedName }
 }
 
-/// Where the files come from: the photo picker, the file picker, the share sheet.
+/// Where the files come from: the photo library, the pickers, the share sheet.
 public protocol ItemSource: Sendable {
-    /// Puts a copy of the item into `folder`, under a name no other item has.
-    func prepare(_ id: UUID, into folder: URL) async throws -> PreparedFile
+    /// Puts a copy of the item into `folder`, under a name no other item has. Without `mayDownload` it throws
+    /// `OnlyInCloud` for something that is not on the phone.
+    func prepare(_ item: SendItem, into folder: URL, mayDownload: Bool) async throws -> PreparedFile
 }
+
+public struct OnlyInCloud: Error { public init() {} }
 
 public enum StopReason: Sendable, Equatable { case byPerson, declined, noAnswer, noSpace, unreachable, relaunched }
 
@@ -18,9 +21,13 @@ public struct SendProgress: Sendable, Equatable {
     public enum Phase: Sendable, Equatable { case idle, preparing, waitingForApproval, sending, reconnecting, stopped(StopReason), finished, signedOut }
     public var phase = Phase.idle
     public var total = 0, prepared = 0, sent = 0, failed = 0, needsReselect = 0
+    /// Not on the phone, or slow to load; they come last.
+    public var late = 0
+    /// The phone is too full to go on.
+    public var isPhoneFull = false
     public var bytesSent: Int64 = 0
-    /// Some items take long to load, usually because they come from iCloud.
-    public var hasSlowItems = false
+    /// nil as long as some sizes are not known.
+    public var bytesTotal: Int64?
 
     public init() {}
 }
@@ -38,6 +45,8 @@ public actor SendEngine {
         public var stuckAfter = 60.0
         public var stopLimit = 1.5
         public var save = 1.0
+        /// Bytes of copies waiting on the phone: enough to keep the Wi-Fi busy, not enough to fill the phone.
+        public var aheadLimit: Int64 = 1_500_000_000
         public init() {}
     }
 
@@ -53,13 +62,17 @@ public actor SendEngine {
     private let timing: Timing
     private let freeSpace: @Sendable () -> Int64
     private let ledger: SendLedger
+    private let library: (any ItemSource)?
+    private let record: SentRecord?
 
     private enum Halt { case stopped(StopReason), signedOut }
     private var halt: Halt?
     private var sources: [UUID: any ItemSource] = [:]
     private var numbers: [UUID: Int] = [:]
-    private var loading: Set<UUID> = [], slow: Set<UUID> = [], stuck: Set<UUID> = []
-    private var preparing: [UUID: Task<Void, Never>] = [:]
+    private var loading: Set<UUID> = [], slow: Set<UUID> = []
+    private var isHeld = false
+    private var preparing: [UUID: (number: Int, task: Task<Void, Never>)] = [:]
+    private var loads = 0
     private var uploading: [UUID: Task<Void, Never>] = [:]
     private var reconnecting: Set<UUID> = []
     private var bytes: [UUID: Int64] = [:]
@@ -71,38 +84,52 @@ public actor SendEngine {
     private var pcAsks = false
     private var offersMade = 0
     private var startedAt = Date()
-    private var firstPreparedAt: Date?
-    private var preparedCount = 0
+    private var firstReadyAt: Date?
+    private var measured = 0
 
     /// `folder` holds the prepared copies and the record of the send.
-    public init(link: any PCLink, folder: URL, planner: OfferPlanner = OfferPlanner(), timing: Timing = Timing(), freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws {
+    public init(link: any PCLink, folder: URL, planner: OfferPlanner = OfferPlanner(), timing: Timing = Timing(), library: (any ItemSource)? = nil, record: SentRecord? = nil,
+                freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws {
         self.link = link
         self.planner = planner
         self.timing = timing
         self.freeSpace = freeSpace
+        self.library = library
+        self.record = record
         prepared = folder.appending(path: "prepared")
         try FileManager.default.createDirectory(at: prepared, withIntermediateDirectories: true)
         ledger = SendLedger(file: folder.appending(path: "ledger.json"), preparedFolder: prepared)
+        let used = Set(ledger.items.compactMap(\.localFile))
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: prepared.path)) ?? [] where !used.contains(name) {
+            try? FileManager.default.removeItem(at: prepared.appending(path: name)) // left over from a stop or a crash
+        }
         (progress, report) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         if ledger.items.contains(where: { $0.state != .sent && $0.state != .canceled }) { halt = .stopped(.relaunched) }
     }
 
     // MARK: - what the app calls
 
-    public func start(_ ids: [UUID], assetIDs: [String?], source: any ItemSource) {
+    /// `source` prepares these items; without one they are read from the photo library.
+    public func start(_ new: [SendItem], source: (any ItemSource)?) {
         let batch = UUID()
-        if !hasWork {
+        if ledger.count(.open) == 0 {
             ledger.remove { $0.state == .sent || $0.state == .canceled }
             offersMade = 0
             startedAt = Date()
-            firstPreparedAt = nil
-            preparedCount = 0
+            firstReadyAt = nil
+            measured = 0
         }
-        let chosenAgain = Set(assetIDs.compactMap { $0 })
-        ledger.remove { item in item.state == .needsReselect && item.assetID.map(chosenAgain.contains) == true }
-        sources[batch] = source
-        for (i, id) in ids.enumerated() { numbers[id] = i }
-        ledger.add(zip(ids, assetIDs).map { SendItem(id: $0, batch: batch, assetID: $1) })
+        // chosen again, or already on its way
+        let chosen = Set(new.compactMap(\.assetID))
+        ledger.remove { $0.state == .needsReselect && $0.assetID.map(chosen.contains) == true }
+        let known = Set(ledger.items.lazy.filter { !$0.state.isFinished }.compactMap(\.key))
+        if let source { sources[batch] = source }
+        ledger.add(new.lazy.filter { $0.key.map(known.contains) != true }.enumerated().map { i, item in
+            var item = item
+            item.batch = batch
+            numbers[item.id] = i
+            return item
+        })
         halt = nil
         pump()
     }
@@ -115,9 +142,9 @@ public actor SendEngine {
     }
 
     public func retryFailed() {
-        for item in ledger.items where item.state == .failed {
+        for item in ledger.all(.failed) {
             ledger.update(item.id) {
-                $0.state = item.localFile != nil ? .prepared : sources[item.batch] != nil ? .picked : .needsReselect
+                $0.state = $0.localFile != nil ? .prepared : $0.part != nil || sources[$0.batch] != nil ? .picked : .needsReselect
                 $0.attempts = 0
                 $0.rounds = 0
                 $0.problem = nil
@@ -129,8 +156,7 @@ public actor SendEngine {
     /// Tells the PC first, so that its answer names what did arrive, then cuts everything.
     public func stop() async {
         halt = .stopped(.byPerson)
-        for task in preparing.values { task.cancel() }
-        for id in preparing.keys { ledger.update(id) { if $0.state == .preparing { $0.state = .picked } } }
+        for load in preparing.values { load.task.cancel() }
         preparing = [:]
         loading = []
         slow = []
@@ -142,6 +168,7 @@ public actor SendEngine {
         if let pendingOffer { offers.insert(pendingOffer) }
         pendingOffer = nil
         let link = link, limit = timing.stopLimit
+        // Uploads end by themselves when the PC drops the offer; what they leave behind is settled below.
         let receipts = await withTaskGroup(of: (String, [Int]?).self) { group in
             for offer in offers { group.addTask { (offer, await Self.limited(limit) { try await link.cancelOffer(id: offer) }) } }
             return await group.reduce(into: [String: [Int]?]()) { $0[$1.0] = .some($1.1) }
@@ -159,11 +186,14 @@ public actor SendEngine {
     }
 
     public func items() -> [SendItem] { ledger.items }
+
+    /// The few rows a screen shows.
+    public func rows() -> (uploading: [SendItem], failed: [SendItem]) { (ledger.all(.uploading, limit: 8), ledger.all(.failed, limit: 200)) }
     public func save() { try? ledger.save() }
 
     // MARK: - the pump: whatever can be done now is started, and every end comes back here
 
-    private var hasWork: Bool { ledger.items.contains { !$0.state.isFinished } }
+    private var hasWork: Bool { ledger.count(.open) > 0 }
 
     private func pump() {
         if halt == nil {
@@ -186,48 +216,73 @@ public actor SendEngine {
     }
 
     private func prepareMore() {
-        while loading.count < Self.parallel, let item = ledger.items.first(where: { $0.state == .picked && sources[$0.batch] != nil }), let source = sources[item.batch] {
-            guard freeSpace() >= Self.minimumFreeSpace else { return }
-            let id = item.id, folder = prepared
-            ledger.update(id) { $0.state = .preparing }
-            loading.insert(id)
-            preparing[id] = Task {
-                do { finished(id, .success(try await source.prepare(id, into: folder))) } catch { finished(id, .failure(error)) }
+        isHeld = false
+        while loading.count < Self.parallel {
+            let busy = loading.union(slow)
+            let isLate: Bool, item: SendItem
+            if let next = ledger.first(.toPrepare, except: busy) ?? ledger.first(.toMeasure, except: busy) { (item, isLate) = (next, false) }
+            else if let next = ledger.first(.toPrepareLate, except: busy) ?? ledger.first(.toMeasureLate, except: busy) { (item, isLate) = (next, true) }
+            else { return }
+            guard let source = sources[item.batch] ?? (item.part != nil ? library : nil) else {
+                ledger.update(item.id) { $0.state = .needsReselect; $0.offerID = nil; $0.row = nil }
+                continue
             }
-            Task {
-                try? await Task.sleep(for: .seconds(timing.slowAfter))
-                guard preparing[id] != nil else { return }
-                if slow.count < Self.parallel, loading.remove(id) != nil { slow.insert(id) }
-                pump()
-                try? await Task.sleep(for: .seconds(max(0, timing.stuckAfter - timing.slowAfter)))
-                guard preparing[id] != nil else { return }
-                stuck.insert(id)
-                pump()
-            }
+            let size = item.size ?? 0
+            let isFirst = ledger.count(.onDisk) == 0 && busy.isEmpty // one file may be bigger than the limit
+            guard isFirst || ledger.bytesOnDisk + size <= timing.aheadLimit, freeSpace() >= Self.minimumFreeSpace + size else { isHeld = true; return }
+            load(item, from: source, mayDownload: isLate)
         }
     }
 
-    private func finished(_ id: UUID, _ result: Result<PreparedFile, Error>) {
+    private func load(_ item: SendItem, from source: any ItemSource, mayDownload: Bool) {
+        let id = item.id, folder = prepared
+        loading.insert(id)
+        loads += 1
+        let number = loads
+        preparing[id] = (number, Task {
+            do { finished(id, number, .success(try await source.prepare(item, into: folder, mayDownload: mayDownload))) } catch { finished(id, number, .failure(error)) }
+        })
+        Task {
+            try? await Task.sleep(for: .seconds(timing.slowAfter))
+            guard preparing[id]?.number == number else { return }
+            if slow.count < Self.parallel, loading.remove(id) != nil { slow.insert(id) }
+            try? await Task.sleep(for: .seconds(max(0, timing.stuckAfter - timing.slowAfter)))
+            guard preparing[id]?.number == number else { return }
+            ledger.update(id) { $0.isLate = true }
+            pump()
+        }
+    }
+
+    private func finished(_ id: UUID, _ number: Int, _ result: Result<PreparedFile, Error>) {
+        guard preparing[id]?.number == number else { return } // stopped meanwhile
         preparing[id] = nil
         loading.remove(id)
         slow.remove(id)
-        stuck.remove(id)
-        guard let state = ledger[id]?.state, state == .preparing || state == .picked else { return pump() }
+        guard let item = ledger[id] else { return pump() }
         switch result {
         case .success(let file):
-            let size = (try? FileManager.default.attributesOfItem(atPath: file.file.path)[.size] as? NSNumber)?.int64Value
-            ledger.update(id) {
-                $0.state = size == nil ? .failed : .prepared
-                $0.size = size
-                $0.localFile = file.file.lastPathComponent
-                $0.name = Names.fileName(suggested: file.suggestedName, loaded: file.file, index: numbers[id] ?? 0)
+            guard let size = (try? FileManager.default.attributesOfItem(atPath: file.file.path)[.size] as? NSNumber)?.int64Value else {
+                ledger.update(id) { $0.state = .failed; $0.problem = "no file"; $0.offerID = nil }
+                break
             }
-            preparedCount += 1
-            if firstPreparedAt == nil { firstPreparedAt = Date() }
+            ledger.update(id) {
+                $0.localFile = file.file.lastPathComponent
+                if $0.name == nil { $0.name = Names.fileName(suggested: file.suggestedName, loaded: file.file, index: numbers[id] ?? 0) }
+                // The PC takes exactly the size it was told. Another size needs another offer.
+                if $0.state == .picked || $0.size != size {
+                    $0.state = .prepared
+                    $0.offerID = nil
+                    $0.row = nil
+                }
+                $0.size = size
+            }
+            if item.size == nil { measured += 1 }
+        case .failure(is OnlyInCloud): ledger.update(id) { $0.isLate = true }
         case .failure(let error):
-            guard state == .preparing else { break } // stopped, and picked again later
             ledger.update(id) {
                 $0.state = .failed
+                $0.offerID = nil
+                $0.row = nil
                 $0.problem = "\((error as NSError).domain) \((error as NSError).code)"
             }
         }
@@ -238,9 +293,19 @@ public actor SendEngine {
 
     private func offerMore() {
         guard offering == nil else { return }
-        let rate = preparedCount >= 5 ? Double(preparedCount) / max(Date().timeIntervalSince(startedAt), 0.001) : nil
-        guard let next = planner.next(OfferPlanner.Situation(items: ledger.items, isWaitingForApproval: pendingOffer != nil, pcAsks: pcAsks, offersMade: offersMade,
-                                                             firstPreparedAt: firstPreparedAt, preparedPerSecond: rate, stuck: stuck, now: Date())) else { return }
+        if firstReadyAt == nil, ledger.count(.offerable) > 0 { firstReadyAt = Date() }
+        var s = OfferPlanner.Situation()
+        s.pcAsks = pcAsks
+        s.offersMade = offersMade
+        s.ready = ledger.count(.offerable)
+        s.toCome = ledger.count(.toMeasure)
+        s.toComeLate = ledger.count(.toMeasureLate)
+        s.active = ledger.count(.toPrepare) + ledger.count(.toPrepareLate) + ledger.count(.toUpload) + ledger.count(.uploading)
+        s.isHeld = isHeld
+        s.waited = firstReadyAt.map { Date().timeIntervalSince($0) } ?? 0
+        s.measuredPerSecond = measured >= 5 ? Double(measured) / max(Date().timeIntervalSince(startedAt), 0.001) : nil
+        guard planner.shouldOffer(s) else { return }
+        let next = ledger.all(.offerable, limit: OfferPlanner.maxFiles)
         let names = Names.uniqueInOffer(next.map { $0.name ?? "file" })
         let files = zip(next, names).map { OfferFile(name: $1, size: $0.size ?? 0) }
         offering = Task { await offer(next.map(\.id), files) }
@@ -268,7 +333,7 @@ public actor SendEngine {
             offersMade += 1
             for (row, id) in ids.enumerated() {
                 ledger.update(id) {
-                    guard $0.state == .prepared else { return }
+                    guard $0.state == .prepared || $0.state == .picked, $0.size == files[row].size else { return }
                     $0.state = .offered
                     $0.offerID = offer!.id
                     $0.row = row
@@ -276,6 +341,7 @@ public actor SendEngine {
                     $0.attempts = 0
                 }
             }
+            try? ledger.save() // before the first upload: a relaunch has to know which offer to ask about
         case .denied, .canceled: halt = .stopped(.declined)
         default: halt = .stopped(.noAnswer)
         }
@@ -297,7 +363,7 @@ public actor SendEngine {
     // MARK: - uploads
 
     private func uploadMore() {
-        while uploading.count < Self.parallel, let item = ledger.items.first(where: { $0.state == .offered }) {
+        while uploading.count < Self.parallel, let item = ledger.first(.toUpload) {
             ledger.update(item.id) { $0.state = .uploading }
             uploading[item.id] = Task { await upload(item.id) }
         }
@@ -376,7 +442,7 @@ public actor SendEngine {
     }
 
     private func arrived(_ id: UUID) {
-        deletePrepared(id)
+        remember(id)
         end(id) { $0.state = .sent; $0.problem = nil }
     }
 
@@ -395,12 +461,18 @@ public actor SendEngine {
     private func release(_ id: UUID) {
         ledger.update(id) {
             $0.rounds += 1
-            $0.state = $0.rounds >= Self.maxRounds ? .failed : .prepared
+            $0.state = $0.rounds >= Self.maxRounds ? .failed : $0.stateOutsideOffers
             $0.offerID = nil
             $0.row = nil
             $0.wireName = nil
             $0.attempts = 0
         }
+    }
+
+    /// It is on the PC: its copy can go, and "not sent yet" leaves it out from now on.
+    private func remember(_ id: UUID) {
+        if let key = ledger[id]?.key { record?.insert(key) }
+        deletePrepared(id)
     }
 
     private func deletePrepared(_ id: UUID) {
@@ -413,7 +485,7 @@ public actor SendEngine {
 
     /// An offer whose only open files are ones nobody knows about is ended, and the PC's answer tells.
     private func settleMore() {
-        guard settling == nil else { return }
+        guard settling == nil, ledger.count(.ambiguous) > 0 else { return }
         var open: [String: Bool] = [:] // offer: only ambiguous files left
         for item in ledger.items where !item.state.isFinished { if let offer = item.offerID { open[offer] = (open[offer] ?? true) && item.state == .ambiguous } }
         guard let offer = open.first(where: \.value)?.key else { return }
@@ -432,7 +504,7 @@ public actor SendEngine {
         let rows = Set(saved)
         for item in ledger.items where item.offerID == offer && !item.state.isFinished {
             if let row = item.row, rows.contains(row) {
-                deletePrepared(item.id)
+                remember(item.id)
                 ledger.update(item.id) { $0.state = .sent; $0.problem = nil }
             } else { release(item.id) }
         }
@@ -442,18 +514,15 @@ public actor SendEngine {
 
     public func snapshot() -> SendProgress {
         var p = SendProgress()
-        for item in ledger.items {
-            p.total += 1
-            switch item.state {
-            case .sent: p.sent += 1; p.bytesSent += item.size ?? 0
-            case .failed: p.failed += 1
-            case .needsReselect: p.needsReselect += 1
-            case .canceled: p.total -= 1
-            default: p.bytesSent += bytes[item.id] ?? 0
-            }
-            if item.size != nil { p.prepared += 1 }
-        }
-        p.hasSlowItems = !slow.isEmpty
+        p.sent = ledger.count(.sent)
+        p.failed = ledger.count(.failed)
+        p.needsReselect = ledger.count(.needsReselect)
+        p.total = ledger.items.count - ledger.count(.canceled)
+        p.prepared = p.sent + ledger.count(.onDisk)
+        p.late = ledger.count(.late)
+        p.isPhoneFull = isHeld && ledger.count(.onDisk) == 0
+        p.bytesSent = ledger.bytesSent + bytes.values.reduce(0, +)
+        p.bytesTotal = ledger.unmeasured == 0 ? ledger.bytesTotal : nil
         switch halt {
         case .signedOut: p.phase = .signedOut
         case .stopped(let reason): p.phase = .stopped(reason)
@@ -469,8 +538,12 @@ public actor SendEngine {
         guard saving == nil else { return }
         saving = Task {
             try? await Task.sleep(for: .seconds(timing.save))
+            let write = ledger.saving()
+            let started = Date()
+            await Task.detached(priority: .utility) { try? write() }.value
+            // thousands of files: do not spend the whole time writing
+            try? await Task.sleep(for: .seconds(Date().timeIntervalSince(started) * 10))
             saving = nil
-            try? ledger.save()
         }
     }
 

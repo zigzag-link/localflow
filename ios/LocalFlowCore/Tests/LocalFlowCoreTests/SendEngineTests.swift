@@ -4,14 +4,21 @@ import Testing
 
 /// Hands out files after a delay, like the photo picker.
 struct TestSource: ItemSource {
-    var files: [UUID: (url: URL, name: String?, delay: Double)]
-    func prepare(_ id: UUID, into folder: URL) async throws -> PreparedFile {
-        guard let f = files[id] else { throw NotScripted() }
+    struct File { var url: URL; var name: String?; var delay: Double; var isInCloud = false }
+    var files: [UUID: File]
+    func prepare(_ item: SendItem, into folder: URL, mayDownload: Bool) async throws -> PreparedFile {
+        guard let f = files[item.id] else { throw NotScripted() }
+        if f.isInCloud, !mayDownload { throw OnlyInCloud() }
         if f.delay > 0 { try await Task.sleep(for: .seconds(f.delay)) }
-        let copy = folder.appending(path: "\(id).\(f.url.pathExtension)")
+        let copy = folder.appending(path: "\(item.id).\(f.url.pathExtension)")
+        try? FileManager.default.removeItem(at: copy)
         try FileManager.default.copyItem(at: f.url, to: copy)
         return PreparedFile(file: copy, suggestedName: f.name)
     }
+}
+
+extension SendEngine {
+    func start(_ ids: [UUID], assetIDs: [String?], source: TestSource) { start(zip(ids, assetIDs).map { SendItem(id: $0, batch: UUID(), assetID: $1) }, source: source) }
 }
 
 /// A PC that keeps to the rules, with room for trouble.
@@ -59,7 +66,7 @@ actor FakePC: PCLink {
     let files = TestFiles()
 
     /// `patient`: as in the app, one offer when everything will be ready within seconds.
-    private func engine(_ link: any PCLink, patient: Bool = true, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
+    private func engine(_ link: any PCLink, patient: Bool = true, ahead: Int64 = 1_500_000_000, library: (any ItemSource)? = nil, record: SentRecord? = nil, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
         var timing = SendEngine.Timing()
         timing.second = 0.01
         timing.tick = 0.01
@@ -68,18 +75,19 @@ actor FakePC: PCLink {
         timing.stuckAfter = 0.4
         timing.stopLimit = 0.5
         timing.save = 0.02
+        timing.aheadLimit = ahead
         var planner = OfferPlanner()
         if !patient { planner.waitForAllBelow = 0 }
-        return try SendEngine(link: link, folder: files.folder.appending(path: "engine"), planner: planner, timing: timing, freeSpace: freeSpace)
+        return try SendEngine(link: link, folder: files.folder.appending(path: "engine"), planner: planner, timing: timing, library: library, record: record, freeSpace: freeSpace)
     }
 
     /// Files named f000.bin and so on.
     private func source(_ count: Int, bytes: Int = 100, delay: (Int) -> Double = { _ in 0 }) throws -> (ids: [UUID], source: TestSource) {
         let ids = (0..<count).map { _ in UUID() }
-        var all: [UUID: (url: URL, name: String?, delay: Double)] = [:]
+        var all: [UUID: TestSource.File] = [:]
         for (i, id) in ids.enumerated() {
             let name = String(format: "f%03d.bin", i)
-            all[id] = (try files.make(name, bytes: bytes), name, delay(i))
+            all[id] = .init(url: try files.make(name, bytes: bytes), name: name, delay: delay(i))
         }
         return (ids, TestSource(files: all))
     }
@@ -230,6 +238,110 @@ actor FakePC: PCLink {
         #expect(try await until(e) { $0.phase == .finished }.sent == 5)
     }
 
+    // MARK: - from the photo library: sizes are known before a file is prepared
+
+    /// Library items with their sizes told, and the source that has them.
+    private func library(_ count: Int, bytes: Int = 100, delay: Double = 0, cloud: Set<Int> = [], told: Int64? = nil) throws -> (items: [SendItem], source: TestSource) {
+        let batch = UUID()
+        var all: [UUID: TestSource.File] = [:]
+        let url = try files.make("photo.bin", bytes: bytes)
+        let items = (0..<count).map { i in
+            let item = SendItem(batch: batch, assetID: "asset\(i)", part: 1, key: "asset\(i)#1", name: "f\(i).bin", size: told ?? Int64(bytes))
+            all[item.id] = .init(url: url, name: nil, delay: delay, isInCloud: cloud.contains(i))
+            return item
+        }
+        return (items, TestSource(files: all))
+    }
+
+    @Test func knownSizesNeedOneQuestion() async throws {
+        let pc = FakePC()
+        await pc.set(asks: true)
+        let (items, source) = try library(200, delay: 0.01)
+        let e = try engine(pc, patient: false, library: source)
+        await e.start(items, source: nil)
+        _ = try await until(e) { $0.sent >= 1 }
+        #expect(await e.snapshot().prepared < 200) // sending while preparing
+        #expect(try await until(e) { $0.phase == .finished }.sent == 200)
+        #expect(await pc.offers.count == 1)
+        #expect(await e.snapshot().bytesSent == 20_000)
+        #expect(await e.snapshot().bytesTotal == 20_000)
+    }
+
+    @Test func whatIsOnlyInICloudGoesLast() async throws {
+        let pc = FakePC()
+        let (items, source) = try library(40, cloud: [0, 1, 2, 3, 4, 5])
+        let e = try engine(pc, library: source)
+        await e.start(items, source: nil)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 40)
+        #expect(await Set(pc.uploads.suffix(6).map(\.name)) == Set((0..<6).map { "f\($0).bin" }))
+        #expect(await pc.offers.count == 1)
+    }
+
+    @Test func onlySomeCopiesAtATime() async throws {
+        let pc = FakePC()
+        await pc.set { _, _, _ in try await Task.sleep(for: .milliseconds(20)) }
+        let (items, source) = try library(60, bytes: 1000)
+        let e = try engine(pc, ahead: 8000, library: source)
+        await e.start(items, source: nil)
+        var most = 0
+        while await e.snapshot().phase != .finished {
+            most = max(most, try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path).count)
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(await e.snapshot().sent == 60)
+        #expect(most <= 12) // eight, and those being loaded
+    }
+
+    @Test func aWrongSizeGetsAnotherOffer() async throws {
+        let pc = FakePC()
+        let (items, source) = try library(3, bytes: 100, told: 90)
+        let e = try engine(pc, library: source)
+        await e.start(items, source: nil)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 3)
+        let last = await pc.offers.values.filter { $0.allSatisfy { $0.size == 100 } }.flatMap { $0 }
+        #expect(last.count == 3)
+    }
+
+    @Test func aClosedAppGoesOnFromTheLibraryByItself() async throws {
+        let pc = FakePC()
+        await pc.set { _, row, _ in if row >= 5 { try await Task.sleep(for: .seconds(30)) } }
+        let record = SentRecord(file: files.folder.appending(path: "sent.txt"))
+        let (items, source) = try library(30)
+        let first = try engine(pc, library: source, record: record)
+        await first.start(items, source: nil)
+        _ = try await until(first) { $0.sent == 5 }
+        await first.save()
+
+        await pc.set()
+        let second = try engine(pc, library: source, record: record)
+        #expect(await second.snapshot().needsReselect == 0)
+        await second.resume()
+        #expect(try await until(second) { $0.phase == .finished }.sent == 30)
+        #expect(await pc.savedNames.count == 30)
+        #expect((0..<30).allSatisfy { record.contains("asset\($0)#1") })
+    }
+
+    @Test func choosingTheSameTwiceSendsItOnce() async throws {
+        let pc = FakePC()
+        await pc.set { _, _, _ in try await Task.sleep(for: .milliseconds(30)) }
+        let (items, source) = try library(20)
+        let e = try engine(pc, library: source)
+        await e.start(items, source: nil)
+        await e.start(items.map { SendItem(batch: UUID(), assetID: $0.assetID, part: 1, key: $0.key, name: $0.name, size: $0.size) }, source: nil)
+        #expect(try await until(e) { $0.phase == .finished }.total == 20)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func twelveThousandFiles() async throws {
+        let pc = FakePC()
+        let (items, source) = try library(12_000, bytes: 10)
+        let e = try engine(pc, library: source)
+        let started = Date()
+        await e.start(items, source: nil)
+        #expect(try await until(e, seconds: 50) { $0.phase == .finished }.sent == 12_000)
+        #expect(await pc.offers.values.map(\.count).sorted() == [2000, 5000, 5000])
+        print("12,000 files in \(Date().timeIntervalSince(started)) s")
+    }
+
     @Test func itemsThatCannotBeLoadedFailAlone() async throws {
         let pc = FakePC()
         let e = try engine(pc)
@@ -292,12 +404,12 @@ struct TroubledTransport: HTTPTransport {
         let client = PCClient(address: pc.address, token: phone.token, transport: transport)
         let engine = try SendEngine(link: client, folder: files.folder.appending(path: "engine"))
         let ids = (0..<count).map { _ in UUID() }
-        var all: [UUID: (url: URL, name: String?, delay: Double)] = [:]
+        var all: [UUID: TestSource.File] = [:]
         var hashes: [String] = []
         for (i, id) in ids.enumerated() {
             let url = try files.make("p\(i).bin", bytes: bytes)
             hashes.append(try TestFiles.sha(url))
-            all[id] = (url, "p\(i).bin", 0)
+            all[id] = .init(url: url, name: "p\(i).bin", delay: 0)
         }
         await engine.start(ids, assetIDs: ids.map { _ in nil }, source: TestSource(files: all))
         try await during(engine)
