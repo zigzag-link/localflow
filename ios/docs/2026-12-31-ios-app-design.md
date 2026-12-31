@@ -8,6 +8,19 @@ Evidence marks used below: **[code]** read in this repository at the commit tagg
 
 Sending about 1000 photos from an iPhone to the PC should not feel heavy. Today the iPhone uses the web page `phone/phone.html` in Safari. Safari prepares every picked item one after another and gives the page nothing until all are ready (WebKit behaviour; the page cannot change it). A native app receives the list of picked items at once and loads each item itself, so it can upload the first photo while later ones are still being prepared.
 
+### 1.1 What the owner wants, in one picture (2026-12-31)
+
+A phone full of photos. Open LocalFlow, choose all of them, send them to the laptop over Wi-Fi, and then delete them from the phone by hand, because the laptop has them. So **speed and exactness**, and exactness first: whatever the app calls sent is about to be deleted. This overrides older text below where they differ:
+
+1. **The photo library itself, not only the picker.** "All photos", "Not sent yet" and choosing by hand. It needs the library permission, asked at the first use. The picker stays for people who refuse it. Reason besides the use itself: on the owner's phone the picker prepared about 100 of 600 photos in 10 minutes (lab T5).
+2. **Nothing of a photo is left behind.** Live Photos go with their video, edited photos with the original as well. "Live Photos are sent as still photos" is no longer acceptable as a default.
+3. **What is on the phone goes first; what is only in iCloud goes last** and is counted on its own.
+4. **A send continues after the app was closed**, because library identifiers survive, unlike the picker's items. "Choose them again" remains for the picker only.
+5. **The end of a send is a statement that can be relied on:** how many of how many are on the computer, and a list of any that are not. The app remembers what was sent, for "Not sent yet". It never deletes anything and never says "safe to delete" while one file is unaccounted for.
+6. **PC side:** a checksum per file (PC 1.5.1 checks the exact size only), and the photo's own date on the saved file. These join the PC release of section 9.
+
+Sending to a Mac needs a LocalFlow for Mac, which does not exist.
+
 ## 2. Goals and non-goals
 
 Goals, version 1:
