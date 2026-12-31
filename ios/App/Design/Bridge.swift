@@ -41,26 +41,38 @@ struct BridgePage<Sky: View, Content: View>: View {
     private static var above: CGFloat { 600 }
 }
 
-/// Draws again and again while it can be seen and motion is welcome; else once, at 0.
+/// Draws again and again while it can be seen and motion is welcome. Else it stands still where it was.
 struct Moving<Content: View>: View {
-    var isOn = true
+    var every = 1.0 / 30
     @ViewBuilder let content: (_ seconds: Double) -> Content
     @State private var isShown = false
-    @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var isOnScreen = true
+    @State private var isPhoneTired = Self.isPhoneTired
+    @State private var runs = false
     @State private var start = Date()
+    @State private var reached = 0.0
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let runs = isOn && isShown && !savesPower && !reducesMotion && phase == .active
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !runs)) { time in
-            content(runs ? max(time.date.timeIntervalSince(start), 0) : 0)
+        TimelineView(.animation(minimumInterval: every, paused: !runs)) { time in
+            content(runs ? max(time.date.timeIntervalSince(start), 0) : reached)
         }
+        .onScrollVisibilityChange(threshold: 0.01) { isOnScreen = $0 }
         .onAppear { isShown = true }
         .onDisappear { isShown = false }
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in
-            savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in isPhoneTired = Self.isPhoneTired }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: DispatchQueue.main)) { _ in isPhoneTired = Self.isPhoneTired }
+        .onChange(of: isShown && isOnScreen && !isPhoneTired && !reducesMotion && phase == .active, initial: true) { _, mayRun in
+            if mayRun { start = Date() - reached } else if runs { reached = Date().timeIntervalSince(start) }
+            runs = mayRun
         }
+    }
+
+    /// Saving power, or hot.
+    private static var isPhoneTired: Bool {
+        let phone = ProcessInfo.processInfo
+        return phone.isLowPowerModeEnabled || phone.thermalState == .serious || phone.thermalState == .critical
     }
 }
 
@@ -69,11 +81,13 @@ struct Aura: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        Moving { t in
+        Moving(every: 1.0 / 10) { t in // slow enough for that
             ZStack {
                 LinearGradient(stops: [.init(color: look.color(.deep), location: 0), .init(color: look.color(.main), location: 0.6)], startPoint: .top, endPoint: .bottom)
                 light(.bright, x: 0.75 + 0.3 * sin(t / 5), y: 0.65 + 0.2 * cos(t / 7))
                 light(.deep, x: 0.15 + 0.25 * cos(t / 8), y: 0.95 + 0.15 * sin(t / 6))
+                // no edge under the bar
+                LinearGradient(stops: [.init(color: look.color(.deep), location: 0), .init(color: look.color(.deep).opacity(0), location: 0.45)], startPoint: .top, endPoint: .bottom)
             }
         }
         .accessibilityHidden(true)
@@ -99,19 +113,24 @@ struct Bridge: View {
     var body: some View {
         let isMirrored = direction == .rightToLeft
         ZStack {
-            Arc(isMirrored: isMirrored).stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 8]))
-            Arc(isMirrored: isMirrored).trim(from: 0, to: isDone ? 1 : fraction).stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                .animation(.easeOut(duration: 0.6), value: fraction)
-            if isSending {
-                GeometryReader { space in
-                    Moving { t in
-                        ZStack {
-                            ForEach(0..<3, id: \.self) { i in photo(at: (t / 2.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), in: space.size, isMirrored: isMirrored) }
+            ZStack {
+                Arc(isMirrored: isMirrored).stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 8]))
+                Arc(isMirrored: isMirrored).trim(from: 0, to: isDone ? 1 : fraction).stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .animation(.easeOut(duration: 0.6), value: fraction)
+                if isSending {
+                    GeometryReader { space in
+                        Moving { t in
+                            ZStack {
+                                ForEach(0..<3, id: \.self) { i in photo(at: (t / 2.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), in: space.size, isMirrored: isMirrored) }
+                            }
+                            .frame(width: space.size.width, height: space.size.height)
                         }
-                        .frame(width: space.size.width, height: space.size.height)
                     }
+                    .transition(.opacity)
                 }
             }
+            .animation(.easeInOut(duration: 0.4), value: isSending)
+            .environment(\.layoutDirection, .leftToRight) // mirrored here, and not by SwiftUI once more
             HStack {
                 device("iphone")
                 Spacer()

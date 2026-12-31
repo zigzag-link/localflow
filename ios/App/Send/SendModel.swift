@@ -273,13 +273,15 @@ extension SendProgress {
 
     /// From 0 to 1: by size once every size is known, else by the number of files.
     var fraction: Double {
-        if let bytesTotal, bytesTotal > 0 { return Double(min(bytesSent, bytesTotal)) / Double(bytesTotal) }
-        return Double(sent) / Double(max(total, 1))
+        let files = Double(max(total, 1))
+        guard let bytesTotal, bytesTotal > 0 else { return Double(sent) / files }
+        // files that will not arrive may have no size, and must not look sent
+        return min(Double(min(bytesSent, bytesTotal)) / Double(bytesTotal), Double(total - needsReselect - failed) / files)
     }
 
-    /// `fraction` in whole hundredths, for a send that is not over. Never 100 percent: the last word is the computer's.
+    /// `fraction` in whole hundredths, as long as files are missing. Never 100 percent: the last word is the computer's.
     var percent: Double? {
-        guard phase != .idle, phase != .finished, phase != .signedOut else { return nil }
+        guard phase != .idle, phase != .finished, phase != .signedOut, total == 0 || sent < total else { return nil }
         return min((fraction * 100).rounded(.down) / 100, 0.99)
     }
 }

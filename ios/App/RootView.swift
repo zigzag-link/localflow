@@ -104,13 +104,15 @@ struct HomeView: View {
 }
 
 #if DEBUG
-/// Screens with fixed contents for the screenshots CI takes: -lfScreen <name>
+/// Screens with fixed contents for the screenshots CI takes: -lfScreen <name>, or <name>-scrolled for the end of the page
 private struct ScreenGallery: View {
     let screen: String
+    private let isScrolled: Bool
     @State private var page: AppPage
 
     init(screen: String) {
-        self.screen = screen
+        isScrolled = screen.hasSuffix("-scrolled")
+        self.screen = screen.replacing("-scrolled", with: "")
         _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen.hasPrefix("tab-plans") ? .plans : screen == "settings" ? .settings : .home)
     }
 
@@ -136,6 +138,7 @@ private struct ScreenGallery: View {
             } settings: {
                 AnyView(SettingsContent(pcName: "DESKTOP-ONE", phoneName: "iPhone", isOnline: true, disconnect: {}))
             }
+            .defaultScrollAnchor(isScrolled ? .bottom : nil)
         }
     }
 

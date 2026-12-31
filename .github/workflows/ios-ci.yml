@@ -105,7 +105,7 @@ jobs:
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
           xcrun simctl install "$udid" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/LocalFlow.app"
           mkdir -p shots
-          all="splash connect home home-choose home-next home-albums-done pick-albums pick-albums-none pick-number plans plans-none tab-plans tab-plans-paid tab-plans-both home-first home-looking home-refused home-offline home-done home-limited home-again send-running send-cloud send-done send-part send-approval send-no-answer send-lost send-reselect send-leftover send-failed transfers transfers-empty settings code hint"
+          all="splash connect home home-choose home-next home-albums-done pick-albums pick-albums-none pick-number plans plans-none tab-plans tab-plans-paid tab-plans-both home-first home-looking home-refused home-offline home-done home-limited home-again send-running send-cloud send-done send-part send-approval send-no-answer send-lost send-reselect send-leftover send-failed transfers transfers-empty settings code hint home-scrolled send-lost-scrolled tab-plans-paid-scrolled settings-scrolled"
           shoot() { # name language locale [screens [settings…]]
             for screen in ${4:-$all}; do
               xcrun simctl launch --terminate-running-process "$udid" com.zigzag.localflow -lfScreen "$screen" -AppleLanguages "($2)" -AppleLocale "$3" "${@:5}" >/dev/null

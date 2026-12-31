@@ -44,5 +44,14 @@ import Testing
         p.phase = .finished
         #expect(p.percent == nil) // the words say it
         #expect(SendProgress().percent == nil)
+        p.phase = .stopped(.byPerson); p.sent = 1000 // stopped, but everything had arrived
+        #expect(p.percent == nil)
+    }
+
+    /// Photos that were not ready when the app closed have no size.
+    @Test func filesThatDoNotComeDoNotLookSent() {
+        var p = SendProgress(); p.phase = .stopped(.relaunched); p.total = 600; p.sent = 212; p.needsReselect = 388
+        p.bytesTotal = 500; p.bytesSent = 500
+        #expect(p.percent == 0.35)
     }
 }

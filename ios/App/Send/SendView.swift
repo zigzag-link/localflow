@@ -142,7 +142,7 @@ struct HomeContent: View {
     @ViewBuilder private var sky: some View {
         // very large text needs the room
         if !typeSize.isAccessibilitySize {
-            Bridge(fraction: progress.percent ?? progress.fraction, isSending: progress.phase == .sending, isAway: isAway, isDone: progress.isComplete)
+            Bridge(fraction: progress.percent ?? progress.fraction, isSending: progress.phase == .sending && !current.isEmpty, isAway: isAway, isDone: progress.isComplete)
         }
         Text(verbatim: pcName).font(progress.phase == .idle ? .title2.bold() : .headline).lineLimit(1).minimumScaleFactor(0.4).accessibilityAddTraits(.isHeader)
         Label { Text(heroChip) } icon: { Image(systemName: isAway ? "wifi.exclamationmark" : "wifi") }
