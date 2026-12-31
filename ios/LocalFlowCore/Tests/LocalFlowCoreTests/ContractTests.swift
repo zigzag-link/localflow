@@ -61,6 +61,28 @@ import Testing
         #expect(try await phone.me() == "DESKTOP-ONE")
     }
 
+    /// Disconnect, then connect again: still one device in the computer's list.
+    @Test func comingBackIsTheSameDevice() async throws {
+        let pc = try await PC.start()
+        let phone = try await pc.pairedClient()
+        let id = try await phone.client.hello().id
+        let known = [id: KnownPC(token: phone.token, deviceID: phone.deviceID, phoneName: "iPhone")]
+        let back = try #require(await KnownPC.comeBack(to: pc.address, known: known) { pc.client(token: $0) })
+        #expect(back.token == phone.token)
+        #expect(back.pairing == Pairing(pcID: id, pcName: "DESKTOP-ONE", deviceID: phone.deviceID, phoneName: "iPhone", address: pc.address))
+        #expect(try await pc.command("devices").count == 1)
+        // another computer: its ID is not known, and the key is not sent to it
+        let stranger = await KnownPC.comeBack(to: pc.address, known: ["other": known[id]!]) { token in
+            #expect(token == nil)
+            return pc.client(token: token)
+        }
+        #expect(stranger == nil)
+        // trust removed on the computer: pair as new
+        try await pc.command("forget", "\"deviceId\":\"\(phone.deviceID)\"")
+        let forgotten = await KnownPC.comeBack(to: pc.address, known: known) { pc.client(token: $0) }
+        #expect(forgotten == nil)
+    }
+
     /// The router gave the computer another address: the same client goes on there.
     @Test func theComputerMoved() async throws {
         let pc = try await PC.start()

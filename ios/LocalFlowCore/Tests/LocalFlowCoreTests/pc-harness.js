@@ -45,6 +45,8 @@ const commands = {
   offers: ({ answer }) => { policy.offer = answer ?? null; settle(); },
   autoAccept: ({ on }) => { engine.settings.autoAcceptTrusted = !!on; engine.settingsStore.save(); },
   code: () => ({ code: engine.code }),
+  devices: () => ({ count: engine.devices.length }),
+  forget: ({ deviceId }) => engine.removeDevice(deviceId),
   queue: ({ deviceId, paths }) => engine.queueFiles(deviceId, paths).then((count) => ({ count })),
   restart: async () => { const { port } = engine; await engine.stop(); await start(port); return { code: engine.code }; },
   list: () => ({ files: list(downloads) }),

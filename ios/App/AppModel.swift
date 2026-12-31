@@ -13,15 +13,25 @@ import SwiftUI
         self.store = store
         // A pairing without its key (a restored phone) is no use: connect again.
         pairing = Keychain.token() == nil ? nil : store.load()
+        if let pairing, let token = Keychain.token() { remember(pairing, token: token) } // paired before the app kept these
         connectSend()
     }
 
-    func save(_ new: Pairing, token: String) throws {
+    /// `isNew`: false when this computer trusted the phone already.
+    func save(_ new: Pairing, token: String, isNew: Bool = true) throws {
         try Keychain.setToken(token)
         try store.save(new)
         pairing = new
+        remember(new, token: token)
         connectSend()
-        showsAcceptHint = true
+        showsAcceptHint = isNew
+    }
+
+    /// When this fails, the phone only pairs as new the next time.
+    private func remember(_ pairing: Pairing, token: String) {
+        var known = Keychain.known()
+        known[pairing.pcID] = KnownPC(token: token, deviceID: pairing.deviceID, phoneName: pairing.phoneName)
+        try? Keychain.setKnown(known)
     }
 
     private func connectSend() {

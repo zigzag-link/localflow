@@ -62,9 +62,17 @@ struct CodeEntryView: View {
     private func connect(with code: String?) {
         guard let code else { return }
         let name = phoneName.trimmingCharacters(in: .whitespaces)
+        let address = address
         isWaiting = true
         problem = nil
         attempt = Task {
+            let back = await KnownPC.comeBack(to: address, known: Keychain.known()) { PCClient(address: address, token: $0, transport: URLSessionTransport()) }
+            guard !Task.isCancelled else { return }
+            if let back {
+                isWaiting = false
+                do { try app.save(back.pairing, token: back.token, isNew: false) } catch { show("The iPhone could not save the connection. Try again.") }
+                return
+            }
             let client = PCClient(address: address, token: nil, transport: URLSessionTransport())
             let result = await PairingFlow(link: client).run(code: code, phoneName: name.isEmpty ? "iPhone" : name)
             guard !Task.isCancelled else { return }
