@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "LocalFlowCore", targets: ["LocalFlowCore"])],
     targets: [
         .target(name: "LocalFlowCore"),
-        .testTarget(name: "LocalFlowCoreTests", dependencies: ["LocalFlowCore"]),
+        .testTarget(name: "LocalFlowCoreTests", dependencies: ["LocalFlowCore"], exclude: ["pc-harness.js"]),
     ],
     swiftLanguageModes: [.v6]
 )

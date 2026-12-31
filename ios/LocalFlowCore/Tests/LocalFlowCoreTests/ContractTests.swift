@@ -1,0 +1,69 @@
+#if os(macOS)
+import Foundation
+import Testing
+@testable import LocalFlowCore
+
+/// The protocol as the PC really speaks it. CI runs these against src/ and against the published v1.5.1.
+@Suite struct PairingContract {
+    @Test func helloSaysLocalFlow() async throws {
+        let pc = try await PC.start()
+        let hello = try await pc.client().hello()
+        #expect(hello.app == "localflow")
+        #expect(hello.name == "DESKTOP-ONE")
+        #expect(!hello.id.isEmpty)
+    }
+
+    @Test func wrongCodeIs403ThenTooManyAttempts() async throws {
+        let pc = try await PC.start()
+        let wrong = pc.code == "000000" ? "000001" : "000000"
+        for _ in 1...5 {
+            await #expect(throws: PCError.wrongCode) { try await pc.client().requestPairing(code: wrong, name: "iPhone") }
+        }
+        await #expect(throws: PCError.tooManyAttempts) { try await pc.client().requestPairing(code: pc.code, name: "iPhone") }
+    }
+
+    @Test func pairWaitsThenIsApproved() async throws {
+        let pc = try await PC.start()
+        let id = try await pc.client().requestPairing(code: pc.code, name: "iPhone")
+        #expect(try await pc.client().pairingStatus(requestID: id) == .pending)
+        try await pc.command("pairs", "\"answer\":true")
+        guard case .approved(let token, let deviceID, let pcName, let pcID) = try await pc.settledPairing(id) else {
+            Issue.record("not approved"); return
+        }
+        #expect(token.count == 48)
+        #expect(!deviceID.isEmpty)
+        #expect(pcName == "DESKTOP-ONE")
+        #expect(try await pc.client().hello().id == pcID)
+        #expect(try await pc.client(token: token).me() == "DESKTOP-ONE")
+    }
+
+    @Test func pairDenied() async throws {
+        let pc = try await PC.start()
+        try await pc.command("pairs", "\"answer\":false")
+        let id = try await pc.client().requestPairing(code: pc.code, name: "iPhone")
+        #expect(try await pc.settledPairing(id) == .denied)
+    }
+
+    @Test func unknownPairRequestIsNotFound() async throws {
+        let pc = try await PC.start()
+        await #expect(throws: PCError.notFound) { try await pc.client().pairingStatus(requestID: "nope") }
+    }
+
+    @Test func badTokenIsUnauthorized() async throws {
+        let pc = try await PC.start()
+        await #expect(throws: PCError.unauthorized) { try await pc.client(token: "x").me() }
+    }
+
+    @Test func pairingSurvivesAPCRestart() async throws {
+        let pc = try await PC.start()
+        let phone = try await pc.pairedClient().client
+        try await pc.command("restart")
+        #expect(try await phone.me() == "DESKTOP-ONE")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func closedPortIsUnreachable() async throws {
+        let nobody = PCClient(address: PCAddress(host: "127.0.0.1", port: 9), token: nil, transport: URLSessionTransport())
+        await #expect(throws: PCError.unreachable) { try await nobody.hello() }
+    }
+}
+#endif
