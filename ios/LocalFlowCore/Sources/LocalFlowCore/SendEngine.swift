@@ -98,6 +98,8 @@ public actor SendEngine {
     private var heartbeat: Task<Void, Never>?
     private var saving: Task<Void, Never>?
     private var pcAsks = false
+    /// Nobody answered the last question. What was accepted before still goes; then the send stops.
+    private var isUnanswered = false
     private var offersMade = 0
     private var startedAt = Date()
     private var firstReadyAt: Date?
@@ -149,12 +151,14 @@ public actor SendEngine {
             return item
         })
         halt = nil
+        isUnanswered = false
         pump()
     }
 
     /// Goes on with everything that has not arrived.
     public func resume() {
         halt = nil
+        isUnanswered = false
         offersMade = 0
         pump()
     }
@@ -174,6 +178,7 @@ public actor SendEngine {
     /// Tells the PC first, so that its answer names what did arrive, then cuts everything.
     public func stop() async {
         halt = .stopped(.byPerson)
+        isUnanswered = false
         for load in preparing.values { load.task.cancel() }
         preparing = [:]
         loading = []
@@ -240,6 +245,7 @@ public actor SendEngine {
             offerMore()
             uploadMore()
             settleMore()
+            if isUnanswered, !acceptedFilesGoOn { halt = .stopped(.noAnswer) }
         }
         publish()
         saveSoon()
@@ -254,24 +260,36 @@ public actor SendEngine {
         }
     }
 
+    private var acceptedFilesGoOn: Bool {
+        let toPrepare = ledger.count(.toPrepare) + ledger.count(.toPrepareLate)
+        let onTheirWay = ledger.count(.toUpload) + ledger.count(.uploading) + ledger.count(.ambiguous)
+        return onTheirWay > 0 || (toPrepare > 0 && !(isHeld && preparing.isEmpty))
+    }
+
+    /// What is only in iCloud comes last. Nothing is measured for a question that will not be asked.
+    private func nextToPrepare(room: Int64) -> SendItem? {
+        let busy = loading.union(slow)
+        let kinds: [SendLedger.Kind] = isUnanswered ? [.toPrepare, .toPrepareLate] : [.toPrepare, .toMeasure, .toPrepareLate, .toMeasureLate]
+        return kinds.lazy.compactMap { self.ledger.first($0, except: busy, room: room) }.first
+    }
+
     private func prepareMore() {
         isHeld = false
         isFull = false
         while loading.count < Self.parallel {
-            let busy = loading.union(slow)
-            let isLate: Bool, item: SendItem
-            if let next = ledger.first(.toPrepare, except: busy) ?? ledger.first(.toMeasure, except: busy) { (item, isLate) = (next, false) }
-            else if let next = ledger.first(.toPrepareLate, except: busy) ?? ledger.first(.toMeasureLate, except: busy) { (item, isLate) = (next, true) }
-            else { return }
+            guard let item = nextToPrepare(room: freeSpace() - Self.minimumFreeSpace) else {
+                isFull = nextToPrepare(room: .max) != nil // what is left does not fit
+                isHeld = isFull
+                return
+            }
             guard let source = sources[item.batch] ?? (item.part != nil ? library : nil) else {
                 ledger.update(item.id) { $0.state = .needsReselect; $0.offerID = nil; $0.row = nil }
                 continue
             }
             let size = item.size ?? 0
-            let isFirst = ledger.count(.onDisk) == 0 && busy.isEmpty // one file may be bigger than the limit
-            isFull = freeSpace() < Self.minimumFreeSpace + size
-            guard isFirst || ledger.bytesOnDisk + size <= timing.aheadLimit, !isFull else { isHeld = true; return }
-            load(item, from: source, mayDownload: isLate)
+            let isFirst = ledger.count(.onDisk) == 0 && loading.isEmpty && slow.isEmpty // one file may be bigger than the limit
+            guard isFirst || ledger.bytesOnDisk + size <= timing.aheadLimit else { isHeld = true; return }
+            load(item, from: source, mayDownload: item.isLate)
         }
     }
 
@@ -337,7 +355,7 @@ public actor SendEngine {
     // MARK: - offers
 
     private func offerMore() {
-        guard offering == nil else { return }
+        guard offering == nil, !isUnanswered else { return }
         if firstReadyAt == nil, ledger.count(.offerable) > 0 { firstReadyAt = Date() }
         var s = OfferPlanner.Situation()
         s.pcAsks = pcAsks
@@ -388,7 +406,7 @@ public actor SendEngine {
             }
             try? ledger.save() // before the first upload: a relaunch has to know which offer to ask about
         case .denied, .canceled: halt = .stopped(.declined)
-        default: halt = .stopped(.noAnswer)
+        default: isUnanswered = true
         }
         pump()
     }
@@ -575,7 +593,7 @@ public actor SendEngine {
         p.prepared = p.sent + ledger.count(.onDisk)
         p.late = ledger.count(.late)
         p.canceled = ledger.count(.canceled)
-        p.isPhoneFull = isFull && ledger.count(.onDisk) == 0
+        p.isPhoneFull = isFull && ledger.count(.onDisk) == 0 && loading.isEmpty
         p.bytesSent = ledger.bytesSent + bytes.values.reduce(0, +)
         p.bytesTotal = ledger.unmeasured == 0 ? ledger.bytesTotal : nil
         switch halt {

@@ -183,6 +183,24 @@ actor FakePC: PCLink {
         #expect(try await until(e) { $0.phase == .finished }.sent == 30)
     }
 
+    /// Library files are accepted before their copies are made: those still have to be prepared.
+    @Test func acceptedFilesAreStillPreparedWithoutAnAnswer() async throws {
+        let pc = FakePC()
+        await pc.set(asks: true)
+        let (items, source) = try library(40, delay: 0.02)
+        let e = try engine(pc, library: source)
+        await e.start(items, source: nil)
+        _ = try await until(e) { $0.sent >= 1 }
+        await pc.set(answer: .expired, asks: true)
+        let (more, moreSource) = try library(10)
+        await e.start(more, source: moreSource)
+        let end = try await until(e) { $0.phase == .stopped(.noAnswer) }
+        #expect(end.sent == 40 && end.failed == 0 && end.total == 50)
+        await pc.set()
+        await e.resume()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 50)
+    }
+
     /// The answers of rows 3 and 7 get lost; the PC has row 3.
     @Test func lostAnswersAreSettledByTheReceipt() async throws {
         let pc = FakePC()

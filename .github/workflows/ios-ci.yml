@@ -106,7 +106,7 @@ jobs:
           xcrun simctl install "$udid" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/LocalFlow.app"
           mkdir -p shots
           shoot() { # name language locale
-            for screen in splash connect home home-choose home-next home-albums-done pick-albums pick-albums-none pick-number plans plans-none tab-plans tab-plans-paid home-first home-looking home-refused home-offline home-done home-limited home-again send-running send-cloud send-done send-part send-approval send-no-answer send-reselect send-leftover send-failed transfers transfers-empty settings code hint; do
+            for screen in splash connect home home-choose home-next home-albums-done pick-albums pick-albums-none pick-number plans plans-none tab-plans tab-plans-paid tab-plans-both home-first home-looking home-refused home-offline home-done home-limited home-again send-running send-cloud send-done send-part send-approval send-no-answer send-lost send-reselect send-leftover send-failed transfers transfers-empty settings code hint; do
               xcrun simctl launch --terminate-running-process "$udid" com.zigzag.localflow -lfScreen "$screen" -AppleLanguages "($2)" -AppleLocale "$3" >/dev/null
               sleep 2
               xcrun simctl io "$udid" screenshot "shots/$screen.$1.png" >/dev/null 2>&1

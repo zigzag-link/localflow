@@ -1473,6 +1473,16 @@
         }
       }
     },
+    "Keep LocalFlow open. The send goes on by itself when the computer is back.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اترك LocalFlow مفتوحًا. يكمل الإرسال وحده عندما يعود الكمبيوتر."
+          }
+        }
+      }
+    },
     "Less than a minute left": {
       "localizations": {
         "en": {
@@ -2049,6 +2059,16 @@
         }
       }
     },
+    "Pay once instead": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ادفع مرة واحدة بدلًا من ذلك"
+          }
+        }
+      }
+    },
     "Photos and videos": {
       "localizations": {
         "en": {
@@ -2221,6 +2241,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "امسح رمز QR"
+          }
+        }
+      }
+    },
+    "Scan the QR code again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امسح رمز QR من جديد"
           }
         }
       }
@@ -2705,6 +2735,26 @@
         }
       }
     },
+    "The computer did not answer. Check that both are on the same Wi-Fi.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يرد الكمبيوتر. تأكد أن الجهازين على شبكة Wi-Fi نفسها."
+          }
+        }
+      }
+    },
+    "The computer's address may have changed. Its QR code shows the new one.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ربما تغيّر عنوان الكمبيوتر. رمز QR عليه يعطي العنوان الجديد."
+          }
+        }
+      }
+    },
     "The files on the computer stay. Only this list is cleared.": {
       "localizations": {
         "en": {
@@ -2957,6 +3007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الآيفون شبه ممتلئ. أفرغ بعض المساحة للمتابعة."
+          }
+        }
+      }
+    },
+    "This is another computer. To use it, disconnect in Settings first.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا كمبيوتر آخر. لاستخدامه افصل الحالي أولًا من الإعدادات."
           }
         }
       }
@@ -3277,6 +3337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "باقتك"
+          }
+        }
+      }
+    },
+    "“For life” does not end your subscription. Cancel the subscription too, or it renews.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«مدى الحياة» لا تُنهي اشتراكك. ألغِ الاشتراك أيضًا، وإلا فسيتجدد."
           }
         }
       }

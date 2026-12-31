@@ -9,19 +9,23 @@ struct SendScreen: View {
     let showPlans: () -> Void
     @State private var sheet: Sheet?
     @AppStorage(SendModel.mostCompatibleKey) private var isMostCompatible = false
+    /// Why the scanned address was not taken.
+    @State private var scanProblem: LocalizedStringResource?
     @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var app
 
     private enum Sheet: Identifiable {
-        case picker([String]), albums, number, pay(WaitingSend)
-        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2; case .pay: 3 } }
+        case picker([String]), albums, number, scan, pay(WaitingSend)
+        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2; case .pay: 3; case .scan: 4 } }
     }
 
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
-                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left,
+                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left, scanProblem: scanProblem,
                     actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: showPlans,
                                    openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
-                                   stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers))
+                                   stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers,
+                                   scanAgain: { scanProblem = nil; sheet = .scan }))
             .sheet(item: shown) { which in
                 switch which {
                 case .picker(let ticked):
@@ -32,6 +36,11 @@ struct SendScreen: View {
                     .ignoresSafeArea()
                 case .albums: AlbumsSheet { model.choose(.albums($0)) }
                 case .number: NumberSheet { model.choose(.newest($0)) }
+                case .scan:
+                    QRScannerView { link in
+                        sheet = nil
+                        Task { scanProblem = await app.move(to: link.address) }
+                    }
                 case .pay(let waiting): PaywallSheet(shop: shop, waiting: waiting)
                 }
             }
@@ -83,6 +92,7 @@ struct HomeContent: View {
         var close: () -> Void = {}
         var cancel: () -> Void = {}
         var showTransfers: () -> Void = {}
+        var scanAgain: () -> Void = {}
     }
 
     let progress: SendProgress
@@ -99,6 +109,7 @@ struct HomeContent: View {
     var leftOut = 0
     /// nil for someone who pays.
     var freeLeft: Int?
+    var scanProblem: LocalizedStringResource?
     var actions = Actions()
     @State var asksToSendAll = false
 
@@ -106,7 +117,10 @@ struct HomeContent: View {
         Page {
             hero
             if progress.phase == .idle {
-                if isOnline == false { Note("Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi.", .warning) }
+                if isOnline == false {
+                    Note("Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi.", .warning)
+                    scanAgain
+                }
                 choices
                 if let freeLeft { FreeCard(left: freeLeft, showPlans: actions.showPlans) }
             } else { sending }
@@ -250,12 +264,23 @@ struct HomeContent: View {
         Text("Photos you choose by hand are sent as you see them: without the video of a Live Photo, and without the original of an edited photo.").font(.footnote).foregroundStyle(Color(.muted))
     }
 
+    private var scanAgain: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let scanProblem { Note(scanProblem, .warning) }
+            Text("The computer's address may have changed. Its QR code shows the new one.").font(.footnote).foregroundStyle(Color(.muted))
+            SecondaryButton("Scan the QR code again", systemImage: "qrcode.viewfinder", action: actions.scanAgain)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     // MARK: - a send
 
     @ViewBuilder private var sending: some View {
         if leftOut > 0 { Note("\(leftOut) of the photos you chose are not part of this send.", .warning) }
         if let detail = SendText.detail(progress, pc: pcName.unbroken) { Note(detail, isTrouble ? .warning : .info) }
         if progress.isActive { Note("Keep LocalFlow open until it finishes.") }
+        if progress.isWaitingForTheComputer { Note("Keep LocalFlow open. The send goes on by itself when the computer is back.") }
+        if progress.phase == .stopped(.unreachable), isOnline == false { scanAgain }
         if progress.needsReselect > 0 { Note("\(progress.needsReselect) photos were not ready when LocalFlow closed.", .warning) }
         if progress.canceled > 0 { Note("\(progress.canceled) files were canceled on the computer.", .warning) }
         if progress.needsReselect > 0, progress.hasRest || progress.phase == .finished { SecondaryButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain) }

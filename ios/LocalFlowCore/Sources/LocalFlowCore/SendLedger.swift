@@ -126,15 +126,15 @@ public final class SendLedger {
 
     func count(_ kind: Kind) -> Int { counts[kind.rawValue] }
 
-    /// The first item of the kind, in the order the files were chosen.
-    func first(_ kind: Kind, except busy: Set<UUID> = []) -> SendItem? {
+    /// The first item of the kind that is not larger than `room`, in the order the files were chosen.
+    func first(_ kind: Kind, except busy: Set<UUID> = [], room: Int64 = .max) -> SendItem? {
         guard count(kind) > 0 else { return nil }
         var i = hints[kind.rawValue]
         var isStart = true
         while i < items.count {
             if kind.holds(items[i]) {
                 if isStart { hints[kind.rawValue] = i; isStart = false }
-                if !busy.contains(items[i].id) { return items[i] }
+                if !busy.contains(items[i].id), items[i].size ?? 0 <= room { return items[i] }
             }
             i += 1
         }

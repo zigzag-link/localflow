@@ -112,6 +112,12 @@ struct PaywallContent: View {
             if let problem { Note(problem, .warning) }
             if isPaid {
                 if !plans.isEmpty { owned }
+                if !plans.isEmpty, !plans.contains(.lifetime), let offer = offers?.first(where: { $0.plan == .lifetime }) {
+                    Card("Pay once instead") {
+                        PlanRow(offer: offer, buy: buy)
+                        Text(PlanText.both).font(.footnote).foregroundStyle(Color(.muted))
+                    }
+                }
             } else { forSale }
             VStack(alignment: .leading, spacing: 0) {
                 if !isPaid {
@@ -153,6 +159,7 @@ struct PaywallContent: View {
                 .accessibilityElement(children: .combine)
             }
             if !plans.isDisjoint(with: [.month, .year]) {
+                if plans.contains(.lifetime) { Note(PlanText.both, .warning) }
                 SecondaryButton("Manage subscription", systemImage: "creditcard") { managesSubscription = true }.manageSubscriptionsSheet(isPresented: $managesSubscription)
             }
         }
@@ -187,6 +194,8 @@ private struct PlanRow: View {
 }
 
 enum PlanText {
+    static let both: LocalizedStringResource = "“For life” does not end your subscription. Cancel the subscription too, or it renews."
+
     static func name(_ plan: Plan) -> LocalizedStringResource {
         switch plan {
         case .month: "Monthly"

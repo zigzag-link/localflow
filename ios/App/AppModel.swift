@@ -29,6 +29,21 @@ import SwiftUI
         send = SendModel(pairing: pairing, token: token, shop: shop) { [weak self] in self?.disconnect() }
     }
 
+    /// Takes the address out of a QR code, when it is that of the paired computer. nil: it is. The key is not
+    /// sent to an address before the computer there gave the right ID.
+    func move(to address: PCAddress) async -> LocalizedStringResource? {
+        guard var new = pairing else { return nil }
+        let hello = try? await PCClient(address: address, token: nil, transport: URLSessionTransport()).hello()
+        guard pairing == new else { return nil }
+        guard let hello else { return "The computer did not answer. Check that both are on the same Wi-Fi." }
+        guard hello.id == new.pcID else { return "This is another computer. To use it, disconnect in Settings first." }
+        new.address = address
+        do { try store.save(new) } catch { return "The iPhone could not save the connection. Try again." }
+        pairing = new
+        send?.move(to: address)
+        return nil
+    }
+
     func disconnect() {
         try? Keychain.setToken(nil)
         try? store.save(nil)

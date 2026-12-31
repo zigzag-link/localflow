@@ -19,6 +19,8 @@ struct RootView: View {
             content
             if isOpening { SplashView { withAnimation(.easeInOut(duration: 0.45)) { isOpening = false } }.zIndex(1).transition(.opacity) }
         }
+        // a subscription may have ended or been canceled in the meantime
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in Task { await app.shop.refresh() } }
     }
 
     @ViewBuilder private var content: some View {
@@ -116,12 +118,12 @@ private struct ScreenGallery: View {
         case "pick-number": NumberSheet { _ in }
         default:
             MainTabs(page: $page, live: current.count) {
-                AnyView(HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
+                AnyView(HomeContent(progress: progress, photos: photos, isOnline: !["home-offline", "send-lost"].contains(screen), failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
                                     speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, asksToSendAll: screen == "home-again"))
             } transfers: {
                 AnyView(TransfersContent(progress: progress, current: current, failed: failed, history: history, pcName: "DESKTOP-ONE", speed: speed, secondsLeft: secondsLeft))
             } plans: {
-                AnyView(PaywallContent(offers: offers, freeLeft: 640, limit: 1000, isPaid: screen == "tab-plans-paid", plans: screen == "tab-plans-paid" ? [.year] : []))
+                AnyView(PaywallContent(offers: offers, freeLeft: 640, limit: 1000, isPaid: screen != "tab-plans", plans: screen == "tab-plans-paid" ? [.year] : screen == "tab-plans-both" ? [.year, .lifetime] : []))
             } settings: {
                 AnyView(SettingsContent(pcName: "DESKTOP-ONE", phoneName: "iPhone", isOnline: true, disconnect: {}))
             }
@@ -137,6 +139,7 @@ private struct ScreenGallery: View {
         switch screen {
         case "send-approval": p.phase = .waitingForApproval
         case "send-no-answer": p.phase = .stopped(.noAnswer)
+        case "send-lost": p.phase = .stopped(.unreachable)
         case "send-reselect": p.phase = .stopped(.relaunched); p.total = 600; p.needsReselect = 388
         case "send-leftover": p.phase = .finished; p.total = 597; p.needsReselect = 388; p.canceled = 3; p.sent = 209; p.prepared = 209
         case "send-done", "send-part": p.phase = .finished; p.sent = 1000; p.bytesSent = 6_800_000_000

@@ -23,6 +23,8 @@ struct PlanOffer: Identifiable, Equatable {
     private var products: [Product] = []
     let free: FreePhotos
     private var updates: Task<Void, Never>?
+    /// The App Store needs a moment to list a new purchase; until then it counts without that.
+    private var justBought: (transaction: Transaction, until: Date)?
 
     init(folder: URL = SharedPaths.container) {
         free = FreePhotos(file: folder.appending(path: "free.txt"), used: Keychain.freeUsed()) { try? Keychain.setFreeUsed($0) }
@@ -46,7 +48,9 @@ struct PlanOffer: Identifiable, Equatable {
 
     func take(_ transaction: Transaction) async {
         await transaction.finish()
-        await refresh(with: transaction)
+        let isValid = transaction.revocationDate == nil && transaction.expirationDate ?? .distantFuture > .now
+        justBought = isValid ? (transaction, .now + 10) : nil
+        await refresh()
     }
 
     /// Throws when the App Store could not be asked: then nobody knows that there is no purchase.
@@ -58,14 +62,12 @@ struct PlanOffer: Identifiable, Equatable {
         await refresh()
     }
 
-    /// The App Store needs a moment to list a new purchase, so the one just made counts without it: who paid must
-    /// not wait.
-    func refresh(with new: Transaction? = nil) async {
+    func refresh() async {
         var now: Set<Plan> = []
         for await entitlement in Transaction.currentEntitlements {
             if case .verified(let transaction) = entitlement, let plan = Plan(rawValue: transaction.productID) { now.insert(plan) }
         }
-        if let new, new.revocationDate == nil, new.expirationDate ?? .distantFuture > .now, let plan = Plan(rawValue: new.productID) { now.insert(plan) }
+        if let justBought, justBought.until > .now, let plan = Plan(rawValue: justBought.transaction.productID) { now.insert(plan) }
         plans = now
         isPaid = !now.isEmpty
         UserDefaults.standard.set(isPaid, forKey: "isPaid")

@@ -53,7 +53,7 @@ import Testing
         try await session.buyProduct(identifier: Plan.month.rawValue)
         #expect(try await bought(shop) == [.month] && shop.isPaid)
         try session.expireSubscription(productIdentifier: Plan.month.rawValue)
-        for i in 0..<50 { // the end is listed late too
+        for i in 0..<200 { // the end is listed late too
             await shop.refresh()
             guard shop.isPaid else { print("ShopTests: ended after \(i) tries"); break }
             try await Task.sleep(for: .milliseconds(100))
@@ -68,6 +68,18 @@ import Testing
         let shop = try await shop()
         await shop.take(try await session.buyProduct(identifier: Plan.year.rawValue))
         #expect(shop.isPaid && shop.plans == [.year])
+        session.clearTransactions()
+    }
+
+    /// Coming back to the app asks the App Store again, which may not list the purchase yet.
+    @Test func aNewPurchaseSurvivesAnotherLook() async throws {
+        let session = try session()
+        let shop = try await shop()
+        await shop.take(try await session.buyProduct(identifier: Plan.lifetime.rawValue))
+        async let one: Void = shop.refresh()
+        async let two: Void = shop.refresh()
+        _ = await (one, two)
+        #expect(shop.isPaid && shop.plans == [.lifetime])
         session.clearTransactions()
     }
 

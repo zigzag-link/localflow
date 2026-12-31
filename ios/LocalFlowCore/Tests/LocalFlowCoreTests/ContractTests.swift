@@ -61,6 +61,16 @@ import Testing
         #expect(try await phone.me() == "DESKTOP-ONE")
     }
 
+    /// The router gave the computer another address: the same client goes on there.
+    @Test func theComputerMoved() async throws {
+        let pc = try await PC.start()
+        let place = PCPlace(PCAddress(host: "127.0.0.1", port: 9))
+        let client = PCClient(place: place, token: nil, transport: URLSessionTransport())
+        await #expect(throws: PCError.unreachable) { try await client.hello() }
+        place.address = pc.address
+        #expect(try await client.hello().app == "localflow")
+    }
+
     @Test(.timeLimit(.minutes(1))) func closedPortIsUnreachable() async throws {
         let nobody = PCClient(address: PCAddress(host: "127.0.0.1", port: 9), token: nil, transport: URLSessionTransport())
         await #expect(throws: PCError.unreachable) { try await nobody.hello() }

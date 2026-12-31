@@ -1,12 +1,28 @@
 import Foundation
 
+/// Where the computer is. The router may give it another address while a send is on its way.
+public final class PCPlace: @unchecked Sendable { // everything goes through `lock`
+    private let lock = NSLock()
+    private var now: PCAddress
+
+    public init(_ address: PCAddress) { now = address }
+
+    public var address: PCAddress {
+        get { lock.withLock { now } }
+        set { lock.withLock { now = newValue } }
+    }
+}
+
 public struct PCClient: PCLink {
-    public let address: PCAddress
+    public var address: PCAddress { place.address }
+    private let place: PCPlace
     private let token: String?
     private let transport: any HTTPTransport
 
-    public init(address: PCAddress, token: String?, transport: any HTTPTransport) {
-        self.address = address
+    public init(address: PCAddress, token: String?, transport: any HTTPTransport) { self.init(place: PCPlace(address), token: token, transport: transport) }
+
+    public init(place: PCPlace, token: String?, transport: any HTTPTransport) {
+        self.place = place
         self.token = token
         self.transport = transport
     }

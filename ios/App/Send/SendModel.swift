@@ -21,6 +21,10 @@ import SwiftUI
     private var rate = SendRate()
     private let pcName: String
     private let client: PCClient
+    private let place: PCPlace
+    private var back = ComeBack()
+    /// Since when a send has been waiting for the computer to come back.
+    private var waitsSince: Date?
     private let engine: SendEngine?
     /// What this computer already has.
     let record: SentRecord
@@ -41,7 +45,8 @@ import SwiftUI
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpMaximumConnectionsPerHost = 6 // 4 uploads and the short requests
         configuration.waitsForConnectivity = false
-        client = PCClient(address: pairing.address, token: token, transport: URLSessionTransport(configuration: configuration))
+        place = PCPlace(pairing.address)
+        client = PCClient(place: place, token: token, transport: URLSessionTransport(configuration: configuration))
         let folder = SharedPaths.container.appending(path: "send")
         let own = Self.folder(for: pairing.pcID, in: folder)
         record = SentRecord(file: folder.appending(path: "sent-\(pairing.pcID).txt"))
@@ -192,8 +197,22 @@ import SwiftUI
     func watchTheComputer() async {
         while !Task.isCancelled {
             do { _ = try await client.me(); isOnline = true } catch PCError.unauthorized { signedOut() } catch { if !Task.isCancelled { isOnline = false } }
+            if !Task.isCancelled, let isOnline, back.goesOn(isOnline: isOnline, progress) { resume() }
+            keepAwake()
             try? await Task.sleep(for: .seconds(4))
         }
+    }
+
+    /// The same computer has another address now. A send that lost it goes on there.
+    func move(to address: PCAddress) {
+        place.address = address
+        isOnline = nil
+    }
+
+    /// A locked phone cannot see that the computer is back. After half an hour the battery matters more.
+    private func keepAwake() {
+        if !progress.isWaitingForTheComputer { waitsSince = nil } else if waitsSince == nil { waitsSince = .now }
+        UIApplication.shared.isIdleTimerDisabled = progress.isActive || waitsSince.map { Date.now.timeIntervalSince($0) < 1800 } == true
     }
 
     /// Back to the start after a send.
@@ -227,7 +246,7 @@ import SwiftUI
         let lost = failed.reduce(0) { $0 + ($1.size ?? 0) } // these do not come any more
         secondsLeft = progress.bytesTotal.flatMap { rate.secondsLeft(of: $0 - lost) }
         self.progress = progress
-        UIApplication.shared.isIdleTimerDisabled = progress.isActive
+        keepAwake()
     }
 
     private nonisolated static func freeSpace() -> Int64 {
@@ -243,9 +262,6 @@ extension SendProgress {
         default: false
         }
     }
-
-    /// Something did not arrive yet and could still be sent.
-    var hasRest: Bool { sent + failed + needsReselect < total }
 
     /// From 0 to 1: by size once every size is known, else by the number of files.
     var fraction: Double {
