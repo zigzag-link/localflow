@@ -48,4 +48,4 @@ jobs:
           echo "simulator: $udid"
           test -n "$udid" && test "$udid" != null
           xcodebuild test -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
-            -destination "platform=iOS Simulator,id=$udid" CODE_SIGNING_ALLOWED=NO | xcbeautify
+            -destination "platform=iOS Simulator,id=$udid" | xcbeautify
