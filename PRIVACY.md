@@ -1,6 +1,6 @@
 # LocalFlow privacy policy
 
-Applies to LocalFlow for Windows, including the Microsoft Store version named LocalFlow Share. Last updated: 10 December 2026.
+Applies to LocalFlow for Windows, including the Microsoft Store version named LocalFlow Share, and to [LocalFlow for iPhone](#the-iphone-app). Last updated: 31 December 2026.
 
 [العربية ↓](#سياسة-الخصوصية)
 
@@ -28,9 +28,23 @@ This information is not encrypted by LocalFlow. Other programs and people who ca
 
 The LocalFlow page in your phone's browser stores the key that lets it reconnect, the name you gave the phone and your computer's name. Disconnect this iPhone, on that page, removes the key. Clearing the website data in the browser removes everything.
 
+## The iPhone app
+
+**LocalFlow for iPhone** (LocalFlow Share in the App Store) sends photos and videos to a computer you paired. They go only to that computer, over your own network. There is no developer server, no advertising and no analytics.
+
+- **Photos:** the app reads the photos and videos you choose, or your library if you allow it, to count and send them. It never changes or deletes them. If a photo is only in iCloud, iOS downloads it from Apple first.
+- **Camera:** only to scan the QR code on your computer. No picture is kept.
+- **Local network:** to reach your computer. The computer is told the name you gave this iPhone, and the names and sizes of the files you send.
+- **Stored on the iPhone:** the computer's name and address, the name you gave this iPhone, the list of a send that is not finished with copies of the files waiting to be sent, identifiers of the photos already sent and of those counted as free, and the date, size and result of the latest 100 sends. None of it is sent to the developer.
+- **Stored in the iPhone's Keychain:** the key that lets the app reconnect, and how many free photos were used. iOS can keep these two after you delete the app. Disconnect, in Settings in the app, removes the key; the number stays, so that the free photos are not given twice. On the computer, use Devices, then Remove trust.
+- **Purchases:** Apple handles them. The app asks the App Store which plan you have, and never sees your name or payment details. Apple may give the developer summary statistics and crash reports.
+- **Internet:** the App Store, for prices and purchases, and links you open. Sending does not need the internet.
+
+Transfers from the iPhone app use plain HTTP, which is not encrypted, as described under Security.
+
 ## When LocalFlow uses the internet
 
-Transfers and chat never need the internet.
+Transfers and chat never need the internet. This part is about the Windows app.
 
 - **Updates, only in the version from GitHub:** it checks GitHub for new versions, so GitHub sees your IP address. Clear the update address in Settings to turn this off. The Microsoft Store version does not do this; Windows updates it.
 - **Links:** a web link you click in LocalFlow opens in your browser.
@@ -59,7 +73,7 @@ Changes to this policy are published on this page with a new date. For questions
 
 ## سياسة الخصوصية
 
-تنطبق على LocalFlow لنظام Windows، ومنها نسخة متجر Microsoft المسماة LocalFlow Share. آخر تحديث: 10 ديسمبر 2026.
+تنطبق على LocalFlow لنظام Windows، ومنها نسخة متجر Microsoft المسماة LocalFlow Share، وعلى [LocalFlow للآيفون](#تطبيق-الآيفون). آخر تحديث: 31 ديسمبر 2026.
 
 ### باختصار
 
@@ -85,9 +99,23 @@ Changes to this policy are published on this page with a new date. For questions
 
 تحفظ صفحة LocalFlow في متصفح الهاتف المفتاح الذي يسمح بإعادة الاتصال، والاسم الذي أعطيته للهاتف، واسم حاسوبك. زر «فصل هذا الآيفون» في الصفحة يحذف المفتاح، ومسح بيانات الموقع من المتصفح يحذف كل ذلك.
 
+### تطبيق الآيفون
+
+يرسل **LocalFlow للآيفون** (واسمه LocalFlow Share في App Store) الصور والفيديوهات إلى حاسوب أقرنته به. تصل إلى ذلك الحاسوب فقط عبر شبكتك. لا خادم للمطوّر ولا إعلانات ولا تتبّع.
+
+- **الصور:** يقرأ التطبيق الصور والفيديوهات التي تختارها، أو مكتبتك إذا سمحت بذلك، ليعدّها ويرسلها. لا يغيّرها ولا يحذفها أبدًا. وإذا كانت الصورة في iCloud فقط، ينزّلها iOS من Apple أولًا.
+- **الكاميرا:** لمسح رمز QR الظاهر على حاسوبك فقط. لا تُحفظ أي صورة منها.
+- **الشبكة المحلية:** للوصول إلى حاسوبك. يعرف الحاسوب الاسم الذي أعطيته لهذا الآيفون، وأسماء الملفات التي ترسلها وأحجامها.
+- **ما يُحفظ على الآيفون:** اسم الحاسوب وعنوانه، والاسم الذي أعطيته للآيفون، وقائمة الإرسال الذي لم يكتمل مع نسخ الملفات التي تنتظر الإرسال، ومعرّفات الصور التي أُرسلت والتي حُسبت من المجاني، وتاريخ آخر 100 عملية إرسال وحجمها ونتيجتها. لا يصل شيء من ذلك إلى المطوّر.
+- **ما يُحفظ في سلسلة مفاتيح الآيفون:** المفتاح الذي يسمح بإعادة الاتصال، وعدد الصور المجانية المستخدمة. قد يحتفظ iOS بهما بعد حذف التطبيق. زر «فصل» في إعدادات التطبيق يحذف المفتاح، ويبقى العدد حتى لا تُمنح الصور المجانية مرتين. وعلى الحاسوب: الأجهزة، ثم إلغاء الثقة.
+- **المشتريات:** تتولاها Apple. يسأل التطبيق App Store عن باقتك، ولا يرى اسمك ولا بيانات الدفع. وقد تعطي Apple المطوّر إحصاءات مجمّعة وتقارير أعطال.
+- **الإنترنت:** لمتجر App Store من أجل الأسعار والمشتريات، وللروابط التي تفتحها. لا يحتاج الإرسال إلى الإنترنت.
+
+يستخدم الإرسال من تطبيق الآيفون بروتوكول HTTP غير المشفّر، كما هو موضح في قسم الأمان.
+
 ### متى يستخدم LocalFlow الإنترنت
 
-لا يحتاج النقل ولا الدردشة إلى الإنترنت أبدًا.
+لا يحتاج النقل ولا الدردشة إلى الإنترنت أبدًا. هذا القسم عن تطبيق Windows.
 
 - **التحديثات، في نسخة GitHub فقط:** تبحث عن الإصدارات الجديدة على GitHub، فيرى GitHub عنوان IP الخاص بك. امسح عنوان التحديث من الإعدادات لإيقاف ذلك. نسخة متجر Microsoft لا تفعل هذا، ويحدّثها Windows.
 - **الروابط:** رابط الويب الذي تضغط عليه داخل LocalFlow يُفتح في متصفحك.
