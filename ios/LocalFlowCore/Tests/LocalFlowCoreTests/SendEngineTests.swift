@@ -58,7 +58,8 @@ actor FakePC: PCLink {
 @Suite struct SendEngineTests {
     let files = TestFiles()
 
-    private func engine(_ link: any PCLink, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
+    /// `patient`: as in the app, one offer when everything will be ready within seconds.
+    private func engine(_ link: any PCLink, patient: Bool = true, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
         var timing = SendEngine.Timing()
         timing.second = 0.01
         timing.tick = 0.01
@@ -67,7 +68,9 @@ actor FakePC: PCLink {
         timing.stuckAfter = 0.4
         timing.stopLimit = 0.5
         timing.save = 0.02
-        return try SendEngine(link: link, folder: files.folder.appending(path: "engine"), timing: timing, freeSpace: freeSpace)
+        var planner = OfferPlanner()
+        if !patient { planner.waitForAllBelow = 0 }
+        return try SendEngine(link: link, folder: files.folder.appending(path: "engine"), planner: planner, timing: timing, freeSpace: freeSpace)
     }
 
     /// Files named f000.bin and so on.
@@ -95,7 +98,7 @@ actor FakePC: PCLink {
 
     @Test func uploadStartsWhileTheRestIsPrepared() async throws {
         let pc = FakePC()
-        let e = try engine(pc)
+        let e = try engine(pc, patient: false)
         let (ids, source) = try source(100) { _ in 0.05 } // 4 at a time: over a second in all
         let started = Date()
         await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
@@ -108,10 +111,19 @@ actor FakePC: PCLink {
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path) == []) // copies are gone
     }
 
+    @Test func quickPreparationMakesOneOffer() async throws {
+        let pc = FakePC()
+        let e = try engine(pc)
+        let (ids, source) = try source(60) { _ in 0.02 }
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 60)
+        #expect(await pc.offers.count == 1)
+    }
+
     @Test func whenThePCAsksItAsksTwice() async throws {
         let pc = FakePC()
         await pc.set(asks: true)
-        let e = try engine(pc)
+        let e = try engine(pc, patient: false)
         let (ids, source) = try source(100) { _ in 0.02 }
         await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
         #expect(try await until(e) { $0.phase == .finished }.sent == 100)

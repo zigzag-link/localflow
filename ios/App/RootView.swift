@@ -1,49 +1,78 @@
+import LocalFlowCore
 import SwiftUI
 
 struct RootView: View {
     @State private var app = AppModel()
 
     var body: some View {
-        if app.pairing == nil {
-            ConnectView()
-                .environment(app)
-        } else if app.showsAcceptHint {
-            AcceptHintView { app.showsAcceptHint = false }
+        #if DEBUG
+        if let screen = UserDefaults.standard.string(forKey: "lfScreen") { ScreenGallery(screen: screen).environment(app) } else { content }
+        #else
+        content
+        #endif
+    }
+
+    @ViewBuilder private var content: some View {
+        if let pairing = app.pairing, let send = app.send {
+            if app.showsAcceptHint {
+                AcceptHintView { app.showsAcceptHint = false }
+            } else {
+                HomeView(pairing: pairing, send: send)
+                    .environment(app)
+            }
         } else {
-            ConnectedView()
-                .environment(app)
+            ConnectView().environment(app)
         }
     }
 }
 
-/// Stands in for the Send and Receive tabs until they exist.
-private struct ConnectedView: View {
-    @Environment(AppModel.self) private var app
-    @State private var asksToDisconnect = false
+struct HomeView: View {
+    let pairing: Pairing
+    let send: SendModel
+    @State private var showsSettings = false
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text("Connected to \(app.pairing?.pcName ?? "")")
-                }
-                Section {
-                    NavigationLink { LabView() } label: { Text(verbatim: "اختبارات (مؤقتة)") }
-                }
-                Section {
-                    Button("Disconnect", role: .destructive) { asksToDisconnect = true }
-                        .confirmationDialog("To connect again you need the code from the computer.", isPresented: $asksToDisconnect, titleVisibility: .visible) {
-                            Button("Disconnect", role: .destructive) { app.disconnect() }
-                        }
-                } footer: {
-                    Text("Version \(Self.info("CFBundleShortVersionString")) (\(Self.info("CFBundleVersion")))")
-                }
-            }
-            .navigationTitle(Text(verbatim: "LocalFlow"))
+            SendScreen(model: send, pcName: pairing.pcName)
+                .toolbar { Button("Settings", systemImage: "gearshape") { showsSettings = true } }
+        }
+        .sheet(isPresented: $showsSettings) { SettingsView() }
+        .onChange(of: phase) { if phase == .background { send.save() } }
+    }
+}
+
+#if DEBUG
+/// Screens with fixed contents for the screenshots CI takes: -lfScreen <name>
+private struct ScreenGallery: View {
+    let screen: String
+
+    var body: some View {
+        switch screen {
+        case "connect": ConnectView()
+        case "hint": AcceptHintView {}
+        case "settings": SettingsView()
+        default: NavigationStack { SendView(progress: progress, failed: failed, current: current, lastSent: last, pcName: "DESKTOP-ONE").toolbar { Button("Settings", systemImage: "gearshape") {} } }
         }
     }
 
-    private static func info(_ key: String) -> String {
-        Bundle.main.object(forInfoDictionaryKey: key) as? String ?? ""
+    private var progress: SendProgress {
+        var p = SendProgress()
+        guard screen != "send-idle" else { return p }
+        p.total = 1000; p.prepared = 640; p.sent = 212
+        switch screen {
+        case "send-approval": p.phase = .waitingForApproval
+        case "send-no-answer": p.phase = .stopped(.noAnswer)
+        case "send-reselect": p.phase = .stopped(.relaunched); p.total = 600; p.needsReselect = 388
+        case "send-failed": p.phase = .finished; p.total = 214; p.failed = 2
+        default: p.phase = .sending
+        }
+        return p
     }
+
+    private var last: LastSent? { LastSent(count: 1000, date: Date() - 7200) }
+    private func item(_ name: String, _ size: Int64) -> SendItem { var i = SendItem(batch: UUID()); i.name = name; i.size = size; return i }
+    private var failed: [SendItem] { screen == "send-failed" ? [item("IMG_0098.MOV", 0), item("IMG_0099.HEIC", 0)] : [] }
+    private var current: [SendItem] { screen == "send-running" ? [item("IMG_0412.HEIC", 2_400_000), item("IMG_0413.HEIC", 1_900_000), item("IMG_0414.MOV", 184_000_000)] : [] }
 }
+#endif
