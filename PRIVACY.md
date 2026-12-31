@@ -1,6 +1,6 @@
 # LocalFlow privacy policy
 
-Applies to LocalFlow for Windows, including the Microsoft Store version named LocalFlow Share. Last updated: 10 December 2026.
+Applies to LocalFlow for Windows, including the Microsoft Store version named LocalFlow Share, and to [LocalFlow for iPhone](#the-iphone-app). Last updated: 31 December 2026.
 
 [العربية ↓](#سياسة-الخصوصية)
 
@@ -28,9 +28,24 @@ This information is not encrypted by LocalFlow. Other programs and people who ca
 
 The LocalFlow page in your phone's browser stores the key that lets it reconnect, the name you gave the phone and your computer's name. Disconnect this iPhone, on that page, removes the key. Clearing the website data in the browser removes everything.
 
+## The iPhone app
+
+**LocalFlow for iPhone** (LocalFlow Share in the App Store) sends photos and videos to a computer you paired. They go only to that computer, over your own network. There is no developer server, no advertising and no analytics.
+
+- **Photos:** the app reads the photos and videos you choose, or your library if you allow it, to count and send them. It never changes or deletes them. If a photo is only in iCloud, iOS downloads it from Apple first.
+- **Camera:** only to scan the QR code on your computer. No picture is kept.
+- **Local network:** to reach your computer. The computer is told the name you gave this iPhone, and the names and sizes of the files you send.
+- **Stored on the iPhone:** the computer's name and address, the name you gave this iPhone, IDs for the computer and this iPhone, the file names and sizes of a send until you close it or start another, copies of the files waiting to be sent, identifiers of the photos already sent and of those counted as free, the date, size, number of files, result and computer name of the latest 100 sends, whether you have a plan, and your settings. None of it is sent to the developer.
+- **Stored in the iPhone's Keychain:** the key that lets the app reconnect, and how many free photos were used. iOS can keep these two after you delete the app. The number stays so that the free photos are not given twice.
+- **Deleting:** Disconnect, in Settings in the app, removes the key and the computer's address. The history, the photo identifiers and an unfinished send with its copies stay on the iPhone; to remove the copies, cancel the send before you disconnect. Transfers, then Clear history, clears the history. Deleting the app removes everything except the two Keychain items. Disconnect does not tell the computer: to end the pairing there too, use Devices, then Remove trust, on the computer.
+- **Purchases:** Apple handles them. The app asks the App Store which plan you have, and never sees your name or payment details. Apple may give the developer summary statistics and crash reports.
+- **Internet:** the App Store, for prices and purchases; iCloud, when a photo you send is not on the iPhone; and links you open. Sending photos that are on the iPhone does not need the internet.
+
+Everything between the iPhone app and the computer, including the key that lets it reconnect, uses plain HTTP, which is not encrypted, as described under Security.
+
 ## When LocalFlow uses the internet
 
-Transfers and chat never need the internet.
+Transfers and chat never need the internet. This part is about the Windows app.
 
 - **Updates, only in the version from GitHub:** it checks GitHub for new versions, so GitHub sees your IP address. Clear the update address in Settings to turn this off. The Microsoft Store version does not do this; Windows updates it.
 - **Links:** a web link you click in LocalFlow opens in your browser.
@@ -49,7 +64,7 @@ Do this before you uninstall LocalFlow, because some of this information can sta
 
 ## Security
 
-LocalFlow asks you before a new device can pair. The phone page, share links and transfers between two LocalFlow computers use plain HTTP, which is not encrypted, so someone on the same network with the right tools could read that traffic. Use LocalFlow on networks you trust. Transfers to LocalSend devices use HTTPS when the other device supports it.
+LocalFlow asks you before a new device can pair. The iPhone app, the phone page, share links and transfers between two LocalFlow computers use plain HTTP, which is not encrypted, so someone on the same network with the right tools could read that traffic. Use LocalFlow on networks you trust. Transfers to LocalSend devices use HTTPS when the other device supports it.
 
 ## Changes and contact
 
@@ -59,7 +74,7 @@ Changes to this policy are published on this page with a new date. For questions
 
 ## سياسة الخصوصية
 
-تنطبق على LocalFlow لنظام Windows، ومنها نسخة متجر Microsoft المسماة LocalFlow Share. آخر تحديث: 10 ديسمبر 2026.
+تنطبق على LocalFlow لنظام Windows، ومنها نسخة متجر Microsoft المسماة LocalFlow Share، وعلى [LocalFlow للآيفون](#تطبيق-الآيفون). آخر تحديث: 31 ديسمبر 2026.
 
 ### باختصار
 
@@ -85,9 +100,24 @@ Changes to this policy are published on this page with a new date. For questions
 
 تحفظ صفحة LocalFlow في متصفح الهاتف المفتاح الذي يسمح بإعادة الاتصال، والاسم الذي أعطيته للهاتف، واسم حاسوبك. زر «فصل هذا الآيفون» في الصفحة يحذف المفتاح، ومسح بيانات الموقع من المتصفح يحذف كل ذلك.
 
+### تطبيق الآيفون
+
+يرسل **LocalFlow للآيفون** (واسمه LocalFlow Share في App Store) الصور والفيديوهات إلى حاسوب أقرنته به. تصل إلى ذلك الحاسوب فقط عبر شبكتك. لا خادم للمطوّر ولا إعلانات ولا تحليلات للاستخدام.
+
+- **الصور:** يقرأ التطبيق الصور والفيديوهات التي تختارها، أو مكتبتك إذا سمحت بذلك، ليعدّها ويرسلها. لا يغيّرها ولا يحذفها أبدًا. وإذا كانت الصورة في iCloud فقط، ينزّلها iOS من Apple أولًا.
+- **الكاميرا:** لمسح رمز QR الظاهر على حاسوبك فقط. لا تُحفظ أي صورة منها.
+- **الشبكة المحلية:** للوصول إلى حاسوبك. يعرف الحاسوب الاسم الذي أعطيته لهذا الآيفون، وأسماء الملفات التي ترسلها وأحجامها.
+- **ما يُحفظ على الآيفون:** اسم الحاسوب وعنوانه، والاسم الذي أعطيته للآيفون، ومعرّف للحاسوب ومعرّف لهذا الآيفون، وأسماء ملفات الإرسال وأحجامها إلى أن تغلقه أو تبدأ غيره، ونسخ الملفات التي تنتظر الإرسال، ومعرّفات الصور التي أُرسلت والتي حُسبت من المجاني، وتاريخ آخر 100 عملية إرسال وحجمها وعدد ملفاتها ونتيجتها واسم الحاسوب، وهل لديك باقة، وإعداداتك. لا يصل شيء من ذلك إلى المطوّر.
+- **ما يُحفظ في سلسلة مفاتيح الآيفون:** المفتاح الذي يسمح بإعادة الاتصال، وعدد الصور المجانية المستخدمة. قد يحتفظ iOS بهما بعد حذف التطبيق. ويبقى العدد حتى لا تُمنح الصور المجانية مرتين.
+- **الحذف:** زر «فصل» في إعدادات التطبيق يحذف المفتاح وعنوان الحاسوب. ويبقى على الآيفون السجل ومعرّفات الصور والإرسال غير المكتمل مع نسخه؛ ولحذف النسخ ألغِ الإرسال قبل الفصل. ولمسح السجل: النقل، ثم مسح السجل. حذف التطبيق يزيل كل شيء ما عدا العنصرين المحفوظين في سلسلة المفاتيح. ولا يُبلغ الفصل الحاسوب: لإنهاء الاقتران هناك أيضًا افتح على الحاسوب الأجهزة، ثم إلغاء الثقة.
+- **المشتريات:** تتولاها Apple. يسأل التطبيق App Store عن باقتك، ولا يرى اسمك ولا بيانات الدفع. وقد تعطي Apple المطوّر إحصاءات مجمّعة وتقارير أعطال.
+- **الإنترنت:** لمتجر App Store من أجل الأسعار والمشتريات، ولـ iCloud عندما لا تكون الصورة التي ترسلها على الآيفون، وللروابط التي تفتحها. إرسال الصور الموجودة على الآيفون لا يحتاج إلى الإنترنت.
+
+كل ما بين تطبيق الآيفون والحاسوب، ومنه المفتاح الذي يسمح بإعادة الاتصال، يستخدم بروتوكول HTTP غير المشفّر، كما هو موضح في قسم الأمان.
+
 ### متى يستخدم LocalFlow الإنترنت
 
-لا يحتاج النقل ولا الدردشة إلى الإنترنت أبدًا.
+لا يحتاج النقل ولا الدردشة إلى الإنترنت أبدًا. هذا القسم عن تطبيق Windows.
 
 - **التحديثات، في نسخة GitHub فقط:** تبحث عن الإصدارات الجديدة على GitHub، فيرى GitHub عنوان IP الخاص بك. امسح عنوان التحديث من الإعدادات لإيقاف ذلك. نسخة متجر Microsoft لا تفعل هذا، ويحدّثها Windows.
 - **الروابط:** رابط الويب الذي تضغط عليه داخل LocalFlow يُفتح في متصفحك.
@@ -106,7 +136,7 @@ Changes to this policy are published on this page with a new date. For questions
 
 ### الأمان
 
-يسألك LocalFlow قبل اقتران أي جهاز جديد. تستخدم صفحة الهاتف وروابط المشاركة والنقل بين حاسوبين عليهما LocalFlow بروتوكول HTTP غير المشفّر، فقد يستطيع شخص على الشبكة نفسها لديه الأدوات المناسبة قراءة هذه البيانات. استخدم LocalFlow على شبكات تثق بها. يستخدم النقل إلى أجهزة LocalSend بروتوكول HTTPS عندما يدعمه الجهاز الآخر.
+يسألك LocalFlow قبل اقتران أي جهاز جديد. يستخدم تطبيق الآيفون وصفحة الهاتف وروابط المشاركة والنقل بين حاسوبين عليهما LocalFlow بروتوكول HTTP غير المشفّر، فقد يستطيع شخص على الشبكة نفسها لديه الأدوات المناسبة قراءة هذه البيانات. استخدم LocalFlow على شبكات تثق بها. يستخدم النقل إلى أجهزة LocalSend بروتوكول HTTPS عندما يدعمه الجهاز الآخر.
 
 ### التغييرات والتواصل
 
