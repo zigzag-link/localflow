@@ -25,6 +25,19 @@ struct StubbornSource: ItemSource {
     }
 }
 
+/// Remembers for each file it was asked for whether it might download it.
+final class LoggingSource: ItemSource, @unchecked Sendable {
+    private let source: TestSource
+    private let lock = NSLock()
+    private var log: [Bool] = []
+    init(_ source: TestSource) { self.source = source }
+    var downloads: [Bool] { lock.withLock { log } }
+    func prepare(_ item: SendItem, into folder: URL, mayDownload: Bool) async throws -> PreparedFile {
+        lock.withLock { log.append(mayDownload) }
+        return try await source.prepare(item, into: folder, mayDownload: mayDownload)
+    }
+}
+
 extension SendEngine {
     func start(_ ids: [UUID], assetIDs: [String?], source: TestSource) { start(zip(ids, assetIDs).map { SendItem(id: $0, batch: UUID(), assetID: $1) }, source: source) }
 }
@@ -421,13 +434,16 @@ actor FakePC: PCLink {
         #expect(await e.snapshot().bytesTotal == 20_000)
     }
 
+    /// Which upload ends first is up to the Wi-Fi, so this looks at what is fetched when.
     @Test func whatIsOnlyInICloudGoesLast() async throws {
         let pc = FakePC()
         let (items, source) = try library(40, cloud: [0, 1, 2, 3, 4, 5])
-        let e = try engine(pc, library: source)
+        let log = LoggingSource(source)
+        let e = try engine(pc, library: log)
         await e.start(items, source: nil)
         #expect(try await until(e) { $0.phase == .finished }.sent == 40)
-        #expect(await Set(pc.uploads.suffix(6).map(\.name)) == Set((0..<6).map { "f\($0).bin" }))
+        // six tries without a download and the 34 others come first; four may be under way at once
+        #expect(log.downloads.count == 46 && log.downloads.prefix(36).allSatisfy { !$0 })
         #expect(await pc.offers.count == 1)
     }
 

@@ -263,8 +263,11 @@ public actor SendEngine {
     private var acceptedFilesGoOn: Bool {
         let toPrepare = ledger.count(.toPrepare) + ledger.count(.toPrepareLate)
         let onTheirWay = ledger.count(.toUpload) + ledger.count(.uploading) + ledger.count(.ambiguous)
-        return onTheirWay > 0 || (toPrepare > 0 && !(isHeld && preparing.isEmpty))
+        return onTheirWay > 0 || (toPrepare > 0 && !isStuck)
     }
+
+    /// No more copies can be made, and nothing is on its way that would make room.
+    private var isStuck: Bool { isHeld && preparing.isEmpty && ledger.count(.toUpload) + ledger.count(.uploading) == 0 }
 
     /// What is only in iCloud comes last. Nothing is measured for a question that will not be asked.
     private func nextToPrepare(room: Int64) -> SendItem? {
@@ -287,7 +290,9 @@ public actor SendEngine {
                 continue
             }
             let size = item.size ?? 0
-            let isFirst = ledger.count(.onDisk) == 0 && loading.isEmpty && slow.isEmpty // one file may be bigger than the limit
+            // One file may be bigger than the limit. Copies nobody accepted do not go away by waiting.
+            let copies = isUnanswered ? ledger.count(.toUpload) + ledger.count(.uploading) + ledger.count(.ambiguous) : ledger.count(.onDisk)
+            let isFirst = copies == 0 && loading.isEmpty && slow.isEmpty
             guard isFirst || ledger.bytesOnDisk + size <= timing.aheadLimit else { isHeld = true; return }
             load(item, from: source, mayDownload: item.isLate)
         }
@@ -363,7 +368,7 @@ public actor SendEngine {
         s.ready = ledger.count(.offerable)
         s.toCome = ledger.count(.toMeasure)
         s.toComeLate = ledger.count(.toMeasureLate)
-        s.active = ledger.count(.toPrepare) + ledger.count(.toPrepareLate) + ledger.count(.toUpload) + ledger.count(.uploading)
+        s.active = isStuck ? 0 : ledger.count(.toPrepare) + ledger.count(.toPrepareLate) + ledger.count(.toUpload) + ledger.count(.uploading)
         s.isHeld = isHeld
         s.waited = firstReadyAt.map { Date().timeIntervalSince($0) } ?? 0
         s.measuredPerSecond = measured >= 5 ? Double(measured) / max(Date().timeIntervalSince(startedAt), 0.001) : nil
@@ -555,12 +560,13 @@ public actor SendEngine {
 
     // MARK: - receipts
 
-    /// An offer whose only open files are ones nobody knows about is ended, and the PC's answer tells.
+    /// An offer whose only open files are ones nobody knows about is ended, and the PC's answer tells. When nothing
+    /// else goes on, files that do not fit on the phone are not waited for: they go into another offer.
     private func settleMore() {
         guard settling == nil, ledger.count(.ambiguous) > 0 else { return }
         var open: [String: Bool] = [:] // offer: only ambiguous files left
         for item in ledger.items where !item.state.isFinished { if let offer = item.offerID { open[offer] = (open[offer] ?? true) && item.state == .ambiguous } }
-        guard let offer = open.first(where: \.value)?.key else { return }
+        guard let offer = open.first(where: \.value)?.key ?? (isStuck ? ledger.first(.ambiguous)?.offerID : nil) else { return }
         settling = Task {
             var problem: Halt?
             var saved: [Int] = []
@@ -593,7 +599,7 @@ public actor SendEngine {
         p.prepared = p.sent + ledger.count(.onDisk)
         p.late = ledger.count(.late)
         p.canceled = ledger.count(.canceled)
-        p.isPhoneFull = isFull && ledger.count(.onDisk) == 0 && loading.isEmpty
+        p.isPhoneFull = isFull && ledger.count(.onDisk) == 0 && preparing.isEmpty
         p.bytesSent = ledger.bytesSent + bytes.values.reduce(0, +)
         p.bytesTotal = ledger.unmeasured == 0 ? ledger.bytesTotal : nil
         switch halt {
