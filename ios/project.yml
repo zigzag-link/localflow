@@ -9,7 +9,6 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
-    TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 packages:
   LocalFlowCore:
@@ -24,6 +23,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zigzag.localflow
+        TARGETED_DEVICE_FAMILY: "1" # here, not above: XcodeGen gives every iOS target "1,2"
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: App/LocalFlow.entitlements

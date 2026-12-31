@@ -13,3 +13,8 @@ import Testing
     #expect(ats?["NSAllowsLocalNetworking"] as? Bool == true)
     #expect(ats?["NSAllowsArbitraryLoads"] == nil)
 }
+
+/// An app for iPad too must turn in every direction, or the upload is refused.
+@Test func iPhoneOnly() {
+    #expect(Bundle.main.infoDictionary?["UIDeviceFamily"] as? [Int] == [1])
+}
