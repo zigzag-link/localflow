@@ -240,7 +240,7 @@ actor FakePC: PCLink {
     @Test func fullPhoneWaits() async throws {
         let pc = FakePC()
         let isFull = Flag(true)
-        let e = try engine(pc) { isFull.value ? 1000 : .max }
+        let e = try engine(pc, freeSpace: { isFull.value ? 1000 : .max })
         let (ids, source) = try source(5)
         await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
         try await Task.sleep(for: .milliseconds(100))
@@ -363,7 +363,7 @@ actor FakePC: PCLink {
         await pc.set { _, row, _ in if row >= 6 { try await Task.sleep(for: .seconds(30)) } }
         let free = FreePhotos(file: files.folder.appending(path: "free.txt"), limit: 10) { _ in }
         let (items, source) = try library(12)
-        let e = try engine(pc, library: source) { free.arrived($0) }
+        let e = try engine(pc, library: source, arrived: { free.arrived($0) })
         await e.start(items, source: nil)
         _ = try await until(e) { $0.sent == 6 }
         _ = await e.cancelRest()
