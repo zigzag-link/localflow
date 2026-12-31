@@ -12,10 +12,15 @@ public struct KnownPC: Codable, Equatable, Sendable {
     }
 
     /// The pairing with the computer at `address`, when it still trusts the key this phone has for it. nil: pair as
-    /// new. A key is not sent before the computer there gave the ID it belongs to.
-    public static func comeBack(to address: PCAddress, known: [String: KnownPC], link: @Sendable (_ token: String?) -> any PCLink) async -> (pairing: Pairing, token: String)? {
-        guard !known.isEmpty, let id = try? await link(nil).hello().id, let pc = known[id],
-              let name = try? await link(pc.token).me() else { return nil }
-        return (Pairing(pcID: id, pcName: name, deviceID: pc.deviceID, phoneName: pc.phoneName, address: address), pc.token)
+    /// new. Throws when the computer did not answer: pairing then would add this phone a second time.
+    /// A key is not sent before the computer there gave the ID it belongs to.
+    public static func comeBack(to address: PCAddress, known: [String: KnownPC], link: @Sendable (_ token: String?) -> any PCLink) async throws -> (pairing: Pairing, token: String)? {
+        guard !known.isEmpty else { return nil }
+        let id = try await link(nil).hello().id
+        guard let pc = known[id] else { return nil }
+        do {
+            let name = try await link(pc.token).me()
+            return (Pairing(pcID: id, pcName: name, deviceID: pc.deviceID, phoneName: pc.phoneName, address: address), pc.token)
+        } catch PCError.unauthorized { return nil } // trust was removed on the computer
     }
 }

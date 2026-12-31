@@ -30,7 +30,8 @@ import SwiftUI
     /// When this fails, the phone only pairs as new the next time.
     private func remember(_ pairing: Pairing, token: String) {
         var known = Keychain.known()
-        known[pairing.pcID] = KnownPC(token: token, deviceID: pairing.deviceID, phoneName: pairing.phoneName)
+        let pc = KnownPC(token: token, deviceID: pairing.deviceID, phoneName: pairing.phoneName)
+        guard known.updateValue(pc, forKey: pairing.pcID) != pc else { return }
         try? Keychain.setKnown(known)
     }
 

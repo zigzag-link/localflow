@@ -66,7 +66,14 @@ struct CodeEntryView: View {
         isWaiting = true
         problem = nil
         attempt = Task {
-            let back = await KnownPC.comeBack(to: address, known: Keychain.known()) { PCClient(address: address, token: $0, transport: URLSessionTransport()) }
+            let back: (pairing: Pairing, token: String)?
+            do {
+                back = try await KnownPC.comeBack(to: address, known: Keychain.known()) { PCClient(address: address, token: $0, transport: URLSessionTransport()) }
+            } catch {
+                guard !Task.isCancelled else { return }
+                isWaiting = false
+                return show(Self.text(for: .unreachable))
+            }
             guard !Task.isCancelled else { return }
             if let back {
                 isWaiting = false
