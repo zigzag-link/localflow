@@ -7,12 +7,14 @@ struct PaywallSheet: View {
     var waiting: WaitingSend?
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View { NavigationStack { Paywall(shop: shop, waiting: waiting, close: { dismiss() }) } }
+    var body: some View { NavigationStack { Paywall(shop: shop, freeLeft: shop.free.left, waiting: waiting, close: { dismiss() }) } }
 }
 
 /// The plans, as a page of the app or in a sheet, and what happens on a tap.
 struct Paywall: View {
     let shop: Shop
+    /// Handed in: the shop does not tell when a photo was counted, and the page stays open.
+    let freeLeft: Int
     /// The photos of a send that is waiting for this, and what to do then.
     var waiting: WaitingSend?
     /// nil when it is a page and not a sheet.
@@ -23,7 +25,7 @@ struct Paywall: View {
     @Environment(\.purchase) private var purchase
 
     var body: some View {
-        PaywallContent(offers: shop.offers, freeLeft: shop.free.left, limit: shop.free.limit, chosen: waiting?.photos, isPaid: shop.isPaid, plans: shop.plans, isBusy: isBusy, problem: problem,
+        PaywallContent(offers: shop.offers, freeLeft: freeLeft, limit: shop.free.limit, chosen: waiting?.photos, isPaid: shop.isPaid, plans: shop.plans, isBusy: isBusy, problem: problem,
                        buy: buy, sendFree: { waiting?.sendFree(); close?() }, restore: restore, load: { Task { await shop.loadOffers() } }, close: close)
             .task { if shop.offers?.isEmpty != false { await shop.loadOffers() } } // the page is opened again and again
             .interactiveDismissDisabled(isBusy)
@@ -146,7 +148,7 @@ struct PaywallContent: View {
             Rows(items: Plan.allCases.filter(plans.contains)) { plan in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(PlanText.name(plan)).font(.headline).foregroundStyle(Color(.ink))
-                    Text(PlanText.detail(plan)).font(.footnote).foregroundStyle(Color(.muted))
+                    if plan == .lifetime { Text(PlanText.detail(plan)).font(.footnote).foregroundStyle(Color(.muted)) } // a subscription may be canceled already
                 }
                 .accessibilityElement(children: .combine)
             }

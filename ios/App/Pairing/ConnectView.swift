@@ -15,6 +15,8 @@ struct ConnectView: View {
     @State private var showsPlans = false
     @Environment(AppModel.self) private var app
 
+    private var left: Int { app.shop.free.left }
+
     var body: some View {
         NavigationStack(path: $path) {
             Page {
@@ -36,7 +38,10 @@ struct ConnectView: View {
                 // who paid before must not need a computer to get it back
                 Card("Subscription") {
                     Group {
-                        if app.shop.isPaid { Text("Send as many photos and videos as you like.") } else { Text("The first \(app.shop.free.limit) photos and videos are free. After that you choose a plan.") }
+                        if app.shop.isPaid { Text("Send as many photos and videos as you like.") }
+                        else if left == app.shop.free.limit { Text("The first \(left) photos and videos are free. After that you choose a plan.") }
+                        else if left > 0 { Text("\(left) free photos left") }
+                        else { Text("The free photos are used up") }
                     }
                     .font(.subheadline).foregroundStyle(Color(.muted))
                     SecondaryButton("Plans and purchases", systemImage: "infinity") { showsPlans = true }

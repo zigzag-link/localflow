@@ -72,7 +72,7 @@ struct HomeView: View {
             TransfersContent(progress: send.progress, current: send.current, failed: send.failed, history: send.history.sends, pcName: pairing.pcName, speed: send.speed, secondsLeft: send.secondsLeft,
                              stop: send.stop, retry: send.retry, clearHistory: send.clearHistory)
         } plans: {
-            Paywall(shop: app.shop)
+            Paywall(shop: app.shop, freeLeft: app.shop.free.left)
         } settings: {
             SettingsContent(pcName: pairing.pcName, phoneName: pairing.phoneName, isOnline: send.isOnline, disconnect: app.disconnect)
         }
