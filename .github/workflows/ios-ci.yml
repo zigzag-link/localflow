@@ -79,12 +79,13 @@ jobs:
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
 
   # Pictures of the screens, for a person to look at: put [screens] in the commit message.
+  # [store] takes the ones for the App Store instead, in full size on the largest iPhone.
   screens:
-    if: contains(github.event.head_commit.message, '[screens]')
+    if: contains(github.event.head_commit.message, '[screens]') || contains(github.event.head_commit.message, '[store]')
     strategy:
       fail-fast: false
       matrix:
-        text: [normal, largest]
+        text: ${{ fromJSON(contains(github.event.head_commit.message, '[store]') && '["store"]' || '["normal", "largest"]') }}
     runs-on: macos-26
     timeout-minutes: 50
     steps:
@@ -100,7 +101,7 @@ jobs:
       - name: Take the pictures
         run: |
           # the smallest iPhone there is, where things clip first
-          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | (map(select(.name | test("SE|[0-9]e$"))) + .)[0].udid')
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | (map(select(.name | test("${{ matrix.text == 'store' && 'Pro Max$' || 'SE|[0-9]e$' }}"))) + .)[0].udid')
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
           xcrun simctl install "$udid" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/LocalFlow.app"
@@ -114,7 +115,12 @@ jobs:
             done
           }
           xcrun simctl launch "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
-          if [ "${{ matrix.text }}" = normal ]; then
+          if [ "${{ matrix.text }}" = store ]; then
+            for language in "en en_US" "ar ar_SA"; do
+              shoot "${language% *}" $language "home-choose send-running send-done pick-albums settings" -lfStore YES
+              shoot "${language% *}-blue-dark" $language home-choose -lfStore YES -look.color blue -look.appearance dark
+            done
+          elif [ "${{ matrix.text }}" = normal ]; then
             shoot en-light en en_US
             shoot ar-light ar ar_SA
             for color in blue teal olive copper graphite; do shoot "$color" en en_US "home-choose send-running settings" -look.color "$color"; done
@@ -127,7 +133,7 @@ jobs:
             shoot ar-largest ar ar_SA
             shoot en-largest en en_US
           fi
-          sips -Z 1400 shots/*.png >/dev/null # small enough to fetch in a moment
+          [ "${{ matrix.text }}" = store ] || sips -Z 1400 shots/*.png >/dev/null # small enough to fetch in a moment
           ls shots | wc -l
       - uses: actions/upload-artifact@v4
         with:

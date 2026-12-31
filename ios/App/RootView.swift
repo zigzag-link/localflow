@@ -187,8 +187,10 @@ private struct ScreenGallery: View {
     /// Stand-ins: the simulator does not let the app see its photos, so the icon shows instead.
     private static let samples = ["1", "2", "3", "4", "5"]
 
-    private var speed: Double? { progress.phase == .sending ? 24_000_000 : nil }
-    private var secondsLeft: Double? { progress.phase == .sending ? 232 : nil }
+    /// Pictures for the App Store promise no speed: -lfStore YES
+    private let isStore = UserDefaults.standard.bool(forKey: "lfStore")
+    private var speed: Double? { progress.phase == .sending && !isStore ? 24_000_000 : nil }
+    private var secondsLeft: Double? { progress.phase == .sending && !isStore ? 232 : nil }
     private var history: [PastSend] {
         func past(_ hours: Double, _ sent: Int, _ bytes: Int64, failed: Int = 0, _ outcome: PastSend.Outcome = .done) -> PastSend {
             PastSend(id: UUID(), date: Date() - hours * 3600, pcName: "DESKTOP-ONE", sent: sent, failed: failed, bytes: bytes, outcome: outcome)
