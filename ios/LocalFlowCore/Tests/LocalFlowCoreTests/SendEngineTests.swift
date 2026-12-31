@@ -192,13 +192,27 @@ actor FakePC: PCLink {
         await e.start(items, source: nil)
         _ = try await until(e) { $0.sent >= 1 }
         await pc.set(answer: .expired, asks: true)
-        let (more, moreSource) = try library(10)
+        let (more, moreSource) = try library(10, from: 40)
         await e.start(more, source: moreSource)
         let end = try await until(e) { $0.phase == .stopped(.noAnswer) }
         #expect(end.sent == 40 && end.failed == 0 && end.total == 50)
         await pc.set()
         await e.resume()
         #expect(try await until(e) { $0.phase == .finished }.sent == 50)
+    }
+
+    /// Copies the PC did not accept take up the room for copies; what it did accept must get past them.
+    @Test func unacceptedCopiesDoNotBlockAcceptedFiles() async throws {
+        let pc = FakePC()
+        let (items, source) = try library(5, bytes: 200, delay: 0.1, cloud: [0])
+        let e = try engine(pc, ahead: 250, library: source)
+        await e.start(items, source: nil)
+        try await Task.sleep(for: .milliseconds(30)) // accepted, and the four that are on the phone are on their way
+        await pc.set(answer: .expired, asks: true)
+        let (more, moreSource) = try self.source(4) { _ in 0.05 }
+        await e.start(more, assetIDs: more.map { _ in nil }, source: moreSource)
+        let end = try await until(e) { $0.phase == .stopped(.noAnswer) }
+        #expect(end.sent == 5 && end.failed == 0 && end.total == 9)
     }
 
     /// The answers of rows 3 and 7 get lost; the PC has row 3.
@@ -336,6 +350,36 @@ actor FakePC: PCLink {
         #expect(try await until(e) { $0.phase == .finished }.sent == 6)
     }
 
+    /// After a Wi-Fi drop nobody knows what arrived, and the offer has a file in it that does not fit.
+    @Test func aFileThatDoesNotFitDoesNotHoldUpTheReceipt() async throws {
+        let pc = FakePC()
+        let isLost = Flag(true), isRoomy = Flag(false)
+        await pc.set { _, _, _ in if isLost.value { throw PCError.unreachable } }
+        let (items, source) = try library(5)
+        let big = SendItem(batch: UUID(), assetID: "big", part: 1, key: "big#1", name: "big.mov", size: 5000)
+        let all = TestSource(files: source.files.merging([big.id: .init(url: try files.make("big.mov", bytes: 5000), name: nil, delay: 0)]) { a, _ in a })
+        let e = try engine(pc, library: all, freeSpace: { isRoomy.value ? .max : 500_001_000 })
+        await e.start([big] + items, source: nil)
+        _ = try await until(e) { $0.phase == .stopped(.unreachable) }
+        isLost.value = false
+        await e.resume()
+        _ = try await until(e, seconds: 5) { $0.sent == 5 && $0.isPhoneFull }
+        isRoomy.value = true
+        #expect(try await until(e) { $0.phase == .finished }.sent == 6)
+    }
+
+    /// Ten accepted files wait for space; the copies made meanwhile must still be offered.
+    @Test func filesThatDoNotFitDoNotHoldUpNewOnes() async throws {
+        let pc = FakePC()
+        let (items, source) = try library(10, bytes: 5000)
+        let e = try engine(pc, ahead: 1000, library: source, freeSpace: { 500_001_000 })
+        await e.start(items, source: nil)
+        let (more, moreSource) = try self.source(30)
+        await e.start(more, assetIDs: more.map { _ in nil }, source: moreSource)
+        let end = try await until(e, seconds: 5) { $0.sent == 30 && $0.isPhoneFull }
+        #expect(end.total == 40)
+    }
+
     /// People may delete photos when they read that the phone is full.
     @Test func aBigFileWaitingForItsTurnIsNotAFullPhone() async throws {
         let pc = FakePC()
@@ -351,12 +395,12 @@ actor FakePC: PCLink {
     // MARK: - from the photo library: sizes are known before a file is prepared
 
     /// Library items with their sizes told, and the source that has them.
-    private func library(_ count: Int, bytes: Int = 100, delay: Double = 0, cloud: Set<Int> = [], told: Int64? = nil) throws -> (items: [SendItem], source: TestSource) {
+    private func library(_ count: Int, bytes: Int = 100, delay: Double = 0, cloud: Set<Int> = [], told: Int64? = nil, from start: Int = 0) throws -> (items: [SendItem], source: TestSource) {
         let batch = UUID()
         var all: [UUID: TestSource.File] = [:]
         let url = try files.make("photo.bin", bytes: bytes)
         let items = (0..<count).map { i in
-            let item = SendItem(batch: batch, assetID: "asset\(i)", part: 1, key: "asset\(i)#1", name: "f\(i).bin", size: told ?? Int64(bytes))
+            let item = SendItem(batch: batch, assetID: "asset\(start + i)", part: 1, key: "asset\(start + i)#1", name: "f\(start + i).bin", size: told ?? Int64(bytes))
             all[item.id] = .init(url: url, name: nil, delay: delay, isInCloud: cloud.contains(i))
             return item
         }
