@@ -10,33 +10,32 @@ import Testing
         return p
     }
 
-    @Test func goesOnOnceAfterTheComputerWasAway() {
+    /// What it says to each answer of the computer, in order.
+    private func answers(_ steps: [(isOnline: Bool, progress: SendProgress)]) -> [Bool] {
         var back = ComeBack()
+        return steps.map { back.goesOn(isOnline: $0.isOnline, $0.progress) }
+    }
+
+    /// First it answers, and still the files do not get through: that is not a comeback.
+    @Test func goesOnOnceAfterTheComputerWasAway() {
         let lost = progress(.stopped(.unreachable))
-        #expect(!back.goesOn(isOnline: true, lost)) // it answers, and still the files do not get through
-        #expect(!back.goesOn(isOnline: false, lost))
-        #expect(back.goesOn(isOnline: true, lost))
-        #expect(!back.goesOn(isOnline: true, lost))
+        #expect(answers([(true, lost), (false, lost), (true, lost), (true, lost)]) == [false, false, true, false])
     }
 
     /// The upload gives up a little later than the computer answers again.
     @Test func waitsForTheUploadToGiveUp() {
-        var back = ComeBack()
-        #expect(!back.goesOn(isOnline: false, progress(.reconnecting)))
-        #expect(!back.goesOn(isOnline: true, progress(.reconnecting)))
-        #expect(back.goesOn(isOnline: true, progress(.stopped(.unreachable))))
+        let trying = progress(.reconnecting)
+        #expect(answers([(false, trying), (true, trying), (true, progress(.stopped(.unreachable)))]) == [false, false, true])
     }
 
     @Test(arguments: [StopReason.byPerson, .declined, .noAnswer, .noSpace, .relaunched])
     func otherStopsStay(_ reason: StopReason) {
-        var back = ComeBack()
-        _ = back.goesOn(isOnline: false, progress(.stopped(reason)))
-        #expect(!back.goesOn(isOnline: true, progress(.stopped(reason))))
+        let stopped = progress(.stopped(reason))
+        #expect(answers([(false, stopped), (true, stopped)]) == [false, false])
     }
 
     @Test func nothingLeftNothingToDo() {
-        var back = ComeBack()
-        _ = back.goesOn(isOnline: false, progress(.stopped(.unreachable), sent: 3))
-        #expect(!back.goesOn(isOnline: true, progress(.stopped(.unreachable), sent: 3)))
+        let over = progress(.stopped(.unreachable), sent: 3)
+        #expect(answers([(false, over), (true, over)]) == [false, false])
     }
 }
