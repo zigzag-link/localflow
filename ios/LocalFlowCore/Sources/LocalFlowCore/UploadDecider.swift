@@ -30,7 +30,8 @@ public enum UploadDecider {
             switch error {
             case .unauthorized: return .signedOut
             case .offerNotAccepted, .notFound: return .needsNewOffer
-            case .mismatch(let canceled): return canceled ? .canceledOnPC : .askStatus(after: 0)
+            case .mismatch(canceled: true): return .canceledOnPC
+            case .mismatch: return item.attempts >= maxAttempts ? .leaveAmbiguous : .askStatus(after: Double(min(item.attempts, 5)))
             case .offsetMismatch(let received): return received > 0 ? .resume(offset: received) : .restart
             case .unreachable, .http(500): return item.attempts >= maxAttempts ? .giveUp : .askStatus(after: Double(min(item.attempts + 1, 5)))
             default: return .fail(error)

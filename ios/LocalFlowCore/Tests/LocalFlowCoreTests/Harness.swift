@@ -88,12 +88,12 @@ final class PC: @unchecked Sendable { // every use of the pipes happens on `queu
     func client(token: String? = nil) -> PCClient { PCClient(address: address, token: token, transport: URLSessionTransport()) }
 
     /// Pairs a phone and returns a client that is signed in, with its device id.
-    func pairedClient(name: String = "iPhone") async throws -> (client: PCClient, deviceID: String) {
+    func pairedClient(name: String = "iPhone") async throws -> (client: PCClient, deviceID: String, token: String) {
         try await command("pairs", "\"answer\":true")
         let code = try await command("code").code ?? ""
         let id = try await client().requestPairing(code: code, name: name)
         guard case .approved(let token, let deviceID, _, _) = try await settledPairing(id) else { throw Failed(message: "not approved") }
-        return (client(token: token), deviceID)
+        return (client(token: token), deviceID, token)
     }
 
     func settledPairing(_ id: String) async throws -> PairStatus {

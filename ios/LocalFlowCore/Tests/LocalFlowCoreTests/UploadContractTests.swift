@@ -49,7 +49,8 @@ import Testing
     }
 
     @Test func diskFull() async throws {
-        let (_, client) = try await accepting()
+        let (pc, client) = try await accepting()
+        defer { withExtendedLifetime(pc) {} } // the harness ends with it
         await #expect(throws: PCError.noSpace) { try await client.offer([OfferFile(name: "a", size: 1 << 60)]) }
     }
 
@@ -110,7 +111,8 @@ import Testing
     }
 
     @Test func stopReportsSavedRows() async throws {
-        let (_, client) = try await accepting()
+        let (pc, client) = try await accepting()
+        defer { withExtendedLifetime(pc) {} } // the harness ends with it
         let file = try files.make("a", bytes: 10)
         let offer = try await accepted(client, (0..<4).map { OfferFile(name: "f\($0)", size: 10) })
         for row in [0, 2] { _ = try await client.upload(offer: offer, name: "f\(row)", row: row, offset: 0, bodyFile: file, progress: nil) }

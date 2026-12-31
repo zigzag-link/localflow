@@ -23,6 +23,12 @@ import Testing
         #expect(UploadDecider.afterUpload(.error(.http(418)), item: item()) == .fail(.http(418)))
     }
 
+    /// A row that a dead connection holds refuses for as long as it is held: waiting has to end.
+    @Test func refusalsInARowEndInTheReceipt() {
+        #expect(UploadDecider.afterUpload(.error(.mismatch(canceled: false)), item: item(attempts: 3)) == .askStatus(after: 3))
+        #expect(UploadDecider.afterUpload(.error(.mismatch(canceled: false)), item: item(attempts: 8)) == .leaveAmbiguous)
+    }
+
     @Test func eightFailuresGiveUp() { #expect(UploadDecider.afterUpload(.error(.unreachable), item: item(attempts: 8)) == .giveUp) }
 
     @Test func afterTheStatus() {

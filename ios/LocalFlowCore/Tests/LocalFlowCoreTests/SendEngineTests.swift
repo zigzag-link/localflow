@@ -1,0 +1,358 @@
+import Foundation
+import Testing
+@testable import LocalFlowCore
+
+/// Hands out files after a delay, like the photo picker.
+struct TestSource: ItemSource {
+    var files: [UUID: (url: URL, name: String?, delay: Double)]
+    func prepare(_ id: UUID, into folder: URL) async throws -> PreparedFile {
+        guard let f = files[id] else { throw NotScripted() }
+        if f.delay > 0 { try await Task.sleep(for: .seconds(f.delay)) }
+        let copy = folder.appending(path: "\(id).\(f.url.pathExtension)")
+        try FileManager.default.copyItem(at: f.url, to: copy)
+        return PreparedFile(file: copy, suggestedName: f.name)
+    }
+}
+
+/// A PC that keeps to the rules, with room for trouble.
+actor FakePC: PCLink {
+    private(set) var offers: [String: [OfferFile]] = [:]
+    private(set) var saved: [String: Set<Int>] = [:]
+    private(set) var uploads: [(name: String, offset: Int64, at: Date)] = []
+    private(set) var canceled: [String] = []
+    var answer: OfferState = .accepted
+    var asks = false
+    /// Runs before an upload counts as arrived; may throw.
+    var trouble: (@Sendable (_ name: String, _ row: Int, _ nth: Int) async throws -> Void)?
+    var receipt: [Int]?
+
+    func set(answer: OfferState = .accepted, asks: Bool = false, receipt: [Int]? = nil, trouble: (@Sendable (String, Int, Int) async throws -> Void)? = nil) {
+        self.answer = answer; self.asks = asks; self.receipt = receipt; self.trouble = trouble
+    }
+
+    var savedNames: [String] { offers.flatMap { id, files in (saved[id] ?? []).map { files[$0].name } }.sorted() }
+
+    func offer(_ files: [OfferFile]) async throws -> Offer {
+        let id = "o\(offers.count)"
+        offers[id] = files
+        return Offer(id: id, state: asks ? .pending : answer)
+    }
+    func offerState(id: String) async throws -> OfferState { answer }
+    func cancelOffer(id: String) async throws -> [Int] {
+        canceled.append(id)
+        if let receipt { saved[id] = Set(receipt); self.receipt = nil; return receipt }
+        return Array(saved[id] ?? [])
+    }
+    func uploadStatus(offer: String, name: String) async throws -> UploadStatus { UploadStatus(received: 0, canceled: false) }
+    func upload(offer: String, name: String, row: Int, offset: Int64, bodyFile: URL, progress: (@Sendable (Int64) -> Void)?) async throws -> String {
+        uploads.append((name, offset, Date()))
+        let nth = uploads.count { $0.name == name }
+        guard !canceled.contains(offer) else { throw PCError.offerNotAccepted }
+        try await trouble?(name, row, nth)
+        guard !canceled.contains(offer) else { throw PCError.offerNotAccepted }
+        saved[offer, default: []].insert(row)
+        return name
+    }
+}
+
+@Suite struct SendEngineTests {
+    let files = TestFiles()
+
+    private func engine(_ link: any PCLink, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
+        var timing = SendEngine.Timing()
+        timing.second = 0.01
+        timing.tick = 0.01
+        timing.approvalPoll = 0.005
+        timing.slowAfter = 0.15
+        timing.stuckAfter = 0.4
+        timing.stopLimit = 0.5
+        timing.save = 0.02
+        return try SendEngine(link: link, folder: files.folder.appending(path: "engine"), timing: timing, freeSpace: freeSpace)
+    }
+
+    /// Files named f000.bin and so on.
+    private func source(_ count: Int, bytes: Int = 100, delay: (Int) -> Double = { _ in 0 }) throws -> (ids: [UUID], source: TestSource) {
+        let ids = (0..<count).map { _ in UUID() }
+        var all: [UUID: (url: URL, name: String?, delay: Double)] = [:]
+        for (i, id) in ids.enumerated() {
+            let name = String(format: "f%03d.bin", i)
+            all[id] = (try files.make(name, bytes: bytes), name, delay(i))
+        }
+        return (ids, TestSource(files: all))
+    }
+
+    private func until(_ engine: SendEngine, seconds: Double = 20, _ isThere: (SendProgress) -> Bool) async throws -> SendProgress {
+        let end = Date() + seconds
+        while Date() < end {
+            let now = await engine.snapshot()
+            if isThere(now) { return now }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let last = await engine.snapshot()
+        Issue.record("still \(last)")
+        return last
+    }
+
+    @Test func uploadStartsWhileTheRestIsPrepared() async throws {
+        let pc = FakePC()
+        let e = try engine(pc)
+        let (ids, source) = try source(100) { _ in 0.05 } // 4 at a time: over a second in all
+        let started = Date()
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        _ = try await until(e) { $0.sent >= 1 }
+        #expect(await e.snapshot().prepared < 100)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 100)
+        #expect(Date().timeIntervalSince(started) < 10)
+        #expect(await pc.savedNames.count == 100)
+        #expect(await pc.offers.count > 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path) == []) // copies are gone
+    }
+
+    @Test func whenThePCAsksItAsksTwice() async throws {
+        let pc = FakePC()
+        await pc.set(asks: true)
+        let e = try engine(pc)
+        let (ids, source) = try source(100) { _ in 0.02 }
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 100)
+        #expect(await pc.offers.count == 2)
+    }
+
+    @Test(arguments: [(OfferState.expired, StopReason.noAnswer), (.denied, .declined)])
+    func unansweredAndDeclinedOffersKeepTheFiles(_ answer: OfferState, _ reason: StopReason) async throws {
+        let pc = FakePC()
+        await pc.set(answer: answer, asks: true)
+        let e = try engine(pc)
+        let (ids, source) = try source(5)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        let stopped = try await until(e) { $0.phase == .stopped(reason) }
+        #expect(stopped.sent == 0 && stopped.failed == 0 && stopped.total == 5)
+        await pc.set()
+        await e.resume()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 5)
+        #expect(await pc.savedNames.count == 5)
+    }
+
+    /// The answers of rows 3 and 7 get lost; the PC has row 3.
+    @Test func lostAnswersAreSettledByTheReceipt() async throws {
+        let pc = FakePC()
+        await pc.set(receipt: [0, 1, 2, 3, 4, 5, 6, 8, 9]) { name, _, nth in
+            guard name == "f003.bin" || name == "f007.bin", nth <= 2 else { return }
+            throw nth == 1 ? PCError.unreachable : PCError.mismatch(canceled: false)
+        }
+        let e = try engine(pc)
+        let (ids, source) = try source(10)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 10)
+        #expect(await pc.canceled == ["o0"])
+        let offers = await pc.offers
+        #expect(offers["o1"]?.map(\.name) == ["f007.bin"])
+        #expect(offers.count == 2)
+    }
+
+    @Test func stopKeepsWhatArrived() async throws {
+        let pc = FakePC()
+        await pc.set { _, row, _ in if row >= 6 { try await Task.sleep(for: .seconds(30)) } }
+        let e = try engine(pc)
+        let (ids, source) = try source(12)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        _ = try await until(e) { $0.sent == 6 }
+        await e.stop()
+        let stopped = await e.snapshot()
+        #expect(stopped.phase == .stopped(.byPerson))
+        #expect(stopped.sent == 6 && stopped.failed == 0)
+        #expect(await pc.canceled == ["o0"])
+        let before = await pc.uploads.count
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await pc.uploads.count == before)
+        await pc.set()
+        await e.resume()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 12)
+        #expect(await pc.savedNames.count == 12)
+    }
+
+    @Test func removedOnThePCStopsEverything() async throws {
+        let pc = FakePC()
+        await pc.set { _, row, _ in if row == 2 { throw PCError.unauthorized } }
+        let e = try engine(pc)
+        let (ids, source) = try source(30) { $0 < 20 ? 0 : 0.1 }
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        let end = try await until(e) { $0.phase == .signedOut }
+        #expect(end.failed == 0 && end.sent < 30)
+    }
+
+    @Test func deadConnectionGivesUpAndCanGoOn() async throws {
+        let pc = FakePC()
+        await pc.set { _, _, _ in throw PCError.unreachable }
+        let e = try engine(pc)
+        let (ids, source) = try source(6)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        let stopped = try await until(e) { $0.phase == .stopped(.unreachable) }
+        #expect(stopped.sent == 0 && stopped.failed == 0)
+        await pc.set()
+        await e.resume()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 6)
+        #expect(await pc.savedNames.count == 6)
+    }
+
+    @Test func slowItemsDoNotHoldTheRest() async throws {
+        let pc = FakePC()
+        let e = try engine(pc)
+        let (ids, source) = try source(44) { $0 < 4 ? 2 : 0 }
+        let started = Date()
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        _ = try await until(e) { $0.sent == 40 }
+        #expect(Date().timeIntervalSince(started) < 1.8)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 44)
+    }
+
+    @Test func fullPhoneWaits() async throws {
+        let pc = FakePC()
+        let isFull = Flag(true)
+        let e = try engine(pc) { isFull.value ? 1000 : .max }
+        let (ids, source) = try source(5)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await e.snapshot().prepared == 0)
+        isFull.value = false
+        #expect(try await until(e) { $0.phase == .finished }.sent == 5)
+    }
+
+    @Test func itemsThatCannotBeLoadedFailAlone() async throws {
+        let pc = FakePC()
+        let e = try engine(pc)
+        let (ids, source) = try source(3)
+        await e.start(ids + [UUID()], assetIDs: [nil, nil, nil, "lost"], source: source)
+        let end = try await until(e) { $0.phase == .finished }
+        #expect(end.sent == 3 && end.failed == 1)
+        #expect(await e.items().last?.problem != nil)
+    }
+
+    @Test func relaunchGoesOnAndNamesWhatIsMissing() async throws {
+        let pc = FakePC()
+        await pc.set { _, row, _ in if row >= 3 { try await Task.sleep(for: .seconds(30)) } }
+        let first = try engine(pc)
+        let (ids, source) = try source(12) { $0 < 5 ? 0 : 30 }
+        await first.start(ids, assetIDs: ids.indices.map { "asset\($0)" }, source: source)
+        _ = try await until(first) { $0.sent == 3 && $0.prepared == 5 }
+        await first.save() // the app dies here
+
+        await pc.set()
+        let second = try engine(pc)
+        #expect(await second.snapshot().phase == .stopped(.relaunched))
+        #expect(await second.snapshot().needsReselect == 7)
+        await second.resume()
+        let end = try await until(second) { $0.phase == .finished }
+        #expect(end.sent == 5 && end.needsReselect == 7)
+        #expect(await second.items().filter { $0.state == .needsReselect }.compactMap(\.assetID).count == 7)
+        #expect(await pc.savedNames == ["f000.bin", "f001.bin", "f002.bin", "f003.bin", "f004.bin"])
+
+        let (newIDs, again) = try self.source(7)
+        await second.start(newIDs, assetIDs: (5..<12).map { "asset\($0)" }, source: again)
+        #expect(try await until(second) { $0.phase == .finished }.needsReselect == 0)
+    }
+}
+
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Bool
+    init(_ value: Bool) { stored = value }
+    var value: Bool { get { lock.withLock { stored } } set { lock.withLock { stored = newValue } } }
+}
+
+#if os(macOS)
+/// The first upload of some files goes wrong on the wire.
+struct TroubledTransport: HTTPTransport {
+    let good = URLSessionTransport()
+    let trouble: @Sendable (URLRequest, URL) throws -> Bool // true: this one is lost
+    func send(_ request: URLRequest, bodyFile: URL?, progress: (@Sendable (Int64) -> Void)?) async throws -> (Data, HTTPURLResponse) {
+        if let bodyFile, try trouble(request, bodyFile) { throw URLError(.networkConnectionLost) }
+        return try await good.send(request, bodyFile: bodyFile, progress: progress)
+    }
+}
+
+/// The engine against the PC's real server.
+@Suite struct SendEngineContract {
+    let files = TestFiles()
+
+    private func run(_ pc: PC, count: Int, bytes: Int, transport: any HTTPTransport = URLSessionTransport(), during: (SendEngine) async throws -> Void = { _ in }) async throws -> (SendProgress, [PC.Reply.File], [String]) {
+        let phone = try await pc.pairedClient()
+        let client = PCClient(address: pc.address, token: phone.token, transport: transport)
+        let engine = try SendEngine(link: client, folder: files.folder.appending(path: "engine"))
+        let ids = (0..<count).map { _ in UUID() }
+        var all: [UUID: (url: URL, name: String?, delay: Double)] = [:]
+        var hashes: [String] = []
+        for (i, id) in ids.enumerated() {
+            let url = try files.make("p\(i).bin", bytes: bytes)
+            hashes.append(try TestFiles.sha(url))
+            all[id] = (url, "p\(i).bin", 0)
+        }
+        await engine.start(ids, assetIDs: ids.map { _ in nil }, source: TestSource(files: all))
+        try await during(engine)
+        for _ in 0..<1200 where await engine.snapshot().phase != .finished { try await Task.sleep(for: .milliseconds(50)) }
+        return (await engine.snapshot(), try await pc.command("list").files ?? [], hashes)
+    }
+
+    @Test(.timeLimit(.minutes(2))) func everyFileArrivesOnce() async throws {
+        let pc = try await PC.start()
+        try await pc.command("autoAccept", "\"on\":true")
+        let (end, saved, hashes) = try await run(pc, count: 300, bytes: 10_000)
+        #expect(end.sent == 300)
+        #expect(saved.map(\.sha256).sorted() == hashes.sorted())
+        #expect(!saved.contains { $0.name.contains("(") })
+    }
+
+    @Test(.timeLimit(.minutes(2))) func cutConnectionResumesABigFile() async throws {
+        let pc = try await PC.start()
+        try await pc.command("autoAccept", "\"on\":true")
+        let isFirst = Flag(true), resumed = Flag(false)
+        let transport = TroubledTransport { request, file in
+            let query = request.url!.query()!
+            if isFirst.value { isFirst.value = false; try RawUpload(request, file: file, bytes: 10_000_000).cut(); return true }
+            if !query.contains("offset=0") { resumed.value = true }
+            return false
+        }
+        let (end, saved, hashes) = try await run(pc, count: 1, bytes: 40_000_000, transport: transport)
+        #expect(end.sent == 1)
+        #expect(saved.map(\.sha256) == hashes)
+        #expect(resumed.value)
+    }
+
+    /// The phone left the Wi-Fi: the PC still holds the row for a connection that says nothing any more.
+    @Test(.timeLimit(.minutes(2))) func aStalledRowIsNotCountedAsSaved() async throws {
+        let pc = try await PC.start()
+        try await pc.command("autoAccept", "\"on\":true")
+        let stalled = Held()
+        let transport = TroubledTransport { request, file in
+            guard request.url!.query()!.contains("name=p2.bin"), stalled.upload == nil else { return false }
+            stalled.upload = try RawUpload(request, file: file, bytes: 0)
+            return true
+        }
+        let (end, saved, hashes) = try await run(pc, count: 6, bytes: 50_000, transport: transport)
+        #expect(end.sent == 6)
+        #expect(saved.filter { !$0.name.hasSuffix(".part") }.map(\.sha256).sorted() == hashes.sorted())
+        stalled.upload?.cut()
+    }
+
+    @Test(.timeLimit(.minutes(2))) func aPCRestartInTheMiddle() async throws {
+        let pc = try await PC.start()
+        try await pc.command("autoAccept", "\"on\":true")
+        let (end, saved, hashes) = try await run(pc, count: 60, bytes: 300_000) { engine in
+            while await engine.snapshot().sent < 20 { try await Task.sleep(for: .milliseconds(2)) }
+            try await pc.command("restart")
+        }
+        #expect(end.sent == 60)
+        #expect(Set(saved.filter { !$0.name.hasSuffix(".part") }.map(\.sha256)) == Set(hashes))
+    }
+
+    @Test(.timeLimit(.minutes(2))) func twoQuestionsAtMost() async throws {
+        let pc = try await PC.start()
+        try await pc.command("offers", "\"answer\":true")
+        let (end, _, _) = try await run(pc, count: 80, bytes: 1000)
+        #expect(end.sent == 80)
+        #expect(try await pc.command("prompts").count ?? 99 <= 2)
+    }
+}
+
+final class Held: @unchecked Sendable { var upload: RawUpload? }
+#endif
