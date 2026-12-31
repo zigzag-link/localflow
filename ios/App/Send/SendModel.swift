@@ -29,6 +29,8 @@ import SwiftUI
     private let shop: Shop
     /// Larger than what is still free: the person decides.
     var waiting: WaitingSend?
+    /// Ticked by hand, but more than the free ones: nothing else would tell that they are not on the computer.
+    private(set) var leftOut = UserDefaults.standard.integer(forKey: "leftOut") { didSet { UserDefaults.standard.set(leftOut, forKey: "leftOut") } }
 
     static let mostCompatibleKey = "mostCompatible"
 
@@ -89,7 +91,10 @@ import SwiftUI
     /// stays one line in the history.
     private func begin() {
         look?.cancel()
-        if progress.phase == .idle { UserDefaults.standard.set(UUID().uuidString, forKey: "sendID") }
+        if progress.phase == .idle {
+            UserDefaults.standard.set(UUID().uuidString, forKey: "sendID")
+            leftOut = 0
+        }
     }
 
     private func remember(_ p: SendProgress, _ outcome: PastSend.Outcome) {
@@ -104,8 +109,10 @@ import SwiftUI
     func pickedPhotos(_ results: [PHPickerResult]) {
         let items = results.map { SendItem(batch: UUID(), assetID: $0.assetIdentifier) }
         mayPay(for: items) { [weak self] part in
-            let ids = Set(part.map(\.id))
-            self?.start(zip(items, results).filter { ids.contains($0.0.id) }.map(\.1))
+            guard let self else { return }
+            let ids = Set(part.map(\.id)), isNew = progress.phase == .idle // else they still count as "not ready"
+            start(zip(items, results).filter { ids.contains($0.0.id) }.map(\.1))
+            if isNew { leftOut = items.count - part.count }
         }
     }
 
@@ -176,7 +183,8 @@ import SwiftUI
             let scan = await PhotoLibrary.scan(choice, record: record, kept: kept) { n in
                 Task { @MainActor [weak self] in if let self, looks == number, case .looking = photos { photos = .looking(n) } }
             }
-            if !Task.isCancelled { photos = .known(scan) }
+            guard !Task.isCancelled else { return }
+            if let scan { photos = .known(scan) } else { choose(nil) }
         }
     }
 

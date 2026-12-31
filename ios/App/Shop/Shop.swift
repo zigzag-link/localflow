@@ -50,8 +50,12 @@ struct PlanOffer: Identifiable, Equatable {
         await refresh()
     }
 
-    func restore() async {
-        try? await AppStore.sync()
+    /// Throws when the App Store could not be asked: then nobody knows that there is no purchase.
+    func restore() async throws {
+        do { try await AppStore.sync() } catch {
+            await refresh()
+            if !isPaid { throw error }
+        }
         await refresh()
     }
 

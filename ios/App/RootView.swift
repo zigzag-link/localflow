@@ -115,7 +115,7 @@ private struct ScreenGallery: View {
         default:
             MainTabs(page: $page, live: current.count) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
-                                    speed: speed, secondsLeft: secondsLeft, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, asksToSendAll: screen == "home-again"))
+                                    speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, asksToSendAll: screen == "home-again"))
             } transfers: {
                 AnyView(TransfersContent(progress: progress, current: current, failed: failed, history: history, pcName: "DESKTOP-ONE", speed: speed, secondsLeft: secondsLeft))
             } settings: {
@@ -133,7 +133,7 @@ private struct ScreenGallery: View {
         case "send-no-answer": p.phase = .stopped(.noAnswer)
         case "send-reselect": p.phase = .stopped(.relaunched); p.total = 600; p.needsReselect = 388
         case "send-leftover": p.phase = .finished; p.total = 597; p.needsReselect = 388; p.canceled = 3; p.sent = 209; p.prepared = 209
-        case "send-done": p.phase = .finished; p.sent = 1000; p.bytesSent = 6_800_000_000
+        case "send-done", "send-part": p.phase = .finished; p.sent = 1000; p.bytesSent = 6_800_000_000
         case "send-cloud": p.phase = .sending; p.sent = 850; p.prepared = 862; p.late = 138; p.bytesSent = 6_100_000_000
         case "send-failed": p.phase = .finished; p.total = 214; p.failed = 2
         default: p.phase = .sending

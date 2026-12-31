@@ -39,21 +39,31 @@ struct PhotoLibrary: ItemSource {
     }
 
     /// Lists the files of the chosen photos, newest photo first, and what of them was not sent yet.
-    @concurrent static func scan(_ choice: PhotoChoice, record: SentRecord, kept: PhotoFiles, progress: @escaping @Sendable (Int) -> Void) async -> PhotoScan {
+    /// nil when a chosen album is gone: "all in the chosen albums" would be said without it.
+    @concurrent static func scan(_ choice: PhotoChoice, record: SentRecord, kept: PhotoFiles, progress: @escaping @Sendable (Int) -> Void) async -> PhotoScan? {
         var scan = PhotoScan(choice)
         scan.isLimited = isLimited()
         let options = newestFirst(named: false)
-        let places: [PHFetchResult<PHAsset>] = if case .albums(let ids) = choice { collections(ids).map { PHAsset.fetchAssets(in: $0, options: options) } } else { [PHAsset.fetchAssets(with: options)] }
+        var places = [PHFetchResult<PHAsset>](), isAlbums = false
+        if case .albums(let ids) = choice {
+            let albums = collections(ids)
+            guard albums.count == ids.count else { return nil }
+            places = albums.map { PHAsset.fetchAssets(in: $0, options: options) }
+            isAlbums = true
+        } else { places = [PHAsset.fetchAssets(with: options)] }
         let batch = UUID()
         var seen: Set<String> = [] // a photo can be in two albums
         for assets in places {
             for i in 0..<assets.count {
                 if Task.isCancelled || scan.isEnough { return scan }
                 autoreleasepool {
-                    let asset = assets.object(at: i), id = asset.localIdentifier
-                    guard places.count == 1 || seen.insert(id).inserted else { return }
-                    let files = kept.files(of: id, changed: asset.modificationDate) { items(of: asset, batch: batch) }
-                    scan.add(files.map { SendItem(batch: batch, assetID: id, part: $0.part, key: $0.key, name: $0.name, size: $0.size) }, of: id, record: record)
+                    let found = assets.object(at: i)
+                    for asset in isAlbums ? wholeBurst(found, options) : [found] {
+                        let id = asset.localIdentifier
+                        guard !isAlbums || seen.insert(id).inserted else { continue }
+                        let files = kept.files(of: id, changed: asset.modificationDate) { items(of: asset, batch: batch) }
+                        scan.add(files.map { SendItem(batch: batch, assetID: id, part: $0.part, key: $0.key, name: $0.name, size: $0.size) }, of: id, record: record)
+                    }
                 }
                 if scan.photos % 200 == 0 { progress(scan.photos) }
             }
@@ -63,8 +73,19 @@ struct PhotoLibrary: ItemSource {
 
     /// Every file of the photos that were ticked in the picker.
     @concurrent static func files(ofPhotos ids: [String]) async -> [SendItem] {
-        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: newestFirst(named: true)), batch = UUID()
-        return (0..<assets.count).flatMap { i in autoreleasepool { items(of: assets.object(at: i), batch: batch) } }
+        let options = newestFirst(named: true), batch = UUID()
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
+        var seen: Set<String> = [] // two frames of one burst can both be ticked
+        return (0..<assets.count).flatMap { i in
+            autoreleasepool { wholeBurst(assets.object(at: i), options).filter { seen.insert($0.localIdentifier).inserted }.flatMap { items(of: $0, batch: batch) } }
+        }
+    }
+
+    /// Only one frame of a burst may be in an album or ticked, but deleting it in Photos deletes them all.
+    private static func wholeBurst(_ asset: PHAsset, _ options: PHFetchOptions) -> [PHAsset] {
+        guard let burst = asset.burstIdentifier else { return [asset] }
+        let frames = PHAsset.fetchAssets(withBurstIdentifier: burst, options: options)
+        return frames.count == 0 ? [asset] : (0..<frames.count).map { frames.object(at: $0) }
     }
 
     struct Album: Identifiable, Sendable {

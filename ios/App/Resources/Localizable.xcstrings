@@ -321,6 +321,70 @@
         }
       }
     },
+    "%lld of the photos you chose are not part of this send.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of the photos you chose is not part of this send."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of the photos you chose are not part of this send."
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "كل الصور التي اخترتها ضمن هذا الإرسال."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورة واحدة مما اخترته ليست ضمن هذا الإرسال."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورتان مما اخترته ليستا ضمن هذا الإرسال."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صور مما اخترته ليست ضمن هذا الإرسال."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة مما اخترته ليست ضمن هذا الإرسال."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة مما اخترته ليست ضمن هذا الإرسال."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld photos could not be read and were not sent.": {
       "localizations": {
         "en": {
@@ -1245,6 +1309,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "للصور التي تختارها يدويًا. عند التفعيل: تُرسل بصيغة JPEG وH.264 ويستغرق تجهيزها وقتًا أطول، وبدون فيديو Live Photo أو أصل الصورة المعدّلة. عند الإيقاف: تُرسل كما هي محفوظة، وتحتاج بعض أجهزة Windows إلى إضافة لفتح صور HEIC وفيديوهات HEVC. الطرق الأخرى ترسلها دائمًا كما هي محفوظة."
+          }
+        }
+      }
+    },
+    "Free photos needed: %lld. Left: %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free photos needed: %1$lld. Left: %2$lld."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصور المجانية المطلوبة: %1$lld، والمتبقية: %2$lld."
           }
         }
       }
@@ -2465,6 +2545,22 @@
         }
       }
     },
+    "The App Store could not be reached. Check the internet connection.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store could not be reached. Check the internet connection."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الوصول إلى App Store. تحقق من الاتصال بالإنترنت."
+          }
+        }
+      }
+    },
     "The camera is off for LocalFlow": {
       "localizations": {
         "en": {
@@ -3021,22 +3117,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "سنوي"
-          }
-        }
-      }
-    },
-    "You chose %lld photos and videos, and %lld are still free.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You chose %1$lld photos and videos, and %2$lld are still free."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عدد ما اخترته: %1$lld، والمتبقي لك مجانًا: %2$lld."
           }
         }
       }

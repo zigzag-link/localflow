@@ -98,6 +98,7 @@ import Testing
         #expect(text(PhotoText.status(scan(0)), "en") == "There are no photos to send")
         #expect(text(PhotoText.status(scan(0, limited: true)), "en") == "LocalFlow cannot see any photos yet")
         #expect(text(PhotoText.status(scan(312, .albums(["a"]))), "en") == "All 312 photos and videos in the chosen albums were sent") // not all of the phone
+        #expect(text(PhotoText.status(scan(12, limited: true, .albums(["a"]))), "en") == "The 12 photos LocalFlow can see were sent") // the album may hold more
         #expect(text(PhotoText.status(scan(1400, notSent: 1000, .newest(1000))), "en") == "The newest 1,000 that were not sent yet")
         #expect(text(PhotoText.status(scan(1400, notSent: 7, .newest(1000))), "en") == "7 not sent yet")
         #expect(text(PhotoText.status(scan(1400, .newest(1000))), "en") == "All 1,400 photos and videos were sent") // it looked at every one

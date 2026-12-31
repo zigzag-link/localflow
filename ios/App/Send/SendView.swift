@@ -17,7 +17,7 @@ struct SendScreen: View {
 
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
-                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, freeLeft: shop.isPaid ? nil : shop.free.left,
+                    speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left,
                     actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: { sheet = .plans },
                                    openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
                                    stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers))
@@ -96,6 +96,7 @@ struct HomeContent: View {
     var speed: Double?
     var secondsLeft: Double?
     var isMostCompatible = false
+    var leftOut = 0
     /// nil for someone who pays.
     var freeLeft: Int?
     var actions = Actions()
@@ -252,6 +253,7 @@ struct HomeContent: View {
     // MARK: - a send
 
     @ViewBuilder private var sending: some View {
+        if leftOut > 0 { Note("\(leftOut) of the photos you chose are not part of this send.", .warning) }
         if let detail = SendText.detail(progress, pc: pcName.unbroken) { Note(detail, isTrouble ? .warning : .info) }
         if progress.needsReselect > 0 { Note("\(progress.needsReselect) photos were not ready when LocalFlow closed.", .warning) }
         if progress.canceled > 0 { Note("\(progress.canceled) files were canceled on the computer.", .warning) }

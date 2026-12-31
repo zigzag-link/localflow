@@ -7,6 +7,7 @@ struct PaywallSheet: View {
     /// The photos of a send that is waiting for this, and what to do then.
     var waiting: WaitingSend?
     @State private var isBusy = false
+    @State private var isDone = false
     @State private var problem: LocalizedStringResource?
     @Environment(\.purchase) private var purchase
     @Environment(\.dismiss) private var dismiss
@@ -16,6 +17,7 @@ struct PaywallSheet: View {
                        buy: buy, sendFree: { waiting?.sendFree(); dismiss() }, restore: restore, load: { Task { await shop.loadOffers() } }, close: { dismiss() })
             .task { await shop.loadOffers() }
             .interactiveDismissDisabled(isBusy)
+            .onChange(of: shop.isPaid) { finish() } // also a purchase that was approved later
     }
 
     private func buy(_ plan: Plan) {
@@ -32,8 +34,10 @@ struct PaywallSheet: View {
 
     private func restore() {
         work {
-            await shop.restore()
-            if !shop.isPaid { problem = "No purchase was found on this Apple account." }
+            do {
+                try await shop.restore()
+                if !shop.isPaid { problem = "No purchase was found on this Apple account." }
+            } catch StoreKitError.userCancelled {} catch { problem = "The App Store could not be reached. Check the internet connection." }
         }
     }
 
@@ -43,11 +47,15 @@ struct PaywallSheet: View {
         Task {
             do { try await job() } catch { problem = "The purchase did not go through." }
             isBusy = false
-            if shop.isPaid {
-                waiting?.sendAll()
-                dismiss()
-            }
         }
+    }
+
+    /// Once: the waiting send must not start twice.
+    private func finish() {
+        guard shop.isPaid, !isDone else { return }
+        isDone = true
+        waiting?.sendAll()
+        dismiss()
     }
 }
 
@@ -82,7 +90,7 @@ struct PaywallContent: View {
                     Image(systemName: "infinity").font(.title.weight(.semibold)).accessibilityHidden(true)
                     Text("Send without a limit").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Group {
-                        if let chosen { Text("You chose \(chosen) photos and videos, and \(freeLeft) are still free.") } else { Text("\(freeLeft) of \(limit) free photos left") }
+                        if let chosen { Text("Free photos needed: \(chosen). Left: \(freeLeft).") } else { Text("\(freeLeft) of \(limit) free photos left") }
                     }
                     .foregroundStyle(.white.opacity(0.85))
                     if chosen != nil, freeLeft > 0 { HeroButton("Send the first \(freeLeft) free", systemImage: "paperplane", action: sendFree).padding(.top, 6) }
