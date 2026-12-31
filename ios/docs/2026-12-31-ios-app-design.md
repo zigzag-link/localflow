@@ -436,3 +436,16 @@ At the start of the work (Task 0.1):
 6. App name if "LocalFlow Share" is not available.
 7. Bundle identifiers of section 5: fine, or tied to something existing?
 8. Which download link should the app show to people with no PC app yet?
+
+## 14. What to send (agreed 2026-12-31)
+
+The app counted the whole library each time it opened: a long wait with 33,000 photos. Now nothing is counted until the person chooses on the home page:
+
+- **All photos and videos**: looks through the library, then offers to send what was not sent yet.
+- **Albums**: one or more, from a list. A photo in two of them goes once. Shared albums are left out.
+- **A number**: the newest ones that were not sent yet; the next time it goes on with the ones after them.
+- **By hand**: Apple's picker, which needs no permission.
+
+The first three ask for access when tapped, and send every file of a photo. Approaches considered: counting at opening but faster (still a wait nobody asked for), sending while counting (no total, no size, no warning about space), and choosing first (taken).
+
+After a choice the result is looked up again when the app comes back, because people delete by what it says. What was read of a photo is kept in memory by its change date, so only new and edited photos are read again. "All were sent" always names what was looked at: the library, or the chosen albums.
