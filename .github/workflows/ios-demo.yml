@@ -37,20 +37,20 @@ jobs:
       - name: Record
         run: |
           mkdir -p /tmp/lf-demo/photos
-          ffmpeg -loglevel error -f lavfi -i "gradients=s=4032x3024:n=5:speed=0.3:r=1" -vf noise=alls=10 -frames:v 80 -q:v 2 /tmp/lf-demo/photos/%03d.jpg
+          ffmpeg -loglevel error -f lavfi -i "gradients=s=4032x3024:n=5:speed=0.3:r=1" -vf noise=alls=8 -frames:v 34 -q:v 4 /tmp/lf-demo/photos/%03d.jpg
           udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid')
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
           xcrun simctl addmedia "$udid" /tmp/lf-demo/photos/*.jpg
-          xcrun simctl io "$udid" recordVideo --codec h264 /tmp/lf-demo/phone.mov 2> /tmp/lf-demo/phone.log & video=$!
-          until grep -q "Recording started" /tmp/lf-demo/phone.log; do sleep 0.1; done
           find /tmp/lf-demo/frames -name '*.jpg' -delete
-          python3 -c 'import time; print(int(time.time() * 1000))' > /tmp/lf-demo/phone.start
+          # Pictures named after the time they were taken: recordVideo falls behind on this machine during a send.
+          mkdir /tmp/lf-demo/phone
+          while xcrun simctl io "$udid" screenshot --type=jpeg "/tmp/lf-demo/phone/$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000').jpg" 2>/dev/null; do :; done & video=$!
           set +e
           xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme Demo -destination "id=$udid" \
             -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO | tee /tmp/lf-demo/test.log | xcbeautify
           result=${PIPESTATUS[0]}
-          kill -INT $video; wait $video
+          kill $video
           pkill -f ios/demo/pc.js
           cat /tmp/lf-demo/pc.log
           ls /tmp/lf-demo/downloads/LocalFlow | wc -l

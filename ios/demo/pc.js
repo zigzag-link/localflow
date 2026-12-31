@@ -1,7 +1,7 @@
 'use strict';
 // Run: npx electron ios/demo/pc.js <folder>
 // The computer's side of the recording for App Review: the real src/main.js with a profile of its own. It presses
-// Approve and Accept like a person would, and keeps a picture of the window about ten times a second.
+// Approve and Accept like a person would, and keeps a picture of the window about five times a second.
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -38,7 +38,7 @@ const press = async (act) => {
       const at = Date.now();
       const image = await main.getWindow().webContents.capturePage().catch((e) => { console.log(new Date(at).toISOString(), 'no picture:', e.message); });
       if (image && !image.isEmpty()) fs.writeFileSync(path.join(frames, `${at}.jpg`), image.toJPEG(90));
-      await sleep(Math.max(0, 100 - (Date.now() - at)));
+      await sleep(Math.max(0, 200 - (Date.now() - at)));
     }
   })();
   while (!await press('pair-yes')) await sleep(200);

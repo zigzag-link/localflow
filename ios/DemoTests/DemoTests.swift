@@ -29,7 +29,7 @@ final class DemoTests: XCTestCase {
         if allow.waitForExistence(timeout: 10) { press(allow, after: 2) }
         press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send ' AND label ENDSWITH 'photos and videos'")).firstMatch, after: 3)
         XCTAssert(app.buttons["Done"].waitForExistence(timeout: 240))
-        Thread.sleep(forTimeInterval: 6)
+        Thread.sleep(forTimeInterval: 10)
     }
 
     private func press(_ element: XCUIElement, after seconds: TimeInterval = 1) {
