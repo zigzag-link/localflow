@@ -109,17 +109,19 @@ import SwiftUI
 
     func photos(_ results: [PHPickerResult], doneAt: Date) async {
         guard !results.isEmpty else { return }
+        let results = Array(results.prefix(100)) // enough to know, and nobody waits ten minutes
         await run("جارٍ تجهيز \(results.count)…") {
             let listDelay = Date().timeIntervalSince(doneAt)
-            let (first, total, all) = await LabPhotos.load(results.map { LabItem(provider: $0.itemProvider) }) { self.busy = "تم تجهيز \($0) من \(results.count)" }
+            let (first, total, all) = await LabPhotos.load(results.map { LabItem(provider: $0.itemProvider) }, limit: 120) { self.busy = "عن طريق المختار: \($0) من \(results.count)" }
             let good = all.filter { $0.problem == nil }
             let kinds = Dictionary(grouping: good, by: \.kind).map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", ")
             let problems = Dictionary(grouping: all.compactMap(\.problem), by: { $0 }).map { "\($0.key) x\($0.value.count)" }.joined(separator: ", ")
             let access = PHPhotoLibrary.authorizationStatus(for: .readWrite).rawValue
-            set("T5", String(format: "%d items, %.0f MB; list %.2f s; first ready %.2f s; all %.1f s (%.1f per s); slowest %.1f s; over 15 s: %d; largest %.0f MB; %@; with id: %d; access %d; problems: %@",
-                             results.count, Double(good.map(\.size).reduce(0, +)) / 1e6, listDelay, first, total, Double(results.count) / max(total, 0.01),
+            set("T5", String(format: "%d of %d items, %.0f MB; list %.2f s; first ready %.2f s; all %.1f s (%.1f per s); slowest %.1f s; over 15 s: %d; largest %.0f MB; %@; with id: %d; access %d; problems: %@",
+                             all.count, results.count, Double(good.map(\.size).reduce(0, +)) / 1e6, listDelay, first, total, Double(all.count) / max(total, 0.01),
                              all.map(\.seconds).max() ?? 0, all.filter { $0.seconds > 15 }.count, Double(good.map(\.size).max() ?? 0) / 1e6,
                              kinds, results.filter { $0.assetIdentifier != nil }.count, access, problems.isEmpty ? "none" : problems))
+            set("T8", await LabDirect.run(results.compactMap(\.assetIdentifier)) { self.busy = $0 })
         }
     }
 
@@ -131,7 +133,7 @@ import SwiftUI
         let model = withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         var out = ["LocalFlow lab, build \(build)", "\(model), iOS \(UIDevice.current.systemVersion), PC \(lines["PC"] ?? "?")"]
-        for test in ["T1", "T2", "T2b", "T4", "T5", "T7"] { out.append("\(test): \(lines[test] ?? "not run")") }
+        for test in ["T1", "T2", "T2b", "T4", "T5", "T8", "T7"] { out.append("\(test): \(lines[test] ?? "not run")") }
         for test in LockTest.allCases { out.append("\(test.rawValue): \(Self.summary(LabLog.shared.events(of: test.rawValue)))") }
         return out.joined(separator: "\n")
     }

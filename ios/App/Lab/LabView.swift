@@ -21,8 +21,8 @@ struct LabView: View {
                 step("1. القياس السريع", "T4") { await model.quick() }
             } footer: { Text(verbatim: "حوالي دقيقة. لا تغلق الشاشة.") }
             Section {
-                Button { isPicking = true } label: { label("2. تجهيز الصور", "T5") }
-            } footer: { Text(verbatim: "اختر أكبر عدد تقدر عليه، والأفضل حوالي 1000 صورة. لا يُرسل منها شيء.") }
+                Button { isPicking = true } label: { label("2. تجهيز الصور", "T8") }
+            } footer: { Text(verbatim: "اختر حوالي 100 من نفس الصور البطيئة. تُجهَّز بطريقتين، كل واحدة دقيقتان على الأكثر. اسمح بالوصول إلى الصور عندما يسأل. لا يُرسل منها شيء.") }
             Section {
                 step("3. قفل الشاشة: أ", "T3a") { await model.lock(.T3a) }
                 step("4. قفل الشاشة: ب", "T3b") { await model.lock(.T3b) }

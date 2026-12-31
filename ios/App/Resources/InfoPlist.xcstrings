@@ -48,6 +48,22 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow reads the photos you choose straight from your library, to send them to your computer."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقرأ LocalFlow الصور التي تختارها من مكتبتك مباشرة ليرسلها إلى الكمبيوتر."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
