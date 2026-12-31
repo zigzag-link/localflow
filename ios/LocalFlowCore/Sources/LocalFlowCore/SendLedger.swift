@@ -37,7 +37,7 @@ public struct SendItem: Codable, Identifiable, Sendable, Equatable {
     public var row: Int?
     public var state = FileState.picked
     public var attempts = 0
-    /// Offers this item was in without arriving.
+    /// Offers in which its own upload went wrong. Not those that were stopped.
     public var rounds = 0
     public var problem: String?
 

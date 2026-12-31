@@ -417,11 +417,13 @@ public actor SendEngine {
     private func upload(_ id: UUID) async {
         var offset: Int64 = 0
         var isProbe = false
+        var answers = false // the PC is there: then a failure is about this file
         while let item = ledger[id], item.state == .uploading, let offer = item.offerID, let row = item.row, let name = item.wireName, let local = item.localFile {
             bytes[id] = offset
             let outcome = await send(prepared.appending(path: local), offer: offer, name: name, row: row, offset: offset, id: id)
             if outcome == .saved { return arrived(id) }
             if halt != nil || Task.isCancelled { return leave(id) }
+            if outcome == .error(.http(500)) { answers = true }
             var action = isProbe ? UploadDecider.afterProbe(outcome, item: item) : UploadDecider.afterUpload(outcome, item: item)
             isProbe = false
             while case .askStatus(let after) = action {
@@ -433,7 +435,11 @@ public actor SendEngine {
                 }
                 if halt != nil || Task.isCancelled { return leave(id) }
                 guard let now = ledger[id] else { return }
-                do { action = UploadDecider.afterStatus(try await link.uploadStatus(offer: offer, name: name), item: now) } catch {
+                do {
+                    action = UploadDecider.afterStatus(try await link.uploadStatus(offer: offer, name: name), item: now)
+                    answers = true
+                } catch {
+                    answers = false
                     action = UploadDecider.afterUpload(.error(error as? PCError ?? .unreachable), item: now)
                 }
             }
@@ -448,10 +454,10 @@ public actor SendEngine {
                 ledger.update(id) { $0.attempts += 1 }
                 offset = 0
                 isProbe = true
-            case .leaveAmbiguous, .askStatus: return end(id) { $0.state = .ambiguous }
+            case .leaveAmbiguous, .askStatus: return end(id) { $0.state = .ambiguous; $0.rounds += 1 }
             case .giveUp:
                 halt = .stopped(.unreachable)
-                return end(id) { $0.state = .ambiguous }
+                return end(id) { $0.state = .ambiguous; if answers { $0.rounds += 1 } }
             case .fail(let error): return end(id) { $0.state = .failed; $0.problem = "\(error)" }
             case .canceledOnPC:
                 deletePrepared(id)
@@ -459,6 +465,7 @@ public actor SendEngine {
             case .needsNewOffer:
                 // The PC app was restarted: nothing of this offer is left there.
                 for other in ledger.items where other.offerID == offer && (other.state == .offered || other.state == .ambiguous) { release(other.id) }
+                ledger.update(id) { $0.rounds += 1 }
                 release(id)
                 return end(id) { _ in }
             case .signedOut:
@@ -505,7 +512,6 @@ public actor SendEngine {
     /// Back among the prepared files, for another offer.
     private func release(_ id: UUID) {
         ledger.update(id) {
-            $0.rounds += 1
             $0.state = $0.rounds >= Self.maxRounds ? .failed : $0.stateOutsideOffers
             $0.offerID = nil
             $0.row = nil
