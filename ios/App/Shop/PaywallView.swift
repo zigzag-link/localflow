@@ -4,18 +4,28 @@ import SwiftUI
 /// Asks to pay for more than the free photos.
 struct PaywallSheet: View {
     let shop: Shop
+    var waiting: WaitingSend?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View { NavigationStack { Paywall(shop: shop, waiting: waiting, close: { dismiss() }) } }
+}
+
+/// The plans, as a page of the app or in a sheet, and what happens on a tap.
+struct Paywall: View {
+    let shop: Shop
     /// The photos of a send that is waiting for this, and what to do then.
     var waiting: WaitingSend?
+    /// nil when it is a page and not a sheet.
+    var close: (() -> Void)?
     @State private var isBusy = false
     @State private var isDone = false
     @State private var problem: LocalizedStringResource?
     @Environment(\.purchase) private var purchase
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        PaywallContent(offers: shop.offers, freeLeft: shop.free.left, limit: shop.free.limit, chosen: waiting?.photos, isBusy: isBusy, problem: problem,
-                       buy: buy, sendFree: { waiting?.sendFree(); dismiss() }, restore: restore, load: { Task { await shop.loadOffers() } }, close: { dismiss() })
-            .task { await shop.loadOffers() }
+        PaywallContent(offers: shop.offers, freeLeft: shop.free.left, limit: shop.free.limit, chosen: waiting?.photos, isPaid: shop.isPaid, plans: shop.plans, isBusy: isBusy, problem: problem,
+                       buy: buy, sendFree: { waiting?.sendFree(); close?() }, restore: restore, load: { Task { await shop.loadOffers() } }, close: close)
+            .task { if shop.offers?.isEmpty != false { await shop.loadOffers() } } // the page is opened again and again
             .interactiveDismissDisabled(isBusy)
             .onChange(of: shop.isPaid) { finish() } // also a purchase that was approved later
     }
@@ -52,10 +62,12 @@ struct PaywallSheet: View {
 
     /// Once: the waiting send must not start twice.
     private func finish() {
-        guard shop.isPaid, !isDone else { return }
+        guard shop.isPaid else { return }
+        problem = nil // the page stays
+        guard !isDone else { return }
         isDone = true
         waiting?.sendAll()
-        dismiss()
+        close?()
     }
 }
 
@@ -72,53 +84,78 @@ struct PaywallContent: View {
     let freeLeft: Int
     let limit: Int
     var chosen: Int?
+    var isPaid = false
+    /// What was bought. Empty for someone who pays only in the test builds.
+    var plans: Set<Plan> = []
     var isBusy = false
     var problem: LocalizedStringResource?
     var buy: (Plan) -> Void = { _ in }
     var sendFree: () -> Void = {}
     var restore: () -> Void = {}
     var load: () -> Void = {}
-    var close: () -> Void = {}
+    var close: (() -> Void)?
+    @State private var managesSubscription = false
 
     private static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     private static let privacy = URL(string: "https://github.com/zigzag-link/localflow/blob/master/PRIVACY.md")!
 
     var body: some View {
-        NavigationStack {
-            Page {
-                Hero {
-                    Image(systemName: "infinity").font(.title.weight(.semibold)).accessibilityHidden(true)
-                    Text("Send without a limit").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Group {
-                        if let chosen { Text("Free photos needed: \(chosen). Left: \(freeLeft).") } else { Text("\(freeLeft) of \(limit) free photos left") }
-                    }
-                    .foregroundStyle(.white.opacity(0.85))
-                    if chosen != nil, freeLeft > 0 { HeroButton("Send the first \(freeLeft) free", systemImage: "paperplane", action: sendFree).padding(.top, 6) }
+        Page {
+            Hero {
+                Image(systemName: isPaid ? "checkmark.seal.fill" : "infinity").font(.title.weight(.semibold)).accessibilityHidden(true)
+                Text(isPaid ? "No limit" : "Send without a limit").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Group {
+                    if isPaid { Text("Send as many photos and videos as you like.") } else if let chosen { Text("Free photos needed: \(chosen). Left: \(freeLeft).") } else { Text("\(freeLeft) of \(limit) free photos left") }
                 }
-                if let problem { Note(problem, .warning) }
-                Card("Plans") {
-                    if let offers {
-                        if offers.isEmpty {
-                            Note("The prices could not be loaded. Check the internet connection.", .warning)
-                            SecondaryButton("Try again", systemImage: "arrow.clockwise", action: load)
-                        } else { Rows(items: offers) { PlanRow(offer: $0, buy: buy) } }
-                    } else { ProgressView().frame(maxWidth: .infinity, minHeight: 60) }
-                }
-                VStack(alignment: .leading, spacing: 10) {
+                .foregroundStyle(.white.opacity(0.85))
+                if !isPaid, chosen != nil, freeLeft > 0 { HeroButton("Send the first \(freeLeft) free", systemImage: "paperplane", action: sendFree).padding(.top, 6) }
+            }
+            if let problem { Note(problem, .warning) }
+            if isPaid {
+                if !plans.isEmpty { owned }
+            } else { forSale }
+            VStack(alignment: .leading, spacing: 10) {
+                if !isPaid {
                     Text("You pay through your Apple account. A subscription renews by itself unless you cancel it at least 24 hours before it ends, in the Settings of this iPhone.")
                     Button("Restore purchases", action: restore).frame(minHeight: 44)
-                    Link("Terms of use", destination: Self.terms).frame(minHeight: 44)
-                    Link("Privacy policy", destination: Self.privacy).frame(minHeight: 44)
                 }
-                .font(.footnote)
-                .foregroundStyle(Color(.muted))
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Link("Terms of use", destination: Self.terms).frame(minHeight: 44)
+                Link("Privacy policy", destination: Self.privacy).frame(minHeight: 44)
             }
-            .disabled(isBusy)
-            .overlay { if isBusy { ProgressView().controlSize(.large) } }
-            .navigationTitle(Text(verbatim: "LocalFlow"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", action: close).disabled(isBusy) } }
+            .font(.footnote)
+            .foregroundStyle(Color(.muted))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .disabled(isBusy)
+        .overlay { if isBusy { ProgressView().controlSize(.large) } }
+        .navigationTitle(close == nil ? Text("Subscription") : Text(verbatim: "LocalFlow"))
+        .navigationBarTitleDisplayMode(close == nil ? .automatic : .inline)
+        .toolbar { if let close { ToolbarItem(placement: .cancellationAction) { Button("Close", action: close).disabled(isBusy) } } }
+    }
+
+    private var forSale: some View {
+        Card("Plans") {
+            if let offers {
+                if offers.isEmpty {
+                    Note("The prices could not be loaded. Check the internet connection.", .warning)
+                    SecondaryButton("Try again", systemImage: "arrow.clockwise", action: load)
+                } else { Rows(items: offers) { PlanRow(offer: $0, buy: buy) } }
+            } else { ProgressView().frame(maxWidth: .infinity, minHeight: 60) }
+        }
+    }
+
+    private var owned: some View {
+        Card("Your plan") {
+            Rows(items: Plan.allCases.filter(plans.contains)) { plan in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(PlanText.name(plan)).font(.headline).foregroundStyle(Color(.ink))
+                    Text(PlanText.detail(plan)).font(.footnote).foregroundStyle(Color(.muted))
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if !plans.isDisjoint(with: [.month, .year]) {
+                SecondaryButton("Manage subscription", systemImage: "creditcard") { managesSubscription = true }.manageSubscriptionsSheet(isPresented: $managesSubscription)
+            }
         }
     }
 }

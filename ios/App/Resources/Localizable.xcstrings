@@ -2257,6 +2257,22 @@
         }
       }
     },
+    "Send as many photos and videos as you like.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send as many photos and videos as you like."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرسل ما تشاء من الصور والفيديوهات."
+          }
+        }
+      }
+    },
     "Send the first %lld free": {
       "localizations": {
         "en": {
@@ -2445,6 +2461,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم الإيقاف. الملفات المرسلة: %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "Subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscription"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاشتراك"
           }
         }
       }
