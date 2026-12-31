@@ -7,7 +7,8 @@ import Testing
     private func text(_ resource: LocalizedStringResource?, _ language: String) -> String? {
         guard var resource else { return nil }
         resource.locale = Locale(identifier: language)
-        return String(localized: resource)
+        // Foundation isolates the inserted text, so that a Latin name does not disturb an Arabic line
+        return String(localized: resource).filter { $0 != "\u{2068}" && $0 != "\u{2069}" }
     }
 
     private var running: SendProgress {
