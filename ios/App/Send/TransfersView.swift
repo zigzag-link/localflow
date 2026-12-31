@@ -14,6 +14,7 @@ struct TransfersContent: View {
     var retry: () -> Void = {}
     var clearHistory: () -> Void = {}
     @State var asksToClear = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Page {
@@ -45,6 +46,6 @@ struct TransfersContent: View {
                 }
             }
         }
-        .navigationTitle("Transfer center")
+        .navigationTitle(Text(typeSize.isAccessibilitySize ? "Transfers" : "Transfer center")) // the title does not wrap
     }
 }
