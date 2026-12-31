@@ -21,6 +21,8 @@ public struct SendProgress: Sendable, Equatable {
     public var bytesSent: Int64 = 0
     /// Some items take long to load, usually because they come from iCloud.
     public var hasSlowItems = false
+
+    public init() {}
 }
 
 /// Sends files to the PC: prepares, offers and uploads at the same time, picks up after a lost connection,
