@@ -1,0 +1,53 @@
+name: iOS TestFlight
+
+# Runs on a push to the branch ios/testflight. A branch, not a tag: the PC updater reads this repository's
+# release tags. The environment "testflight" waits for the owner's approval before any secret is available.
+on:
+  push:
+    branches: ['ios/testflight']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+
+jobs:
+  upload:
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    environment: testflight
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Write the API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            test -n "${!name}" || { echo "::error::$name is not set"; exit 1; }
+          done
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8")
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/LocalFlow.xcarchive" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Export and upload
+        run: |
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/LocalFlow.xcarchive" \
+            -exportOptionsPlist ios/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Delete the API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
