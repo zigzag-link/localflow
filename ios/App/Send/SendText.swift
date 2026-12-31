@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import LocalFlowCore
 
 /// What the Send screen says for each state.

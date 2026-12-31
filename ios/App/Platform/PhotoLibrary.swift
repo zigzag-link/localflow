@@ -78,7 +78,7 @@ struct PhotoLibrary: ItemSource {
     /// Known before anything is loaded from iOS 27 on; without it a file is measured once it is prepared.
     private static func size(of resource: PHAssetResource) -> Int64? {
         #if compiler(>=6.4)
-        if #available(iOS 27.0, *) { return resource.dataSize.map(Int64.init) }
+        if #available(iOS 27.0, *) { return resource.dataSize.map { Int64($0) } }
         #endif
         return nil
     }
