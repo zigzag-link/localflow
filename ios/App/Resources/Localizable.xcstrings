@@ -209,18 +209,82 @@
         }
       }
     },
-    "All files were sent": {
+    "All %lld files are on the computer": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The file is on the computer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "All %lld files are on the computer"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا ملفات"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "وصل الملف إلى الكمبيوتر"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "وصل الملفان إلى الكمبيوتر"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "وصلت كل الملفات (%lld) إلى الكمبيوتر"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "وصلت كل الملفات (%lld) إلى الكمبيوتر"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "وصلت كل الملفات (%lld) إلى الكمبيوتر"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "All photos and videos": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All files were sent"
+            "value": "All photos and videos"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم إرسال كل الملفات"
+            "value": "كل الصور والفيديوهات"
           }
         }
       }
@@ -305,18 +369,18 @@
         }
       }
     },
-    "Choose photos and videos. The first ones are sent while the rest are being prepared.": {
+    "Choose photos": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose photos and videos. The first ones are sent while the rest are being prepared."
+            "value": "Choose photos"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اختر صورًا وفيديوهات. تُرسل الأولى بينما يجري تجهيز الباقي."
+            "value": "اختيار صور"
           }
         }
       }
@@ -529,22 +593,6 @@
         }
       }
     },
-    "Getting the rest ready": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Getting the rest ready"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ تجهيز الباقي"
-          }
-        }
-      }
-    },
     "Last sent": {
       "localizations": {
         "en": {
@@ -561,6 +609,22 @@
         }
       }
     },
+    "Live Photos go with their video, and edited photos with the original. Nothing is deleted from this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photos go with their video, and edited photos with the original. Nothing is deleted from this iPhone."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُرسل Live Photos مع الفيديو الخاص بها، والصور المعدّلة مع الأصل. لا يُحذف شيء من هذا الآيفون."
+          }
+        }
+      }
+    },
     "LocalFlow on the computer shows it next to the QR code.": {
       "localizations": {
         "en": {
@@ -573,6 +637,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "يظهر في LocalFlow على الكمبيوتر بجوار رمز QR."
+          }
+        }
+      }
+    },
+    "Looking through your photos… %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking through your photos… %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ حصر صورك… %lld"
           }
         }
       }
@@ -689,6 +769,22 @@
         }
       }
     },
+    "Not sent yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sent yet"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تُرسل بعد"
+          }
+        }
+      }
+    },
     "Now": {
       "localizations": {
         "en": {
@@ -705,18 +801,18 @@
         }
       }
     },
-    "Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. Live Photos are sent as still photos.": {
+    "Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. This works for chosen photos when LocalFlow has no access to all of them.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. Live Photos are sent as still photos."
+            "value": "Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. This works for chosen photos when LocalFlow has no access to all of them."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عند الإيقاف: تُرسل كما هي محفوظة. تحتاج بعض أجهزة Windows إلى إضافة لفتح صور HEIC وفيديوهات HEVC. عند التفعيل: تُرسل بصيغة JPEG وH.264 ويستغرق تجهيزها وقتًا أطول. تُرسل Live Photos كصور ثابتة."
+            "value": "عند الإيقاف: تُرسل كما هي محفوظة. تحتاج بعض أجهزة Windows إلى إضافة لفتح صور HEIC وفيديوهات HEVC. عند التفعيل: تُرسل بصيغة JPEG وH.264 ويستغرق تجهيزها وقتًا أطول. يعمل هذا مع الصور المختارة عندما لا يملك LocalFlow حق الوصول إلى كل الصور."
           }
         }
       }
@@ -865,6 +961,22 @@
         }
       }
     },
+    "Send all your photos and videos at once, or only those this computer does not have yet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send all your photos and videos at once, or only those this computer does not have yet."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرسل كل صورك وفيديوهاتك مرة واحدة، أو فقط ما لم يصل إلى هذا الكمبيوتر بعد."
+          }
+        }
+      }
+    },
     "Send more photos": {
       "localizations": {
         "en": {
@@ -925,22 +1037,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإعدادات"
-          }
-        }
-      }
-    },
-    "Some files are taking longer. They may be downloading from iCloud.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Some files are taking longer. They may be downloading from iCloud."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بعض الملفات تأخذ وقتًا أطول. قد تكون قيد التنزيل من iCloud."
           }
         }
       }
@@ -1073,6 +1169,22 @@
         }
       }
     },
+    "The last %lld are being downloaded from iCloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last %lld are being downloaded from iCloud"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تنزيل آخر %lld من iCloud"
+          }
+        }
+      }
+    },
     "This iPhone cannot scan here": {
       "localizations": {
         "en": {
@@ -1085,6 +1197,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يمكن لهذا الآيفون المسح هنا"
+          }
+        }
+      }
+    },
+    "This iPhone is almost full. Free some space to go on.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone is almost full. Free some space to go on."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الآيفون شبه ممتلئ. أفرغ بعض المساحة للمتابعة."
           }
         }
       }
@@ -1149,6 +1277,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "للاتصال مرة أخرى ستحتاج إلى الرمز من الكمبيوتر."
+          }
+        }
+      }
+    },
+    "To send all photos at once, LocalFlow needs access to your photos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To send all photos at once, LocalFlow needs access to your photos."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لإرسال كل الصور مرة واحدة، يحتاج LocalFlow إلى الوصول إلى صورك."
           }
         }
       }

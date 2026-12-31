@@ -22,7 +22,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Photos and videos")
                 } footer: {
-                    Text("Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. Live Photos are sent as still photos.")
+                    Text("Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. This works for chosen photos when LocalFlow has no access to all of them.")
                 }
                 Section {
                     NavigationLink { LabView() } label: { Text(verbatim: "اختبارات (مؤقتة)") }

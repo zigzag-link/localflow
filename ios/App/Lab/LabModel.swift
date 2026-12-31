@@ -24,6 +24,7 @@ import SwiftUI
         }
         UIApplication.shared.isIdleTimerDisabled = false
         busy = nil
+        await sendReport()
     }
 
     // MARK: - quick tests
@@ -126,6 +127,15 @@ import SwiftUI
     }
 
     // MARK: - report
+
+    /// Puts the report on the computer, so that nobody has to copy it.
+    func sendReport() async {
+        guard let pc = LabPC.current() else { return }
+        let file = FileManager.default.temporaryDirectory.appending(path: "lab-report.txt")
+        let data = Data(report().utf8), name = "LocalFlow lab/report.txt"
+        guard (try? data.write(to: file)) != nil, let offer = try? await pc.offer([.init(name: name, size: data.count)]) else { return }
+        _ = try? await LabUploads.ordinary.upload(for: pc.upload(offer: offer, name: name, row: 0), fromFile: file)
+    }
 
     func report() -> String {
         var system = utsname()

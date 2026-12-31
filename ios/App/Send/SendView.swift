@@ -5,13 +5,18 @@ struct SendScreen: View {
     let model: SendModel
     let pcName: String
     @State private var isPicking = false
+    @State private var isChoosing = false
     @State private var preselected: [String] = []
+    @State private var wantsPicker = false
     @AppStorage(SendModel.mostCompatibleKey) private var isMostCompatible = false
 
     var body: some View {
         SendView(progress: model.progress, failed: model.failed, current: model.current, lastSent: model.lastSent, pcName: pcName,
-                 actions: .init(sendPhotos: { preselected = []; isPicking = true }, chooseAgain: { preselected = model.toReselect; isPicking = true },
+                 actions: .init(sendPhotos: { isChoosing = true }, chooseAgain: { preselected = model.toReselect; isPicking = true },
                                 stop: model.stop, resume: model.resume, retry: model.retry))
+            .sheet(isPresented: $isChoosing, onDismiss: { if wantsPicker { wantsPicker = false; isPicking = true } }) {
+                ChooseView(record: model.record, send: model.send) { preselected = []; wantsPicker = true }
+            }
             .sheet(isPresented: $isPicking) {
                 PhotoPicker(preselected: preselected, isMostCompatible: isMostCompatible) { results in
                     isPicking = false
@@ -76,7 +81,7 @@ struct SendView: View {
                 }
             }
         } footer: {
-            Text("Choose photos and videos. The first ones are sent while the rest are being prepared.")
+            Text("Send all your photos and videos at once, or only those this computer does not have yet.")
         }
     }
 
@@ -88,7 +93,12 @@ struct SendView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .fixedSize(horizontal: false, vertical: true)
-                ProgressView(value: Double(progress.sent), total: Double(max(progress.total, 1)))
+                if let total = progress.bytesTotal, total > 0 {
+                    ProgressView(value: Double(min(progress.bytesSent, total)), total: Double(total))
+                } else {
+                    ProgressView(value: Double(progress.sent), total: Double(max(progress.total, 1)))
+                }
+                if let bytes = SendText.bytes(progress) { Text(verbatim: bytes).font(.subheadline).monospacedDigit() }
                 if let detail = SendText.detail(progress, pc: pcName) {
                     Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }

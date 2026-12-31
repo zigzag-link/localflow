@@ -52,6 +52,9 @@ private struct ScreenGallery: View {
         case "connect": ConnectView()
         case "hint": AcceptHintView {}
         case "settings": SettingsView()
+        case "choose": NavigationStack { ChooseList(state: .ready(scan)).navigationTitle("Send photos").navigationBarTitleDisplayMode(.inline) }
+        case "choose-looking": NavigationStack { ChooseList(state: .looking(3200)).navigationTitle("Send photos").navigationBarTitleDisplayMode(.inline) }
+        case "choose-refused": NavigationStack { ChooseList(state: .refused).navigationTitle("Send photos").navigationBarTitleDisplayMode(.inline) }
         default: NavigationStack { SendView(progress: progress, failed: failed, current: current, lastSent: last, pcName: "DESKTOP-ONE").toolbar { Button("Settings", systemImage: "gearshape") {} } }
         }
     }
@@ -59,15 +62,24 @@ private struct ScreenGallery: View {
     private var progress: SendProgress {
         var p = SendProgress()
         guard screen != "send-idle" else { return p }
-        p.total = 1000; p.prepared = 640; p.sent = 212
+        p.total = 1000; p.prepared = 640; p.sent = 212; p.bytesSent = 1_240_000_000; p.bytesTotal = 6_800_000_000
         switch screen {
         case "send-approval": p.phase = .waitingForApproval
         case "send-no-answer": p.phase = .stopped(.noAnswer)
         case "send-reselect": p.phase = .stopped(.relaunched); p.total = 600; p.needsReselect = 388
+        case "send-done": p.phase = .finished; p.sent = 1000; p.bytesSent = 6_800_000_000
+        case "send-cloud": p.phase = .sending; p.sent = 850; p.prepared = 862; p.late = 138; p.bytesSent = 6_100_000_000
         case "send-failed": p.phase = .finished; p.total = 214; p.failed = 2
         default: p.phase = .sending
         }
         return p
+    }
+
+    private var scan: PhotoLibrary.Scan {
+        var s = PhotoLibrary.Scan()
+        s.photos = 12_480; s.photosNotSent = 1240
+        s.all = [SendItem(batch: UUID(), name: "a", size: 96_400_000_000)]; s.notSent = [SendItem(batch: UUID(), name: "a", size: 6_800_000_000)]
+        return s
     }
 
     private var last: LastSent? { LastSent(count: 1000, date: Date() - 7200) }

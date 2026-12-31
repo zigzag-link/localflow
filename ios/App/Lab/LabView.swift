@@ -33,12 +33,14 @@ struct LabView: View {
                 Button {
                     UIPasteboard.general.string = model.report()
                     isCopied = true
-                } label: { Text(verbatim: isCopied ? "تم النسخ" : "7. نسخ التقرير") }
+                    Task { await model.sendReport() }
+                } label: { Text(verbatim: isCopied ? "تم النسخ" : "7. نسخ التقرير وإرساله للكمبيوتر") }
                 ShareLink(item: model.report()) { Text(verbatim: "مشاركة التقرير") }
             } footer: { Text(verbatim: "التقرير أرقام فقط: لا أسماء صور ولا اسم الشبكة. ملفات الاختبار على الكمبيوتر في مجلد «LocalFlow lab» ويمكنك حذفه.") }
         }
         .navigationTitle(Text(verbatim: "اختبارات"))
         .navigationBarTitleDisplayMode(.inline)
+        .task { await model.sendReport() }
         .sheet(isPresented: $isPicking) {
             LabPhotoPicker { results in
                 let now = Date()

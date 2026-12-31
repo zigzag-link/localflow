@@ -40,7 +40,8 @@ final class PhotoPickerLoader: ItemSource, @unchecked Sendable { // the provider
 
     enum Failure: Error { case notAPhotoOrVideo, noFile }
 
-    func prepare(_ id: UUID, into folder: URL) async throws -> PreparedFile {
+    func prepare(_ item: SendItem, into folder: URL, mayDownload: Bool) async throws -> PreparedFile {
+        let id = item.id
         guard let provider = providers[id], let type = Self.type(of: provider.registeredTypeIdentifiers) else { throw Failure.notAPhotoOrVideo }
         let name = provider.suggestedName
         return try await withCheckedThrowingContinuation { done in

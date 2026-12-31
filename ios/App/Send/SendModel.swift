@@ -13,6 +13,8 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
     /// Photos that were not ready when the app was closed.
     private(set) var toReselect: [String] = []
     private let engine: SendEngine?
+    /// What this computer already has.
+    let record: SentRecord
     private var watching: Task<Void, Never>?
 
     static let mostCompatibleKey = "mostCompatible"
@@ -22,7 +24,10 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
         configuration.httpMaximumConnectionsPerHost = 6 // 4 uploads and the short requests
         configuration.waitsForConnectivity = false
         let client = PCClient(address: pairing.address, token: token, transport: URLSessionTransport(configuration: configuration))
-        engine = try? SendEngine(link: client, folder: SharedPaths.container.appending(path: "send"), freeSpace: Self.freeSpace)
+        let folder = SharedPaths.container.appending(path: "send")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        record = SentRecord(file: folder.appending(path: "sent-\(pairing.pcID).txt"))
+        engine = try? SendEngine(link: client, folder: folder, library: PhotoLibrary(), record: record, freeSpace: Self.freeSpace)
         lastSent = UserDefaults.standard.data(forKey: "lastSent").flatMap { try? JSONDecoder().decode(LastSent.self, from: $0) }
         guard let engine else { return }
         watching = Task { [weak self] in
@@ -43,12 +48,28 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
         }
     }
 
+    func send(_ items: [SendItem]) {
+        guard !items.isEmpty, let engine else { return }
+        Task { await engine.start(items, source: nil) }
+    }
+
+    /// The picker only names the photos when the library may be read; else it hands them over itself.
     func pickedPhotos(_ results: [PHPickerResult]) {
         guard !results.isEmpty, let engine else { return }
+        let names = results.compactMap(\.assetIdentifier)
+        if PhotoLibrary.hasAccess(), names.count == results.count {
+            Task {
+                let scan = await PhotoLibrary.scan(ids: names, record: record) { _ in }
+                if scan.photos == results.count { return await engine.start(scan.all, source: nil) }
+                await sendFromPicker(results, to: engine) // some of them are not open to us
+            }
+        } else { Task { await sendFromPicker(results, to: engine) } }
+    }
+
+    private func sendFromPicker(_ results: [PHPickerResult], to engine: SendEngine) async {
         let ids = results.map { _ in UUID() }
         let source = PhotoPickerLoader(Dictionary(uniqueKeysWithValues: zip(ids, results.map(\.itemProvider))))
-        let assets = results.map(\.assetIdentifier)
-        Task { await engine.start(ids, assetIDs: assets, source: source) }
+        await engine.start(zip(ids, results).map { SendItem(id: $0, batch: UUID(), assetID: $1.assetIdentifier) }, source: source)
     }
 
     func stop() { Task { await engine?.stop() } }
@@ -58,10 +79,10 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
 
     private func take(_ progress: SendProgress) async {
         guard let engine else { return }
-        let items = await engine.items()
-        failed = Array(items.lazy.filter { $0.state == .failed }.prefix(200))
-        current = Array(items.lazy.filter { $0.state == .uploading }.prefix(8))
-        toReselect = items.filter { $0.state == .needsReselect }.compactMap(\.assetID)
+        let rows = await engine.rows()
+        failed = rows.failed
+        current = rows.uploading
+        toReselect = progress.needsReselect == 0 ? [] : await engine.items().filter { $0.state == .needsReselect }.compactMap(\.assetID)
         if progress.phase == .finished, self.progress.phase != .finished, progress.sent > 0, self.progress.phase != .idle {
             lastSent = LastSent(count: progress.sent, date: Date())
             UserDefaults.standard.set(try? JSONEncoder().encode(lastSent), forKey: "lastSent")
