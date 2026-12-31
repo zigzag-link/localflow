@@ -200,7 +200,7 @@ enum LabContinued {
             }
             task.setTaskCompleted(success: !Task.isCancelled)
         }
-        task.expirationHandler = {
+        task.expirationHandler = { @Sendable in // may come on any queue
             LabLog.shared.add(LabEvent(test: "T6", kind: "expired"))
             uploads.cancel()
         }
