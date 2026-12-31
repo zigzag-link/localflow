@@ -77,7 +77,7 @@ actor FakePC: PCLink {
     let files = TestFiles()
 
     /// `patient`: as in the app, one offer when everything will be ready within seconds.
-    private func engine(_ link: any PCLink, patient: Bool = true, ahead: Int64 = 1_500_000_000, library: (any ItemSource)? = nil, record: SentRecord? = nil, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
+    private func engine(_ link: any PCLink, patient: Bool = true, ahead: Int64 = 1_500_000_000, library: (any ItemSource)? = nil, record: SentRecord? = nil, arrived: @escaping @Sendable (SendItem) -> Void = { _ in }, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
         var timing = SendEngine.Timing()
         timing.second = 0.01
         timing.tick = 0.01
@@ -89,7 +89,7 @@ actor FakePC: PCLink {
         timing.aheadLimit = ahead
         var planner = OfferPlanner()
         if !patient { planner.waitForAllBelow = 0 }
-        return try SendEngine(link: link, folder: files.folder.appending(path: "engine"), planner: planner, timing: timing, library: library, record: record, freeSpace: freeSpace)
+        return try SendEngine(link: link, folder: files.folder.appending(path: "engine"), planner: planner, timing: timing, library: library, record: record, arrived: arrived, freeSpace: freeSpace)
     }
 
     /// Files named f000.bin and so on.
@@ -355,6 +355,19 @@ actor FakePC: PCLink {
         await e.clear()
         #expect(await e.snapshot() == SendProgress.empty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path) == [])
+    }
+
+    /// The free photos are counted by what is on the PC, never by what was only chosen.
+    @Test func onlyWhatArrivedUsesUpFreePhotos() async throws {
+        let pc = FakePC()
+        await pc.set { _, row, _ in if row >= 6 { try await Task.sleep(for: .seconds(30)) } }
+        let free = FreePhotos(file: files.folder.appending(path: "free.txt"), limit: 10) { _ in }
+        let (items, source) = try library(12)
+        let e = try engine(pc, library: source) { free.arrived($0) }
+        await e.start(items, source: nil)
+        _ = try await until(e) { $0.sent == 6 }
+        _ = await e.cancelRest()
+        #expect(free.left == 4)
     }
 
     @Test func givingUpTheRestLeavesRoomForAnotherSend() async throws {

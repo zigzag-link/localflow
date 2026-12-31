@@ -79,6 +79,7 @@ public actor SendEngine {
     private let ledger: SendLedger
     private let library: (any ItemSource)?
     private let record: SentRecord?
+    private let arrived: @Sendable (SendItem) -> Void
 
     private enum Halt { case stopped(StopReason), signedOut }
     private var halt: Halt?
@@ -104,13 +105,14 @@ public actor SendEngine {
 
     /// `folder` holds the prepared copies and the record of the send.
     public init(link: any PCLink, folder: URL, planner: OfferPlanner = OfferPlanner(), timing: Timing = Timing(), library: (any ItemSource)? = nil, record: SentRecord? = nil,
-                freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws {
+                arrived: @escaping @Sendable (SendItem) -> Void = { _ in }, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws {
         self.link = link
         self.planner = planner
         self.timing = timing
         self.freeSpace = freeSpace
         self.library = library
         self.record = record
+        self.arrived = arrived
         prepared = folder.appending(path: "prepared")
         try FileManager.default.createDirectory(at: prepared, withIntermediateDirectories: true)
         ledger = SendLedger(file: folder.appending(path: "ledger.json"), preparedFolder: prepared)
