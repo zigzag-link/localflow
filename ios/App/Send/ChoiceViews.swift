@@ -1,0 +1,136 @@
+import LocalFlowCore
+import SwiftUI
+
+/// One way to choose what is sent.
+struct WayRow: View {
+    private let title: LocalizedStringKey
+    private let detail: LocalizedStringKey
+    private let systemImage: String
+    private let isLast: Bool
+    private let action: () -> Void
+
+    init(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, systemImage: String, isLast: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.systemImage = systemImage
+        self.isLast = isLast
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Beside {
+                    Avatar(systemImage: systemImage)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.headline).foregroundStyle(Color(.ink))
+                        Text(detail).font(.footnote).foregroundStyle(Color(.muted))
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Color(.muted)).accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        if !isLast { Divider().overlay(Color(.line)) }
+    }
+}
+
+struct AlbumsSheet: View {
+    /// nil until they were read.
+    @State var albums: [PhotoLibrary.Album]?
+    @State var chosen: Set<String> = []
+    let done: ([String]) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let albums {
+                    if albums.isEmpty {
+                        ContentUnavailableView("No albums", systemImage: "rectangle.stack", description: Text("There are no albums with photos, or LocalFlow may only see some of your photos."))
+                    } else { List(albums, rowContent: row) }
+                } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            }
+            .onBrandGround()
+            .safeAreaInset(edge: .bottom) {
+                PrimaryButton("Continue") {
+                    done((albums ?? []).map(\.id).filter(chosen.contains))
+                    dismiss()
+                }
+                .disabled(chosen.isEmpty)
+                .padding(16)
+                .background(Color(.ground))
+            }
+            .navigationTitle("Albums")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .task { if albums == nil { albums = await PhotoLibrary.albums() } }
+    }
+
+    private func row(_ album: PhotoLibrary.Album) -> some View {
+        let isChosen = chosen.contains(album.id)
+        return Button { chosen.formSymmetricDifference([album.id]) } label: {
+            HStack(spacing: 12) {
+                PhotoThumb(assetID: album.cover).frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: album.name).font(.headline).foregroundStyle(Color(.ink))
+                    Text(album.count, format: .number).font(.footnote).foregroundStyle(Color(.muted))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.muted)))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .listRowBackground(Color(.surface))
+    }
+}
+
+struct NumberSheet: View {
+    @State private var typed = 1000.formatted(.number.grouping(.never))
+    let done: (Int) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Page {
+                Card("How many?") {
+                    TextField("Number", text: $typed)
+                        .keyboardType(.numberPad)
+                        .font(.title.bold())
+                        .monospacedDigit()
+                        .foregroundStyle(Color(.ink))
+                        .padding(14)
+                        .background(Color(.surfaceSoft), in: .rect(cornerRadius: 12))
+                    Beside {
+                        ForEach([100, 500, 1000], id: \.self) { n in
+                            Button { typed = n.formatted(.number.grouping(.never)) } label: {
+                                Text(n, format: .number).font(.headline).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color(.ink))
+                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(PhotoChoice.number(in: typed) == n ? Color.accentColor : Color(.line)) }
+                            .accessibilityAddTraits(PhotoChoice.number(in: typed) == n ? .isSelected : [])
+                        }
+                    }
+                    Text("LocalFlow takes the newest ones that were not sent yet. The next time it goes on with the ones after them.").font(.footnote).foregroundStyle(Color(.muted))
+                }
+                PrimaryButton("Continue") {
+                    guard let number = PhotoChoice.number(in: typed) else { return }
+                    done(number)
+                    dismiss()
+                }
+                .disabled(PhotoChoice.number(in: typed) == nil)
+            }
+            .navigationTitle("A number of photos")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+}

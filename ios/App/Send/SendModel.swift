@@ -12,6 +12,11 @@ import SwiftUI
     /// Photos that were not ready when the app was closed.
     private(set) var toReselect: [String] = []
     private(set) var photos = PhotoCounts.notAsked
+    /// What the look at the library is for. Nothing is counted before the person chose.
+    private var choice: PhotoChoice?
+    private var look: Task<Void, Never>?
+    private var looks = 0
+    private let kept = PhotoFiles()
     private(set) var isOnline: Bool?
     private var rate = SendRate()
     private let pcName: String
@@ -68,6 +73,7 @@ import SwiftUI
     /// Names the send that starts now. The name outlives the app, so that a send tried again after a relaunch
     /// stays one line in the history.
     private func begin() {
+        look?.cancel()
         if progress.phase == .idle { UserDefaults.standard.set(UUID().uuidString, forKey: "sendID") }
     }
 
@@ -83,12 +89,13 @@ import SwiftUI
     func pickedPhotos(_ results: [PHPickerResult]) {
         guard !results.isEmpty, let engine else { return }
         begin()
+        choice = nil
         let names = results.compactMap(\.assetIdentifier)
         if PhotoLibrary.hasAccess(), !UserDefaults.standard.bool(forKey: Self.mostCompatibleKey), names.count == results.count {
             Task {
-                let scan = await PhotoLibrary.scan(ids: names, record: record) { _ in }
-                if !scan.all.isEmpty { await engine.start(scan.all, source: nil) }
-                let seen = Set(scan.all.compactMap(\.assetID))
+                let files = await PhotoLibrary.files(ofPhotos: names)
+                if !files.isEmpty { await engine.start(files, source: nil) }
+                let seen = Set(files.compactMap(\.assetID))
                 let rest = results.filter { $0.assetIdentifier.map(seen.contains) != true } // not open to us, or without a file we know
                 if !rest.isEmpty { await sendFromPicker(rest, to: engine) }
             }
@@ -115,16 +122,39 @@ import SwiftUI
         }
     }
 
-    /// Counts what is on the phone and what of it the computer does not have yet.
-    func lookAtPhotos(asks: Bool) async {
-        if asks { _ = await PhotoLibrary.askForAccess() }
+    /// Asks once. After a refusal only the Settings app can change it.
+    func mayReadPhotos() async -> Bool {
+        if !PhotoLibrary.hasAccess(), !PhotoLibrary.wasRefused() { _ = await PhotoLibrary.askForAccess() }
+        lookAgain()
+        return PhotoLibrary.hasAccess()
+    }
+
+    /// Counts the chosen photos, and which of them the computer does not have yet. nil: back to the choices.
+    func choose(_ new: PhotoChoice?) {
+        choice = new
+        lookAgain()
+    }
+
+    /// People delete by what the last look said, so an old one is not shown.
+    func lookAgain() {
+        look?.cancel()
+        looks += 1
         guard PhotoLibrary.hasAccess() else {
+            choice = nil
             photos = PhotoLibrary.wasRefused() ? .refused : .notAsked
             return
         }
-        photos = .looking(0) // people delete by what the last look said, so an old one is not shown
-        let scan = await PhotoLibrary.scan(record: record) { n in Task { @MainActor [weak self] in if case .looking = self?.photos { self?.photos = .looking(n) } } }
-        if !Task.isCancelled { photos = .known(scan) }
+        guard let choice else {
+            photos = .ready(isLimited: PhotoLibrary.isLimited())
+            return
+        }
+        photos = .looking(0)
+        look = Task { [record, kept, number = looks] in
+            let scan = await PhotoLibrary.scan(choice, record: record, kept: kept) { n in
+                Task { @MainActor [weak self] in if let self, looks == number, case .looking = photos { photos = .looking(n) } }
+            }
+            if !Task.isCancelled { photos = .known(scan) }
+        }
     }
 
     /// Runs while the app is in front. It also makes this phone show as connected on the computer.
@@ -139,7 +169,7 @@ import SwiftUI
     func close() {
         if progress.phase != .finished, progress.total > 0 { remember(progress, .done) } // stopped, with nothing left to send
         photos = .looking(0) // the last look was before this send
-        Task { await engine?.clear(); await lookAtPhotos(asks: false) }
+        Task { await engine?.clear(); lookAgain() }
     }
 
     /// Gives up the rest of a stopped send. What did not arrive counts as not sent, and can be sent another time.
@@ -148,7 +178,7 @@ import SwiftUI
         Task {
             guard let end = await engine?.cancelRest() else { return }
             if end.total > 0 { remember(end, .canceled) }
-            await lookAtPhotos(asks: false)
+            lookAgain()
         }
     }
 

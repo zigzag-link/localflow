@@ -14,23 +14,13 @@ struct PhotoLibrary: ItemSource {
         return status == .authorized || status == .limited
     }
 
+    static func isLimited() -> Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited }
+
     static func wasRefused() -> Bool { [.denied, .restricted].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite)) }
 
     static func askForAccess() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         return status == .authorized || status == .limited
-    }
-
-    struct Scan: Sendable {
-        var all: [SendItem] = []
-        var notSent: [SendItem] = []
-        var photos = 0, photosNotSent = 0
-        /// Photos without any file that could be sent. They are never counted as sent.
-        var unreadable = 0
-        /// The person allowed only some photos: the rest cannot even be counted.
-        var isLimited = false
-        /// The first photos that were not sent yet, to show.
-        var newest: [String] = []
     }
 
     /// Every frame of a burst counts: Photos shows one of them and hides the others from a plain fetch.
@@ -42,32 +32,68 @@ struct PhotoLibrary: ItemSource {
         return options
     }
 
-    /// Lists every file, newest photo first. `ids` limits it to the chosen photos.
-    @concurrent static func scan(ids: [String]? = nil, record: SentRecord, progress: @escaping @Sendable (Int) -> Void) async -> Scan {
-        let options = options(named: ids != nil)
+    private static func newestFirst(named: Bool) -> PHFetchOptions {
+        let options = options(named: named)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        let assets = ids.map { PHAsset.fetchAssets(withLocalIdentifiers: $0, options: options) } ?? PHAsset.fetchAssets(with: options)
+        return options
+    }
+
+    /// Lists the files of the chosen photos, newest photo first, and what of them was not sent yet.
+    @concurrent static func scan(_ choice: PhotoChoice, record: SentRecord, kept: PhotoFiles, progress: @escaping @Sendable (Int) -> Void) async -> PhotoScan {
+        var scan = PhotoScan(choice)
+        scan.isLimited = isLimited()
+        let options = newestFirst(named: false)
+        let places: [PHFetchResult<PHAsset>] = if case .albums(let ids) = choice { collections(ids).map { PHAsset.fetchAssets(in: $0, options: options) } } else { [PHAsset.fetchAssets(with: options)] }
         let batch = UUID()
-        var scan = Scan()
-        scan.photos = assets.count
-        scan.isLimited = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited
-        for i in 0..<assets.count {
-            if Task.isCancelled { break }
-            autoreleasepool {
-                let asset = assets.object(at: i)
-                let files = items(of: asset, batch: batch)
-                if files.isEmpty { scan.unreadable += 1 }
-                scan.all += files
-                let new = files.filter { !record.contains($0.key!) }
-                scan.notSent += new
-                if !new.isEmpty {
-                    scan.photosNotSent += 1
-                    if scan.newest.count < 5 { scan.newest.append(asset.localIdentifier) }
+        var seen: Set<String> = [] // a photo can be in two albums
+        for assets in places {
+            for i in 0..<assets.count {
+                if Task.isCancelled || scan.isEnough { return scan }
+                autoreleasepool {
+                    let asset = assets.object(at: i), id = asset.localIdentifier
+                    guard places.count == 1 || seen.insert(id).inserted else { return }
+                    let files = kept.files(of: id, changed: asset.modificationDate) { items(of: asset, batch: batch) }
+                    scan.add(files.map { SendItem(batch: batch, assetID: id, part: $0.part, key: $0.key, name: $0.name, size: $0.size) }, of: id, record: record)
                 }
+                if scan.photos % 200 == 0 { progress(scan.photos) }
             }
-            if i % 200 == 0 { progress(i) }
         }
         return scan
+    }
+
+    /// Every file of the photos that were ticked in the picker.
+    @concurrent static func files(ofPhotos ids: [String]) async -> [SendItem] {
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: newestFirst(named: true)), batch = UUID()
+        return (0..<assets.count).flatMap { i in autoreleasepool { items(of: assets.object(at: i), batch: batch) } }
+    }
+
+    struct Album: Identifiable, Sendable {
+        let id: String, name: String, count: Int
+        /// Its newest photo, to show.
+        let cover: String?
+    }
+
+    /// The person's own albums, after the few of Apple's that are worth sending by themselves. Shared albums hold
+    /// smaller copies of other people's photos, so they are left out.
+    @concurrent static func albums() async -> [Album] {
+        let own = PHFetchOptions()
+        own.sortDescriptors = [NSSortDescriptor(key: "localizedTitle", ascending: true)]
+        let apples: [PHAssetCollectionSubtype] = [.smartAlbumFavorites, .smartAlbumVideos, .smartAlbumScreenshots]
+        let places = apples.map { PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: $0, options: nil) } + [PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: own)]
+        let options = newestFirst(named: false)
+        return places.flatMap { place in
+            (0..<place.count).compactMap { i in
+                let album = place.object(at: i)
+                guard album.assetCollectionSubtype != .albumCloudShared else { return nil }
+                let assets = PHAsset.fetchAssets(in: album, options: options)
+                return assets.count == 0 ? nil : Album(id: album.localIdentifier, name: album.localizedTitle ?? "–", count: assets.count, cover: assets.firstObject?.localIdentifier)
+            }
+        }
+    }
+
+    private static func collections(_ ids: [String]) -> [PHAssetCollection] {
+        let found = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: ids, options: nil)
+        return (0..<found.count).map { found.object(at: $0) }
     }
 
     private static func items(of asset: PHAsset, batch: UUID) -> [SendItem] {

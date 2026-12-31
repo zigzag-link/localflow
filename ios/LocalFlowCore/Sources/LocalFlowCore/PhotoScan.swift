@@ -8,7 +8,13 @@ public enum PhotoChoice: Equatable, Sendable {
     case newest(Int)
 
     /// The number in what was typed, also with Arabic digits.
-    public static func number(in text: String) -> Int? { nil }
+    public static func number(in text: String) -> Int? {
+        let typed = text.trimmingCharacters(in: .whitespaces).filter { !",٬".contains($0) }
+        let digits = typed.compactMap(\.wholeNumberValue).filter { $0 < 10 }
+        guard digits.count == typed.count, (1...7).contains(digits.count) else { return nil }
+        let number = digits.reduce(0) { $0 * 10 + $1 }
+        return number > 0 ? number : nil
+    }
 }
 
 /// What a look at the photo library found.
@@ -29,16 +35,31 @@ public struct PhotoScan: Sendable {
     public init(_ choice: PhotoChoice) { self.choice = choice }
 
     /// Nothing more has to be looked at.
-    public var isEnough: Bool { false }
+    public var isEnough: Bool { if case .newest(let count) = choice { photosNotSent >= count } else { false } }
 
-    public mutating func add(_ files: [SendItem], of photo: String, record: SentRecord) {}
+    public mutating func add(_ files: [SendItem], of photo: String, record: SentRecord) {
+        photos += 1
+        if files.isEmpty { unreadable += 1 }
+        all += files
+        let new = files.filter { $0.key.map(record.contains) != true }
+        guard !new.isEmpty else { return }
+        notSent += new
+        photosNotSent += 1
+        if newest.count < 5 { newest.append(photo) }
+    }
 }
 
 /// What was read of a photo, for as long as the photo does not change.
 public final class PhotoFiles: @unchecked Sendable { // everything goes through `lock`
     private let lock = NSLock()
+    private var kept: [String: (changed: Date, files: [SendItem])] = [:]
 
     public init() {}
 
-    public func files(of photo: String, changed: Date?, read: () -> [SendItem]) -> [SendItem] { [] }
+    public func files(of photo: String, changed: Date?, read: () -> [SendItem]) -> [SendItem] {
+        if let changed, let known = lock.withLock({ kept[photo] }), known.changed == changed { return known.files }
+        let files = read()
+        if let changed, !files.isEmpty { lock.withLock { kept[photo] = (changed, files) } }
+        return files
+    }
 }

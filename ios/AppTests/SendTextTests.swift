@@ -88,8 +88,8 @@ import Testing
 
     /// People delete photos by this line: "all" only when all were looked at and all were sent.
     @Test func allSentIsOnlySaidWhenItIsTrue() {
-        func scan(_ photos: Int, notSent: Int = 0, unreadable: Int = 0, limited: Bool = false) -> PhotoLibrary.Scan {
-            var s = PhotoLibrary.Scan(); s.photos = photos; s.photosNotSent = notSent; s.unreadable = unreadable; s.isLimited = limited; return s
+        func scan(_ photos: Int, notSent: Int = 0, unreadable: Int = 0, limited: Bool = false, _ choice: PhotoChoice = .all) -> PhotoScan {
+            var s = PhotoScan(choice); s.photos = photos; s.photosNotSent = notSent; s.unreadable = unreadable; s.isLimited = limited; return s
         }
         #expect(text(PhotoText.status(scan(1240)), "en") == "All 1,240 photos and videos were sent")
         #expect(text(PhotoText.status(scan(1240, notSent: 3)), "en") == "3 not sent yet")
@@ -97,6 +97,10 @@ import Testing
         #expect(text(PhotoText.status(scan(1240, unreadable: 2)), "en") == "All 1,238 photos and videos were sent") // the other 2 have their own line
         #expect(text(PhotoText.status(scan(0)), "en") == "There are no photos to send")
         #expect(text(PhotoText.status(scan(0, limited: true)), "en") == "LocalFlow cannot see any photos yet")
+        #expect(text(PhotoText.status(scan(312, .albums(["a"]))), "en") == "All 312 photos and videos in the chosen albums were sent") // not all of the phone
+        #expect(text(PhotoText.status(scan(1400, notSent: 1000, .newest(1000))), "en") == "The newest 1,000 that were not sent yet")
+        #expect(text(PhotoText.status(scan(1400, notSent: 7, .newest(1000))), "en") == "7 not sent yet")
+        #expect(text(PhotoText.status(scan(1400, .newest(1000))), "en") == "All 1,400 photos and videos were sent") // it looked at every one
         #expect(PhotoText.isAllSent(scan(1240)))
         #expect(!PhotoText.isAllSent(scan(0)) && !PhotoText.isAllSent(scan(2, unreadable: 2)) && !PhotoText.isAllSent(scan(5, notSent: 1)))
     }

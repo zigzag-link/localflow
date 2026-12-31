@@ -3,15 +3,17 @@ import LocalFlowCore
 
 /// What the app may say about the photos on this phone. People delete by it, so it never claims more than was looked at.
 enum PhotoText {
-    static func status(_ scan: PhotoLibrary.Scan) -> LocalizedStringResource {
+    static func status(_ scan: PhotoScan) -> LocalizedStringResource {
         let seen = scan.photos - scan.unreadable
-        return if scan.photosNotSent > 0 { "\(scan.photosNotSent) not sent yet" }
+        return if case .newest = scan.choice, scan.isEnough { "The newest \(scan.photosNotSent) that were not sent yet" } // there may be more
+            else if scan.photosNotSent > 0 { "\(scan.photosNotSent) not sent yet" }
             else if seen == 0 { scan.isLimited ? "LocalFlow cannot see any photos yet" : "There are no photos to send" }
+            else if case .albums = scan.choice { "All \(seen) photos and videos in the chosen albums were sent" }
             else if scan.isLimited { "The \(seen) photos LocalFlow can see were sent" }
             else { "All \(seen) photos and videos were sent" }
     }
 
-    static func isAllSent(_ scan: PhotoLibrary.Scan) -> Bool { scan.photosNotSent == 0 && scan.photos > scan.unreadable }
+    static func isAllSent(_ scan: PhotoScan) -> Bool { scan.photosNotSent == 0 && scan.photos > scan.unreadable }
 
     /// "1,702 files · 6.8 GB": a photo can be several files, and the progress counts files.
     static func amount(_ items: [SendItem]) -> String {

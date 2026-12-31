@@ -82,7 +82,7 @@ struct HomeView: View {
         }
         .task(id: phase) {
             guard phase == .active else { return }
-            if !send.progress.isActive { await send.lookAtPhotos(asks: false) } // a look at the whole library would slow a send down
+            if send.progress.phase == .idle { send.lookAgain() }
         }
         .task(id: phase) { if phase == .active { await send.watchTheComputer() } }
     }
@@ -105,6 +105,9 @@ private struct ScreenGallery: View {
         case "code": NavigationStack { CodeEntryView(address: PCAddress(host: "192.168.1.5", port: 53318), scanned: nil) }
         case "hint": AcceptHintView {}
         case "splash": SplashView {}
+        case "pick-albums": AlbumsSheet(albums: ["Favorites", "Videos", "Screenshots", "Family", "رحلة أسوان", "Work"].enumerated().map { .init(id: "\($0)", name: $1, count: [96, 1204, 3310, 412, 87, 1][$0], cover: "1") }, chosen: ["1", "4"]) { _ in }
+        case "pick-albums-none": AlbumsSheet(albums: []) { _ in }
+        case "pick-number": NumberSheet { _ in }
         default:
             MainTabs(page: $page, live: current.count) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
@@ -139,14 +142,17 @@ private struct ScreenGallery: View {
         case "home-first": .notAsked
         case "home-refused": .refused
         case "home-looking": .looking(3200)
-        case "home-done": .known({ var s = scan; s.notSent = []; s.photosNotSent = 0; s.newest = []; return s }())
-        case "home-limited": .known({ var s = scan; s.notSent = []; s.photosNotSent = 0; s.newest = []; s.photos = 48; s.isLimited = true; return s }())
-        default: .known(scan)
+        case "home-choose": .ready(isLimited: false)
+        case "home-next": .known({ var s = scan(.newest(1000)); s.photosNotSent = 1000; return s }())
+        case "home-albums-done": .known({ var s = scan(.albums(["1"])); s.notSent = []; s.photosNotSent = 0; s.newest = []; s.photos = 312; return s }())
+        case "home-done": .known({ var s = scan(); s.notSent = []; s.photosNotSent = 0; s.newest = []; return s }())
+        case "home-limited": .known({ var s = scan(); s.notSent = []; s.photosNotSent = 0; s.newest = []; s.photos = 48; s.isLimited = true; return s }())
+        default: .known(scan())
         }
     }
 
-    private var scan: PhotoLibrary.Scan {
-        var s = PhotoLibrary.Scan()
+    private func scan(_ choice: PhotoChoice = .all) -> PhotoScan {
+        var s = PhotoScan(choice)
         s.photos = 12_480; s.photosNotSent = 1240
         s.all = [SendItem(batch: UUID(), name: "a", size: 96_400_000_000)]; s.notSent = [SendItem(batch: UUID(), name: "a", size: 6_800_000_000)]
         s.newest = Self.samples
