@@ -30,7 +30,12 @@ jobs:
         with:
           fetch-depth: 0 # the contract tests also run against the v1.5.1 tag
       - run: swift --version
-      - run: swift test --package-path ios/LocalFlowCore
+      - name: Test against the PC code of this branch
+        run: swift test --package-path ios/LocalFlowCore
+      - name: Test against the published PC version 1.5.1
+        run: |
+          git worktree add "$RUNNER_TEMP/pc151" v1.5.1
+          LF_ENGINE_DIR="$RUNNER_TEMP/pc151/src" swift test --package-path ios/LocalFlowCore --filter Contract
 
   app:
     strategy:

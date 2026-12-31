@@ -28,3 +28,25 @@ public enum PCError: Error, Equatable, Sendable {
     /// Something answered, but it is not LocalFlow.
     case notLocalFlow
 }
+
+public struct OfferFile: Codable, Sendable, Equatable {
+    public let name: String
+    public let size: Int64
+    public init(name: String, size: Int64) { self.name = name; self.size = size }
+}
+
+public enum OfferState: String, Codable, Sendable { case pending, accepted, denied, expired, canceled }
+
+public struct Offer: Sendable, Equatable {
+    public let id: String
+    public let state: OfferState
+    public init(id: String, state: OfferState) { self.id = id; self.state = state }
+}
+
+/// What the PC holds of a file that did not arrive whole. `done` is only sent by versions newer than 1.5.1.
+public struct UploadStatus: Codable, Sendable, Equatable {
+    public let received: Int64
+    public let canceled: Bool
+    public let done: Bool?
+    public init(received: Int64, canceled: Bool, done: Bool? = nil) { self.received = received; self.canceled = canceled; self.done = done }
+}

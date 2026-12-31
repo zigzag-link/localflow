@@ -43,6 +43,47 @@ public struct PCClient: PCLink {
         return try decode(Answer.self, await call("GET", "/api/me")).name
     }
 
+    // MARK: - sending
+
+    public func offer(_ files: [OfferFile]) async throws -> Offer {
+        struct Answer: Decodable { let offerId: String; let status: OfferState }
+        let a = try decode(Answer.self, await call("POST", "/api/offer", body: ["files": files]))
+        return Offer(id: a.offerId, state: a.status)
+    }
+
+    public func offerState(id: String) async throws -> OfferState {
+        struct Answer: Decodable { let status: OfferState }
+        return try decode(Answer.self, await call("GET", "/api/offer/status", query: ["id": id])).status
+    }
+
+    public func cancelOffer(id: String) async throws -> [Int] {
+        struct Answer: Decodable { let saved: [String?] } // as the phone sent them, in the query
+        return try decode(Answer.self, await call("POST", "/api/offer/cancel", body: ["id": id])).saved.compactMap { $0.flatMap(Int.init) }
+    }
+
+    public func uploadStatus(offer: String, name: String) async throws -> UploadStatus {
+        try decode(UploadStatus.self, await call("GET", "/api/upload/status", query: ["offer": offer, "name": name]))
+    }
+
+    public func upload(offer: String, name: String, row: Int, offset: Int64, bodyFile: URL, progress: (@Sendable (Int64) -> Void)?) async throws -> String {
+        struct Answer: Decodable { let saved: String?; let canceled: Bool?; let received: Int64? }
+        let request = uploadRequest(offer: offer, name: name, row: row, offset: offset)
+        let (data, response) = try await reach { try await transport.send(request, bodyFile: bodyFile, progress: progress) }
+        let answer = try? JSONDecoder().decode(Answer.self, from: data)
+        switch response.statusCode {
+        case 200: return answer?.saved ?? name
+        case 400: throw PCError.mismatch(canceled: answer?.canceled ?? false)
+        case 403: throw PCError.offerNotAccepted
+        case 409: throw PCError.offsetMismatch(received: answer?.received ?? 0)
+        case let status: throw Self.commonError(status)
+        }
+    }
+
+    /// Also used as it is by the background session, which takes a request and a file.
+    public func uploadRequest(offer: String, name: String, row: Int, offset: Int64) -> URLRequest {
+        request("POST", "/api/upload", query: ["offer": offer, "name": name, "n": String(row), "offset": String(offset)])
+    }
+
     // MARK: - requests
 
     func request(_ method: String, _ path: String, query: [String: String] = [:]) -> URLRequest {
@@ -59,7 +100,7 @@ public struct PCClient: PCLink {
         return request
     }
 
-    private func call(_ method: String, _ path: String, query: [String: String] = [:], body: [String: String]? = nil, errors: [Int: PCError] = [:]) async throws -> Data {
+    private func call(_ method: String, _ path: String, query: [String: String] = [:], body: (any Encodable)? = nil, errors: [Int: PCError] = [:]) async throws -> Data {
         var request = request(method, path, query: query)
         request.timeoutInterval = 8
         if let body { request.httpBody = try JSONEncoder().encode(body) }
