@@ -113,7 +113,7 @@ private struct ScreenGallery: View {
     init(screen: String) {
         isScrolled = screen.hasSuffix("-scrolled")
         self.screen = screen.replacing("-scrolled", with: "")
-        _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen.hasPrefix("tab-plans") ? .plans : screen == "settings" ? .settings : .home)
+        _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen.hasPrefix("tab-plans") ? .plans : screen.hasPrefix("settings") ? .settings : .home)
     }
 
     var body: some View {
