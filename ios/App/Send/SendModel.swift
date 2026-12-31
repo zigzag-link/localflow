@@ -2,18 +2,19 @@ import LocalFlowCore
 import PhotosUI
 import SwiftUI
 
-/// The last send that ended, for the empty Send screen.
-struct LastSent: Codable, Equatable { var count: Int; var date: Date }
-
 @MainActor @Observable final class SendModel {
     private(set) var progress = SendProgress()
     private(set) var failed: [SendItem] = []
-    private(set) var current: [SendItem] = []
-    private(set) var lastSent: LastSent?
+    private(set) var current: [Upload] = []
+    private(set) var history: SendHistory
+    private(set) var speed: Double?
+    private(set) var secondsLeft: Double?
     /// Photos that were not ready when the app was closed.
     private(set) var toReselect: [String] = []
     private(set) var photos = PhotoCounts.notAsked
     private(set) var isOnline: Bool?
+    private var rate = SendRate()
+    private let pcName: String
     private let client: PCClient
     private let engine: SendEngine?
     /// What this computer already has.
@@ -25,6 +26,7 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
 
     init(pairing: Pairing, token: String, signedOut: @escaping () -> Void) {
         self.signedOut = signedOut
+        pcName = pairing.pcName
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpMaximumConnectionsPerHost = 6 // 4 uploads and the short requests
         configuration.waitsForConnectivity = false
@@ -33,7 +35,7 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         record = SentRecord(file: folder.appending(path: "sent-\(pairing.pcID).txt"))
         engine = try? SendEngine(link: client, folder: folder, library: PhotoLibrary(), record: record, freeSpace: Self.freeSpace)
-        lastSent = UserDefaults.standard.data(forKey: "lastSent").flatMap { try? JSONDecoder().decode(LastSent.self, from: $0) }
+        history = SendHistory(file: folder.appending(path: "history.json"))
         guard let engine else { return }
         watching = Task { [weak self] in
             await self?.take(engine.snapshot())
@@ -46,23 +48,32 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
         }
     }
 
-    var isActive: Bool {
-        switch progress.phase {
-        case .preparing, .waitingForApproval, .sending, .reconnecting: true
-        default: false
-        }
-    }
-
     func send(_ items: [SendItem]) {
         guard !items.isEmpty, let engine else { return }
+        begin()
         Task { await engine.start(items, source: nil) }
     }
 
+    /// Names the send that starts now. The name outlives the app, so that a send tried again after a relaunch
+    /// stays one line in the history.
+    private func begin() {
+        if progress.phase == .idle { UserDefaults.standard.set(UUID().uuidString, forKey: "sendID") }
+    }
+
+    private func remember(_ p: SendProgress, _ outcome: PastSend.Outcome) {
+        let id = UserDefaults.standard.string(forKey: "sendID").flatMap(UUID.init) ?? UUID()
+        history.put(PastSend(id: id, date: Date(), pcName: pcName, sent: p.sent, failed: p.failed, bytes: p.bytesSent, outcome: outcome))
+    }
+
+    func clearHistory() { history.clear() }
+
     /// The picker only names the photos when the library may be read; else it hands them over itself.
+    /// It also has to do that for the most compatible format, which only the picker can make.
     func pickedPhotos(_ results: [PHPickerResult]) {
         guard !results.isEmpty, let engine else { return }
+        begin()
         let names = results.compactMap(\.assetIdentifier)
-        if PhotoLibrary.hasAccess(), names.count == results.count {
+        if PhotoLibrary.hasAccess(), !UserDefaults.standard.bool(forKey: Self.mostCompatibleKey), names.count == results.count {
             Task {
                 let scan = await PhotoLibrary.scan(ids: names, record: record) { _ in }
                 if scan.photos == results.count { return await engine.start(scan.all, source: nil) }
@@ -103,7 +114,19 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
     }
 
     /// Back to the start after a send.
-    func close() { Task { await engine?.clear(); await lookAtPhotos(asks: false) } }
+    func close() {
+        if progress.phase != .finished, progress.total > 0 { remember(progress, .done) } // stopped, with nothing left to send
+        Task { await engine?.clear(); await lookAtPhotos(asks: false) }
+    }
+
+    /// Gives up the rest of a stopped send. What did not arrive counts as not sent, and can be sent another time.
+    func cancelSend() {
+        Task {
+            guard let end = await engine?.cancelRest() else { return }
+            if end.total > 0 { remember(end, .canceled) }
+            await lookAtPhotos(asks: false)
+        }
+    }
 
     private func take(_ progress: SendProgress) async {
         guard let engine else { return }
@@ -112,15 +135,35 @@ struct LastSent: Codable, Equatable { var count: Int; var date: Date }
         current = rows.uploading
         toReselect = progress.needsReselect == 0 ? [] : await engine.items().filter { $0.state == .needsReselect }.compactMap(\.assetID)
         if progress.phase == .finished, self.progress.phase != .finished, progress.sent > 0, self.progress.phase != .idle {
-            lastSent = LastSent(count: progress.sent, date: Date())
-            UserDefaults.standard.set(try? JSONEncoder().encode(lastSent), forKey: "lastSent")
+            remember(progress, .done)
         }
+        if progress.phase == .sending { rate.add(progress.bytesSent) } else { rate.reset() }
+        speed = rate.bytesPerSecond
+        secondsLeft = progress.bytesTotal.flatMap { rate.secondsLeft(of: $0) }
         self.progress = progress
-        UIApplication.shared.isIdleTimerDisabled = isActive
+        UIApplication.shared.isIdleTimerDisabled = progress.isActive
     }
 
     private nonisolated static func freeSpace() -> Int64 {
         let values = try? SharedPaths.container.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage ?? .max
+    }
+}
+
+extension SendProgress {
+    var isActive: Bool {
+        switch phase {
+        case .preparing, .waitingForApproval, .sending, .reconnecting: true
+        default: false
+        }
+    }
+
+    /// Something did not arrive yet and could still be sent.
+    var hasRest: Bool { sent + failed + needsReselect < total }
+
+    /// From 0 to 1: by size once every size is known, else by the number of files.
+    var fraction: Double {
+        if let bytesTotal, bytesTotal > 0 { return Double(min(bytesSent, bytesTotal)) / Double(bytesTotal) }
+        return Double(sent) / Double(max(total, 1))
     }
 }

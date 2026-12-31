@@ -4,35 +4,24 @@ import SwiftUI
 struct SendScreen: View {
     let model: SendModel
     let pcName: String
+    let showTransfers: () -> Void
     @State private var isPicking = false
     @State private var preselected: [String] = []
     @AppStorage(SendModel.mostCompatibleKey) private var isMostCompatible = false
     @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, lastSent: model.lastSent, pcName: pcName,
+        HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
+                    speed: model.speed, secondsLeft: model.secondsLeft,
                     actions: .init(send: model.send, choose: { preselected = []; isPicking = true }, chooseAgain: { preselected = model.toReselect; isPicking = true },
                                    allowPhotos: { Task { await model.lookAtPhotos(asks: true) } }, openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
-                                   stop: model.stop, resume: model.resume, retry: model.retry, close: model.close))
+                                   stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers))
             .sheet(isPresented: $isPicking) {
                 PhotoPicker(preselected: preselected, isMostCompatible: isMostCompatible) { results in
                     isPicking = false
                     model.pickedPhotos(results)
                 }
                 .ignoresSafeArea()
-            }
-            .sensoryFeedback(trigger: model.progress.phase) { _, new in
-                switch new {
-                case .finished: .success
-                case .stopped(.declined), .stopped(.noAnswer), .stopped(.noSpace), .stopped(.unreachable): .warning
-                default: nil
-                }
-            }
-            .task(id: phase) {
-                guard phase == .active else { return }
-                await model.lookAtPhotos(asks: false)
-                await model.watchTheComputer()
             }
     }
 }
@@ -51,6 +40,8 @@ struct HomeContent: View {
         var resume: () -> Void = {}
         var retry: () -> Void = {}
         var close: () -> Void = {}
+        var cancel: () -> Void = {}
+        var showTransfers: () -> Void = {}
     }
 
     let progress: SendProgress
@@ -58,66 +49,102 @@ struct HomeContent: View {
     /// nil until the computer was asked for the first time.
     var isOnline: Bool?
     var failed: [SendItem] = []
-    var current: [SendItem] = []
-    var lastSent: LastSent?
+    var current: [Upload] = []
+    var history: [PastSend] = []
     let pcName: String
+    var speed: Double?
+    var secondsLeft: Double?
     var actions = Actions()
+    @State var asksToSendAll = false
 
     var body: some View {
-        List {
-            Section { ComputerCard(name: pcName, isOnline: isOnline, lastSent: lastSent, progress: progress, stop: isActive ? actions.stop : nil) }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            if progress.phase == .idle { choices } else { sending }
-        }
-        .navigationTitle(Text(verbatim: "LocalFlow"))
-        .safeAreaInset(edge: .bottom) {
-            if let button = mainButton {
-                PrimaryButton(button.title, action: button.action).padding().background(.bar)
+        Page {
+            hero
+            if progress.phase == .idle {
+                if isOnline == false { Note("Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi.", .warning) }
+                choices
+            } else { sending }
+            Card("Recent transfers", action: history.isEmpty ? nil : CardAction("View all", run: actions.showTransfers)) {
+                if history.isEmpty { EmptyRow("Nothing has been transferred yet.") } else { Rows(items: Array(history.prefix(3))) { PastSendRow(send: $0) } }
             }
         }
+        .navigationTitle(Text(verbatim: "LocalFlow"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .principal) { BrandName() } }
     }
 
-    private var isActive: Bool {
-        switch progress.phase {
-        case .preparing, .waitingForApproval, .sending, .reconnecting: true
-        default: false
+    // MARK: - the computer, and the one main action
+
+    private var hero: some View {
+        Hero {
+            Label { Text(heroChip) } icon: { Image(systemName: progress.phase == .idle && isOnline == false ? "wifi.exclamationmark" : "wifi") }
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.white.opacity(0.16), in: .capsule)
+            Text(verbatim: pcName.unbroken).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            if progress.phase == .idle {
+                Text("Your files. Your devices. No internet.").font(.subheadline).foregroundStyle(.white.opacity(0.85))
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(SendText.headline(progress)).font(.headline).monospacedDigit().contentTransition(.numericText())
+                    ProgressLine(value: progress.fraction, isOnHero: true)
+                    if let amount = SendText.amount(progress, speed: speed, secondsLeft: secondsLeft) { Text(verbatim: amount).font(.subheadline).monospacedDigit().foregroundStyle(.white.opacity(0.85)) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            VStack(spacing: 4) {
+                mainButton
+                if case .stopped = progress.phase, progress.hasRest || progress.needsReselect > 0 {
+                    Button(action: actions.cancel) { Text("Cancel this send").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 6)
         }
     }
 
-    private var mainButton: (title: LocalizedStringKey, action: () -> Void)? {
+    private var heroChip: LocalizedStringResource {
+        guard progress.phase == .idle else { return SendText.chip(progress) }
+        return switch isOnline {
+        case nil: "Looking for the computer…"
+        case true?: "Connected"
+        case false?: "Not reachable"
+        }
+    }
+
+    @ViewBuilder private var mainButton: some View {
         switch progress.phase {
         case .idle:
             switch photos {
-            case .known(let scan) where !scan.notSent.isEmpty: ("Send \(scan.photosNotSent) photos and videos", { actions.send(scan.notSent) })
-            case .known, .refused: ("Choose photos", actions.choose)
-            case .notAsked: ("Send my photos", actions.allowPhotos)
-            case .looking: nil
+            case .known(let scan) where scan.photosNotSent > 0: HeroButton("Send \(scan.photosNotSent) photos and videos", systemImage: "paperplane") { actions.send(scan.notSent) }
+            case .known, .refused: HeroButton("Choose photos", systemImage: "photo.on.rectangle", action: actions.choose)
+            case .notAsked: HeroButton("Send my photos", systemImage: "paperplane", action: actions.allowPhotos)
+            case .looking: EmptyView()
             }
-        case .stopped(let reason) where hasRest: (SendText.goOn(reason), actions.resume)
-        case .stopped, .finished: ("Done", actions.close)
-        default: nil
+        case .stopped(let reason) where progress.hasRest: HeroButton(SendText.goOn(reason), systemImage: "arrow.clockwise", action: actions.resume)
+        case .stopped where progress.needsReselect > 0: HeroButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain)
+        case .stopped, .finished: HeroButton("Done", systemImage: "checkmark", action: actions.close)
+        case .preparing, .waitingForApproval, .sending, .reconnecting: HeroButton("Stop", systemImage: "stop.fill", action: actions.stop)
+        case .signedOut: EmptyView()
         }
     }
-
-    private var hasRest: Bool { progress.sent + progress.failed + progress.needsReselect < progress.total }
 
     // MARK: - nothing is being sent
 
     @ViewBuilder private var choices: some View {
         switch photos {
         case .notAsked:
-            Section {
-                Text("Send every photo and video on this iPhone at once. LocalFlow reads them from your library, so it asks for access first.")
-                Button("Choose photos", systemImage: "photo.on.rectangle", action: actions.choose)
+            Card("Photos and videos") {
+                Text("Send every photo and video on this iPhone at once. LocalFlow reads them from your library, so it asks for access first.").foregroundStyle(Color(.muted))
+                SecondaryButton("Choose photos", systemImage: "photo.on.rectangle", action: actions.choose)
             }
         case .refused:
-            Section {
-                Text("To send all photos at once, LocalFlow needs access to your photos.")
-                Button("Open Settings", systemImage: "gearshape", action: actions.openSettings)
+            Card("Photos and videos") {
+                Text("To send all photos at once, LocalFlow needs access to your photos.").foregroundStyle(Color(.muted))
+                SecondaryButton("Open Settings", systemImage: "gearshape", action: actions.openSettings)
             }
         case .looking(let n):
-            Section {
+            Card("Photos and videos") {
                 HStack(spacing: 12) {
                     ProgressView()
                     Text("Looking through your photos… \(n)").monospacedDigit()
@@ -125,135 +152,53 @@ struct HomeContent: View {
                 .accessibilityElement(children: .combine)
             }
         case .known(let scan):
-            Section {
-                if scan.notSent.isEmpty {
-                    Label("Everything on this iPhone was sent", systemImage: "checkmark.circle")
-                } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Not sent yet").foregroundStyle(.secondary)
-                        Text(scan.photosNotSent, format: .number).font(.largeTitle.bold()).monospacedDigit()
-                        if let size = Self.size(scan.notSent) { Text(size, format: .byteCount(style: .file)).foregroundStyle(.secondary) }
+            Card("Photos and videos") {
+                if !scan.newest.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(scan.newest, id: \.self) { id in Color.clear.aspectRatio(1, contentMode: .fit).overlay { PhotoThumb(assetID: id) } }
                     }
-                    .accessibilityElement(children: .combine)
                 }
-            } header: {
-                Text("Photos and videos").textCase(nil)
-            } footer: {
-                Text("Live Photos go with their video, and edited photos with the original. Nothing is deleted from this iPhone.")
-            }
-            Section {
-                Button("Choose photos", systemImage: "photo.on.rectangle", action: actions.choose)
-                Button { actions.send(scan.all) } label: {
-                    LabeledContent {
-                        Text(scan.photos, format: .number).monospacedDigit()
-                    } label: { Label("Send all again", systemImage: "arrow.triangle.2.circlepath") }
+                Beside {
+                    if PhotoText.isAllSent(scan) { Avatar(systemImage: "checkmark", kind: .good) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(PhotoText.status(scan)).font(.title3.bold()).foregroundStyle(Color(.ink))
+                        if !scan.notSent.isEmpty { Text(verbatim: PhotoText.amount(scan.notSent)).font(.subheadline).foregroundStyle(Color(.muted)) }
+                    }
                 }
-                .disabled(scan.all.isEmpty)
+                .accessibilityElement(children: .combine)
+                if scan.isLimited {
+                    Note("LocalFlow can only see the photos you allowed. To send all of them, allow full access in Settings.", .warning)
+                    SecondaryButton("Open Settings", systemImage: "gearshape", action: actions.openSettings)
+                }
+                if scan.unreadable > 0 { Note("\(scan.unreadable) photos could not be read and were not sent.", .warning) }
+                if scan.photosNotSent > 0 { SecondaryButton("Choose photos", systemImage: "photo.on.rectangle", action: actions.choose) }
+                if !scan.all.isEmpty, scan.photosNotSent < scan.photos - scan.unreadable {
+                    SecondaryButton("Send all again", systemImage: "arrow.triangle.2.circlepath") { asksToSendAll = true }
+                        .confirmationDialog("Files already on the computer will be there twice.", isPresented: $asksToSendAll, titleVisibility: .visible) {
+                            Button("Send \(scan.photos - scan.unreadable) photos and videos") { actions.send(scan.all) }
+                        } message: { Text(verbatim: PhotoText.amount(scan.all)) }
+                }
+                Text("Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone.").font(.footnote).foregroundStyle(Color(.muted))
             }
         }
-    }
-
-    /// Only when every size is known: half a sum would mislead.
-    static func size(_ items: [SendItem]) -> Int64? {
-        var sum: Int64 = 0
-        for item in items { guard let size = item.size else { return nil }; sum += size }
-        return items.isEmpty ? nil : sum
     }
 
     // MARK: - a send
 
     @ViewBuilder private var sending: some View {
-        if let detail = SendText.detail(progress, pc: pcName) {
-            Section { Text(detail).fixedSize(horizontal: false, vertical: true) }
-        }
-        if progress.needsReselect > 0 {
-            Section {
-                Text("\(progress.needsReselect) photos were not ready when LocalFlow closed.")
-                Button("Choose them again", action: actions.chooseAgain)
-            }
-        }
+        if let detail = SendText.detail(progress, pc: pcName.unbroken) { Note(detail, isTrouble ? .warning : .info) }
+        if progress.needsReselect > 0 { Note("\(progress.needsReselect) photos were not ready when LocalFlow closed.", .warning) }
+        if progress.needsReselect > 0, progress.hasRest { SecondaryButton("Choose them again", systemImage: "photo.on.rectangle", action: actions.chooseAgain) }
         if !failed.isEmpty {
-            Section {
-                ForEach(failed) { item in
-                    VStack(alignment: .leading) {
-                        Text(verbatim: item.name ?? "–").lineLimit(1).truncationMode(.middle)
-                        Text("Could not be opened or sent").font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                Button("Try again", action: actions.retry)
-            } header: {
-                Text("Not sent (\(progress.failed))").textCase(nil)
+            Card("Not sent (\(progress.failed))") {
+                Rows(items: Array(failed.prefix(3))) { FailedRow(item: $0) }
+                SecondaryButton("Try again", systemImage: "arrow.clockwise", action: actions.retry)
             }
         }
         if !current.isEmpty {
-            Section {
-                ForEach(current) { item in
-                    HStack {
-                        Text(verbatim: item.name ?? "–").lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        if let size = item.size { Text(size, format: .byteCount(style: .file)).foregroundStyle(.secondary).monospacedDigit() }
-                    }
-                }
-            } header: {
-                Text("Now").textCase(nil)
-            }
+            Card("In progress") { Rows(items: current) { UploadRow(upload: $0) } }
         }
     }
-}
 
-/// The computer at the other end, and during a send how far it is.
-private struct ComputerCard: View {
-    let name: String
-    let isOnline: Bool?
-    let lastSent: LastSent?
-    let progress: SendProgress
-    let stop: (() -> Void)?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Label { Text(verbatim: name).lineLimit(2) } icon: { Image(systemName: "laptopcomputer") }.font(.headline)
-                Spacer(minLength: 12)
-                if let isOnline { Label(isOnline ? "Connected" : "Not reachable", systemImage: isOnline ? "checkmark.circle.fill" : "wifi.exclamationmark").font(.subheadline) }
-            }
-            if progress.phase == .idle {
-                if let lastSent {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Last sent").font(.subheadline).opacity(0.8)
-                        HStack(spacing: 6) {
-                            Text("\(lastSent.count) files")
-                            Text(lastSent.date, format: .relative(presentation: .named)).opacity(0.8)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                } else {
-                    Text("Ready to receive your photos").font(.title3.bold())
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(SendText.headline(progress)).font(.title.bold()).monospacedDigit().contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
-                    if let total = progress.bytesTotal, total > 0 {
-                        ProgressView(value: Double(min(progress.bytesSent, total)), total: Double(total)).tint(.white)
-                    } else {
-                        ProgressView(value: Double(progress.sent), total: Double(max(progress.total, 1))).tint(.white)
-                    }
-                    if let bytes = SendText.bytes(progress) { Text(verbatim: bytes).font(.subheadline).monospacedDigit() }
-                }
-                .accessibilityElement(children: .combine)
-                if let stop {
-                    Button("Stop", systemImage: "stop.fill", action: stop).buttonStyle(.bordered).tint(.white)
-                }
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            ZStack(alignment: .topLeading) {
-                Color(red: 0.4, green: 0.125, blue: 0.196)
-                Arrows().stroke(.white.opacity(0.06), style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round)).frame(width: 190, height: 190).offset(x: -30, y: -20)
-            }
-        }
-        .clipShape(.rect(cornerRadius: 24))
-    }
+    private var isTrouble: Bool { if case .stopped = progress.phase { true } else { progress.isPhoneFull } }
 }

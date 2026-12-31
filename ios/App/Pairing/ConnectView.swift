@@ -15,25 +15,26 @@ struct ConnectView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                Section {
-                    Text("On your Windows PC, open LocalFlow. Both must be on the same Wi-Fi.")
+            Page {
+                Hero {
+                    Image(systemName: "laptopcomputer.and.iphone").font(.largeTitle).accessibilityHidden(true)
+                    Text("Connect to your computer").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text("On your Windows PC, open LocalFlow. Both must be on the same Wi-Fi.").foregroundStyle(.white.opacity(0.85))
+                    HeroButton("Scan the QR code", systemImage: "qrcode.viewfinder") { isScanning = true }.padding(.top, 6)
                 }
-                Section {
-                    NavigationLink("Enter the address", value: Step.address)
+                .fixedSize(horizontal: false, vertical: true)
+                Card("No QR code?") {
+                    Text("LocalFlow on the computer shows an address under it.").font(.subheadline).foregroundStyle(Color(.muted))
+                    SecondaryButton("Enter the address", systemImage: "keyboard") { path.append(.address) }
                 }
-                Section {
-                    ShareLink("Get LocalFlow for Windows", item: Self.pcApp)
-                } footer: {
-                    Text("Open this link on your PC.")
+                Card("LocalFlow is not on the computer yet?") {
+                    Text("Open this link on your PC.").font(.subheadline).foregroundStyle(Color(.muted))
+                    ShareLink(item: Self.pcApp) { Label("Get LocalFlow for Windows", systemImage: "square.and.arrow.up") }.font(.headline).frame(minHeight: 44)
                 }
             }
-            .navigationTitle("Connect to your computer")
-            .safeAreaInset(edge: .bottom) {
-                PrimaryButton("Scan the QR code", systemImage: "qrcode.viewfinder") { isScanning = true }
-                    .padding()
-                    .background(.bar)
-            }
+            .navigationTitle("Connect")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { BrandName() } }
             .navigationDestination(for: Step.self) { step in
                 switch step {
                 case .address: AddressView { path.append(.code($0, scanned: nil)) }
@@ -73,6 +74,7 @@ private struct AddressView: View {
                 }
             }
         }
+        .onBrandGround()
         .navigationTitle("Enter the address")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Next", action: next).disabled(text.isEmpty) }
@@ -81,30 +83,5 @@ private struct AddressView: View {
 
     private func next() {
         if let address = PCAddress(typed: text) { done(address) } else { isWrong = true }
-    }
-}
-
-struct PrimaryButton: View {
-    private let title: LocalizedStringKey
-    private let systemImage: String?
-    private let action: () -> Void
-
-    init(_ title: LocalizedStringKey, systemImage: String? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.systemImage = systemImage
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            Group {
-                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
-            }
-            .font(.headline)
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .tint(Color(.buttonFill))
     }
 }

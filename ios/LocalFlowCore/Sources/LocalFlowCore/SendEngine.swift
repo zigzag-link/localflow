@@ -23,6 +23,8 @@ public struct SendProgress: Sendable, Equatable {
     public var total = 0, prepared = 0, sent = 0, failed = 0, needsReselect = 0
     /// Not on the phone, or slow to load; they come last.
     public var late = 0
+    /// Taken out on the PC; they do not count in `total`.
+    public var canceled = 0
     /// The phone is too full to go on.
     public var isPhoneFull = false
     public var bytesSent: Int64 = 0
@@ -30,6 +32,14 @@ public struct SendProgress: Sendable, Equatable {
     public var bytesTotal: Int64?
 
     public init() {}
+}
+
+/// A file on its way, with the bytes that have left the phone.
+public struct Upload: Sendable, Equatable, Identifiable {
+    public var item: SendItem
+    public var sent: Int64
+    public var id: UUID { item.id }
+    public init(item: SendItem, sent: Int64) { self.item = item; self.sent = sent }
 }
 
 /// Sends files to the PC: prepares, offers and uploads at the same time, picks up after a lost connection,
@@ -180,9 +190,18 @@ public actor SendEngine {
         }
         for task in uploading.values { task.cancel() }
         uploading = [:]
+        bytes = [:]
         reconnecting = []
         publish()
         try? ledger.save()
+    }
+
+    /// Gives up what has not arrived. What did arrive stays on the PC and in the record. Returns how far it was.
+    @discardableResult public func cancelRest() async -> SendProgress {
+        await stop()
+        let end = snapshot()
+        clear()
+        return end
     }
 
     /// Forgets a send that has ended. Prepared copies nobody will send go with it.
@@ -198,7 +217,9 @@ public actor SendEngine {
     public func items() -> [SendItem] { ledger.items }
 
     /// The few rows a screen shows.
-    public func rows() -> (uploading: [SendItem], failed: [SendItem]) { (ledger.all(.uploading, limit: 8), ledger.all(.failed, limit: 200)) }
+    public func rows() -> (uploading: [Upload], failed: [SendItem]) {
+        (ledger.all(.uploading, limit: 8).map { Upload(item: $0, sent: min(bytes[$0.id] ?? 0, $0.size ?? .max)) }, ledger.all(.failed, limit: 200))
+    }
     public func save() { try? ledger.save() }
 
     // MARK: - the pump: whatever can be done now is started, and every end comes back here
@@ -530,6 +551,7 @@ public actor SendEngine {
         p.total = ledger.items.count - ledger.count(.canceled)
         p.prepared = p.sent + ledger.count(.onDisk)
         p.late = ledger.count(.late)
+        p.canceled = ledger.count(.canceled)
         p.isPhoneFull = isHeld && ledger.count(.onDisk) == 0
         p.bytesSent = ledger.bytesSent + bytes.values.reduce(0, +)
         p.bytesTotal = ledger.unmeasured == 0 ? ledger.bytesTotal : nil

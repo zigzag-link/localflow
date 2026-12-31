@@ -25,24 +25,45 @@ struct PhotoLibrary: ItemSource {
         var all: [SendItem] = []
         var notSent: [SendItem] = []
         var photos = 0, photosNotSent = 0
+        /// Photos without any file that could be sent. They are never counted as sent.
+        var unreadable = 0
+        /// The person allowed only some photos: the rest cannot even be counted.
+        var isLimited = false
+        /// The first photos that were not sent yet, to show.
+        var newest: [String] = []
+    }
+
+    /// Every frame of a burst counts: Photos shows one of them and hides the others from a plain fetch.
+    /// Hidden photos stay out unless they are asked for by name, and the app says so.
+    private static func options(named: Bool) -> PHFetchOptions {
+        let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
+        options.includeHiddenAssets = named
+        return options
     }
 
     /// Lists every file, newest photo first. `ids` limits it to the chosen photos.
     @concurrent static func scan(ids: [String]? = nil, record: SentRecord, progress: @escaping @Sendable (Int) -> Void) async -> Scan {
-        let options = PHFetchOptions()
+        let options = options(named: ids != nil)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let assets = ids.map { PHAsset.fetchAssets(withLocalIdentifiers: $0, options: options) } ?? PHAsset.fetchAssets(with: options)
         let batch = UUID()
         var scan = Scan()
         scan.photos = assets.count
+        scan.isLimited = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited
         for i in 0..<assets.count {
             if Task.isCancelled { break }
             autoreleasepool {
-                let files = items(of: assets.object(at: i), batch: batch)
+                let asset = assets.object(at: i)
+                let files = items(of: asset, batch: batch)
+                if files.isEmpty { scan.unreadable += 1 }
                 scan.all += files
                 let new = files.filter { !record.contains($0.key!) }
                 scan.notSent += new
-                if !new.isEmpty { scan.photosNotSent += 1 }
+                if !new.isEmpty {
+                    scan.photosNotSent += 1
+                    if scan.newest.count < 5 { scan.newest.append(asset.localIdentifier) }
+                }
             }
             if i % 200 == 0 { progress(i) }
         }
@@ -86,7 +107,7 @@ struct PhotoLibrary: ItemSource {
     enum Failure: Error { case gone }
 
     func prepare(_ item: SendItem, into folder: URL, mayDownload: Bool) async throws -> PreparedFile {
-        guard let id = item.assetID, let part = item.part, let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
+        guard let id = item.assetID, let part = item.part, let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: Self.options(named: true)).firstObject,
               let resource = Self.numbered(PHAssetResource.assetResources(for: asset)).first(where: { $0.0 == part })?.1 else { throw Failure.gone }
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = mayDownload

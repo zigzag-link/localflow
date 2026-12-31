@@ -333,6 +333,38 @@ actor FakePC: PCLink {
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path) == [])
     }
 
+    @Test func givingUpTheRestLeavesRoomForAnotherSend() async throws {
+        let pc = FakePC()
+        await pc.set { _, row, _ in if row >= 6 { try await Task.sleep(for: .seconds(30)) } }
+        let record = SentRecord(file: files.folder.appending(path: "sent.txt"))
+        let (items, source) = try library(12)
+        let e = try engine(pc, library: source, record: record)
+        await e.start(items, source: nil)
+        _ = try await until(e) { $0.sent == 6 }
+        #expect(await e.rows().uploading.isEmpty == false)
+        let end = await e.cancelRest()
+        #expect(end.sent == 6 && end.total == 12 && end.bytesSent == 600)
+        #expect(await e.snapshot() == SendProgress.empty)
+        #expect(await pc.canceled == ["o0"]) // the PC does not wait for the rest
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "engine/prepared").path) == [])
+        #expect(record.count == 6) // what arrived is not "not sent yet"
+        await pc.set()
+        await e.start(items.filter { !record.contains($0.key!) }, source: nil)
+        #expect(try await until(e) { $0.phase == .finished }.sent == 6)
+        #expect(record.count == 12)
+    }
+
+    @Test func givingUpWorksWhenThePCIsGone() async throws {
+        let pc = FakePC()
+        await pc.set { _, _, _ in throw PCError.unreachable }
+        let e = try engine(pc)
+        let (ids, source) = try source(6)
+        await e.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        _ = try await until(e) { $0.phase == .stopped(.unreachable) }
+        await e.cancelRest()
+        #expect(await e.snapshot() == SendProgress.empty)
+    }
+
     @Test func choosingTheSameTwiceSendsItOnce() async throws {
         let pc = FakePC()
         await pc.set { _, _, _ in try await Task.sleep(for: .milliseconds(30)) }

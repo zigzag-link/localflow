@@ -1,4 +1,5 @@
 import LocalFlowCore
+import Photos
 import SwiftUI
 
 struct RootView: View {
@@ -35,19 +36,53 @@ struct RootView: View {
     }
 }
 
+enum AppPage { case home, transfers, settings }
+
+/// The pages of the Windows app's sidebar that exist on the phone so far.
+struct MainTabs<Home: View, Transfers: View, Settings: View>: View {
+    @Binding var page: AppPage
+    @ViewBuilder let home: Home
+    @ViewBuilder let transfers: Transfers
+    @ViewBuilder let settings: Settings
+
+    var body: some View {
+        TabView(selection: $page) {
+            Tab("Home", systemImage: "house", value: AppPage.home) { NavigationStack { home } }
+            Tab("Transfers", systemImage: "arrow.up.arrow.down", value: AppPage.transfers) { NavigationStack { transfers } }
+            Tab("Settings", systemImage: "gearshape", value: AppPage.settings) { NavigationStack { settings } }
+        }
+    }
+}
+
 struct HomeView: View {
     let pairing: Pairing
     let send: SendModel
-    @State private var showsSettings = false
+    @State private var page = AppPage.home
+    @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        NavigationStack {
-            SendScreen(model: send, pcName: pairing.pcName)
-                .toolbar { Button("Settings", systemImage: "gearshape") { showsSettings = true } }
+        MainTabs(page: $page) {
+            SendScreen(model: send, pcName: pairing.pcName) { page = .transfers }
+        } transfers: {
+            TransfersContent(progress: send.progress, current: send.current, failed: send.failed, history: send.history.sends, pcName: pairing.pcName, speed: send.speed, secondsLeft: send.secondsLeft,
+                             stop: send.stop, retry: send.retry, clearHistory: send.clearHistory)
+        } settings: {
+            SettingsContent(pcName: pairing.pcName, phoneName: pairing.phoneName, isOnline: send.isOnline, disconnect: app.disconnect)
         }
-        .sheet(isPresented: $showsSettings) { SettingsView() }
         .onChange(of: phase) { if phase == .background { send.save() } }
+        .sensoryFeedback(trigger: send.progress.phase) { _, new in
+            switch new {
+            case .finished: send.progress.failed == 0 ? .success : .warning
+            case .stopped(.declined), .stopped(.noAnswer), .stopped(.noSpace), .stopped(.unreachable): .warning
+            default: nil
+            }
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            if !send.progress.isActive { await send.lookAtPhotos(asks: false) } // a look at the whole library would slow a send down
+            await send.watchTheComputer()
+        }
     }
 }
 
@@ -55,20 +90,34 @@ struct HomeView: View {
 /// Screens with fixed contents for the screenshots CI takes: -lfScreen <name>
 private struct ScreenGallery: View {
     let screen: String
+    @State private var page: AppPage
+
+    init(screen: String) {
+        self.screen = screen
+        _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen == "settings" ? .settings : .home)
+    }
 
     var body: some View {
         switch screen {
         case "connect": ConnectView()
+        case "code": NavigationStack { CodeEntryView(address: PCAddress(host: "192.168.1.5", port: 53318), scanned: nil) }
         case "hint": AcceptHintView {}
-        case "settings": SettingsView()
         case "splash": SplashView {}
-        default: NavigationStack { HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, lastSent: screen == "home-first" ? nil : last, pcName: "DESKTOP-ONE").toolbar { Button("Settings", systemImage: "gearshape") {} } }
+        default:
+            MainTabs(page: $page) {
+                AnyView(HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
+                                    speed: speed, secondsLeft: secondsLeft, asksToSendAll: screen == "home-again"))
+            } transfers: {
+                AnyView(TransfersContent(progress: progress, current: current, failed: failed, history: history, pcName: "DESKTOP-ONE", speed: speed, secondsLeft: secondsLeft))
+            } settings: {
+                AnyView(SettingsContent(pcName: "DESKTOP-ONE", phoneName: "iPhone", isOnline: true, disconnect: {}))
+            }
         }
     }
 
     private var progress: SendProgress {
         var p = SendProgress()
-        guard !screen.hasPrefix("home") else { return p }
+        guard !screen.hasPrefix("home"), screen != "transfers-empty" else { return p }
         p.total = 1000; p.prepared = 640; p.sent = 212; p.bytesSent = 1_240_000_000; p.bytesTotal = 6_800_000_000
         switch screen {
         case "send-approval": p.phase = .waitingForApproval
@@ -87,7 +136,8 @@ private struct ScreenGallery: View {
         case "home-first": .notAsked
         case "home-refused": .refused
         case "home-looking": .looking(3200)
-        case "home-done": .known({ var s = scan; s.notSent = []; s.photosNotSent = 0; return s }())
+        case "home-done": .known({ var s = scan; s.notSent = []; s.photosNotSent = 0; s.newest = []; return s }())
+        case "home-limited": .known({ var s = scan; s.notSent = []; s.photosNotSent = 0; s.newest = []; s.photos = 48; s.isLimited = true; return s }())
         default: .known(scan)
         }
     }
@@ -96,12 +146,30 @@ private struct ScreenGallery: View {
         var s = PhotoLibrary.Scan()
         s.photos = 12_480; s.photosNotSent = 1240
         s.all = [SendItem(batch: UUID(), name: "a", size: 96_400_000_000)]; s.notSent = [SendItem(batch: UUID(), name: "a", size: 6_800_000_000)]
+        s.newest = Self.samples
         return s
     }
 
-    private var last: LastSent? { LastSent(count: 1000, date: Date() - 7200) }
-    private func item(_ name: String, _ size: Int64) -> SendItem { var i = SendItem(batch: UUID()); i.name = name; i.size = size; return i }
-    private var failed: [SendItem] { screen == "send-failed" ? [item("IMG_0098.MOV", 0), item("IMG_0099.HEIC", 0)] : [] }
-    private var current: [SendItem] { screen == "send-running" ? [item("IMG_0412.HEIC", 2_400_000), item("IMG_0413.HEIC", 1_900_000), item("IMG_0414.MOV", 184_000_000)] : [] }
+    /// The simulator's own sample photos, when it lets the app see them.
+    private static let samples: [String] = {
+        guard PhotoLibrary.hasAccess() else { return ["1", "2", "3", "4", "5"] }
+        let all = PHAsset.fetchAssets(with: nil)
+        return (0..<min(5, all.count)).map { all.object(at: $0).localIdentifier }
+    }()
+
+    private var speed: Double? { progress.phase == .sending ? 24_000_000 : nil }
+    private var secondsLeft: Double? { progress.phase == .sending ? 232 : nil }
+    private var history: [PastSend] {
+        func past(_ hours: Double, _ sent: Int, _ bytes: Int64, failed: Int = 0, _ outcome: PastSend.Outcome = .done) -> PastSend {
+            PastSend(id: UUID(), date: Date() - hours * 3600, pcName: "DESKTOP-ONE", sent: sent, failed: failed, bytes: bytes, outcome: outcome)
+        }
+        return ["home-first", "transfers-empty"].contains(screen) ? [] : [past(2, 1000, 6_800_000_000), past(27, 212, 1_240_000_000, failed: 2), past(75, 64, 310_000_000, .canceled), past(200, 1, 2_400_000)]
+    }
+    private func item(_ name: String, _ size: Int64, _ sample: Int = 0) -> SendItem { SendItem(batch: UUID(), assetID: Self.samples.indices.contains(sample) ? Self.samples[sample] : nil, name: name, size: size) }
+    private var failed: [SendItem] { ["send-failed", "transfers"].contains(screen) ? [item("IMG_0098.MOV", 0), item("IMG_0099.HEIC", 0)] : [] }
+    private var current: [Upload] {
+        guard ["send-running", "transfers"].contains(screen) else { return [] }
+        return [Upload(item: item("IMG_0412.HEIC", 2_400_000), sent: 1_900_000), Upload(item: item("IMG_0413.HEIC", 1_900_000, 1), sent: 400_000), Upload(item: item("IMG_0414.MOV", 184_000_000, 2), sent: 96_000_000)]
+    }
 }
 #endif

@@ -41,6 +41,7 @@ struct CodeEntryView: View {
                 }
             }
         }
+        .onBrandGround()
         .navigationTitle("Pairing code")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
@@ -97,21 +98,20 @@ struct AcceptHintView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text("The computer asks before it takes files from this iPhone.")
+            Page {
+                Hero {
+                    Image(systemName: "checkmark.circle").font(.largeTitle).accessibilityHidden(true)
+                    Text("Connected").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text("The computer asks before it takes files from this iPhone.").foregroundStyle(.white.opacity(0.85))
                 }
-                Section {
-                    Text("On the computer, open Settings in LocalFlow and turn on:")
-                    Text("Accept files automatically from trusted devices").bold()
-                } header: {
-                    Text("To be asked less")
+                Card("To be asked less") {
+                    Text("On the computer, open Settings in LocalFlow and turn on:").foregroundStyle(Color(.muted))
+                    Note("Accept files automatically from trusted devices")
                 }
+                PrimaryButton("Continue", action: done)
             }
-            .navigationTitle("Connected")
-            .safeAreaInset(edge: .bottom) {
-                PrimaryButton("Continue", action: done).padding().background(.bar)
-            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { BrandName() } }
         }
     }
 }

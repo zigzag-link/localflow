@@ -16,15 +16,15 @@ import Testing
     }
 
     @Test func headline() {
-        #expect(text(SendText.headline(running), "en") == "212 of 1,000 sent")
-        #expect(text(SendText.headline(running), "ar")?.hasPrefix("تم إرسال") == true)
+        #expect(text(SendText.headline(running), "en") == "212 of 1,000 files sent")
+        #expect(text(SendText.headline(running), "ar")?.hasPrefix("الملفات المرسلة") == true)
         var stopped = running; stopped.phase = .stopped(.byPerson)
-        #expect(text(SendText.headline(stopped), "en") == "Stopped. 212 of 1,000 sent")
+        #expect(text(SendText.headline(stopped), "en") == "Stopped. 212 of 1,000 files sent")
         var done = running; done.phase = .finished; done.sent = 1000
         #expect(text(SendText.headline(done), "en") == "All 1,000 files are on the computer")
         #expect(text(SendText.headline(done), "ar")?.hasPrefix("وصلت كل الملفات") == true)
         done.sent = 998; done.failed = 2
-        #expect(text(SendText.headline(done), "en") == "998 of 1,000 sent") // never "all"
+        #expect(text(SendText.headline(done), "en") == "998 of 1,000 files sent") // never "all"
     }
 
     @Test func detail() {
@@ -51,9 +51,43 @@ import Testing
 
     @Test func sizeOnlyWhenAllAreKnown() {
         let known = SendItem(batch: UUID(), size: 5), unknown = SendItem(batch: UUID())
-        #expect(HomeContent.size([known, known]) == 10)
-        #expect(HomeContent.size([known, unknown]) == nil)
-        #expect(HomeContent.size([]) == nil)
+        #expect(PhotoText.size([known, known]) == 10)
+        #expect(PhotoText.size([known, unknown]) == nil)
+        #expect(PhotoText.size([]) == nil)
+    }
+
+    /// People delete photos by this line: "all" only when all were looked at and all were sent.
+    @Test func allSentIsOnlySaidWhenItIsTrue() {
+        func scan(_ photos: Int, notSent: Int = 0, unreadable: Int = 0, limited: Bool = false) -> PhotoLibrary.Scan {
+            var s = PhotoLibrary.Scan(); s.photos = photos; s.photosNotSent = notSent; s.unreadable = unreadable; s.isLimited = limited; return s
+        }
+        #expect(text(PhotoText.status(scan(1240)), "en") == "All 1,240 photos and videos were sent")
+        #expect(text(PhotoText.status(scan(1240, notSent: 3)), "en") == "3 not sent yet")
+        #expect(text(PhotoText.status(scan(48, limited: true)), "en") == "The 48 photos LocalFlow can see were sent")
+        #expect(text(PhotoText.status(scan(1240, unreadable: 2)), "en") == "All 1,238 photos and videos were sent") // the other 2 have their own line
+        #expect(text(PhotoText.status(scan(0)), "en") == "There are no photos to send")
+        #expect(text(PhotoText.status(scan(0, limited: true)), "en") == "LocalFlow cannot see any photos yet")
+        #expect(PhotoText.isAllSent(scan(1240)))
+        #expect(!PhotoText.isAllSent(scan(0)) && !PhotoText.isAllSent(scan(2, unreadable: 2)) && !PhotoText.isAllSent(scan(5, notSent: 1)))
+    }
+
+    @Test func timeLeft() {
+        #expect(text(SendText.left(59), "en") == "Less than a minute left")
+        #expect(text(SendText.left(61), "en")?.contains("2") == true) // rounded up
+        #expect(text(SendText.left(3600), "en")?.contains("1") == true)
+        #expect(text(SendText.left(600), "ar")?.hasPrefix("متبقي حوالي") == true)
+        var p = running
+        #expect(SendText.amount(p, speed: nil, secondsLeft: nil) == nil) // some sizes are not known
+        p.bytesTotal = 1000
+        #expect(SendText.amount(p, speed: nil, secondsLeft: nil)?.contains(" · ") == false)
+        #expect(SendText.amount(p, speed: 10, secondsLeft: 90)?.split(separator: " · ").count == 3)
+    }
+
+    @Test func aStoppedSendWithFilesLeftCanGoOn() {
+        var p = running; p.phase = .stopped(.byPerson)
+        #expect(p.hasRest && !p.isActive)
+        p.sent = 990; p.failed = 4; p.needsReselect = 6
+        #expect(!p.hasRest)
     }
 
     @Test func photoTypes() {

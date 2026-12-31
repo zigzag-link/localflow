@@ -13,35 +13,41 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             ground
-            VStack(spacing: 30) {
-                VStack(spacing: 12) {
-                    Image(.zigZag).resizable().scaledToFit().frame(height: min(tile, 260) * 0.6)
-                    Text(verbatim: "LocalFlow").font(.system(size: 30, weight: .heavy)).foregroundStyle(Color(red: 0.4, green: 0.125, blue: 0.196))
-                }
-                .frame(width: min(tile, 260), height: min(tile, 260))
-                .background(.white, in: .rect(cornerRadius: 42))
-                .padding(12)
-                .background(.white.opacity(0.04), in: .rect(cornerRadius: 54))
-                .overlay { RoundedRectangle(cornerRadius: 54).strokeBorder(.white.opacity(0.08), lineWidth: 2) }
-                .shadow(color: .black.opacity(0.45), radius: 35, y: 30)
-                Text("Your photos and videos, from iPhone to computer")
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            .scaleEffect(isIn || reducesMotion ? 1 : 0.94)
-            .opacity(isIn ? 1 : 0)
+            // One column, so that large text pushes and never covers.
             VStack(spacing: 2) {
                 Spacer()
-                Capsule().fill(.white.opacity(0.18)).frame(width: 220, height: 5)
-                    .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: isFull ? 220 : 0) }
-                    .clipShape(.capsule)
-                    .padding(.bottom, 12)
-                Text(verbatim: "صنع بواسطة إبراهيم المهدي")
-                Text(verbatim: "Made by Ibrahim Elmahdy")
+                VStack(spacing: 30) {
+                    VStack(spacing: 12) {
+                        Image(.zigZag).resizable().scaledToFit().frame(height: min(tile, 260) * 0.6)
+                        Text(verbatim: "LocalFlow").font(.system(size: 30, weight: .heavy)).foregroundStyle(Color(red: 0.4, green: 0.125, blue: 0.196))
+                    }
+                    .frame(width: min(tile, 260), height: min(tile, 260))
+                    .background(.white, in: .rect(cornerRadius: 42))
+                    .padding(12)
+                    .background(.white.opacity(0.04), in: .rect(cornerRadius: 54))
+                    .overlay { RoundedRectangle(cornerRadius: 54).strokeBorder(.white.opacity(0.08), lineWidth: 2) }
+                    .shadow(color: .black.opacity(0.45), radius: 35, y: 30)
+                    Text("Your photos and videos, from iPhone to computer")
+                        .font(.title2.bold())
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 24)
+                }
+                .scaleEffect(isIn || reducesMotion ? 1 : 0.94)
+                .opacity(isIn ? 1 : 0)
+                Spacer()
+                Group {
+                    Capsule().fill(.white.opacity(0.18)).frame(width: 220, height: 5)
+                        .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: isFull ? 220 : 0) }
+                        .clipShape(.capsule)
+                        .padding(.bottom, 12)
+                    Text(verbatim: "صنع بواسطة إبراهيم المهدي")
+                    Text(verbatim: "Made by Ibrahim Elmahdy")
+                }
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.6))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
-            .font(.footnote)
-            .foregroundStyle(.white.opacity(0.6))
             .padding(.bottom, 20)
         }
         .foregroundStyle(.white)

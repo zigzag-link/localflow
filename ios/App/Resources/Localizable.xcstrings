@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ of %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ من %2$@"
+          }
+        }
+      }
+    },
     "%lld files": {
       "localizations": {
         "en": {
@@ -65,18 +81,146 @@
         }
       }
     },
-    "%lld of %lld sent": {
+    "%lld not sent yet": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld not sent yet"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld not sent yet"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا شيء لم يُرسل"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورة واحدة لم تُرسل بعد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورتان لم تُرسلا بعد"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صور لم تُرسل بعد"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة لم تُرسل بعد"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة لم تُرسل بعد"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld files sent": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld of %2$lld sent"
+            "value": "%1$lld of %2$lld files sent"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم إرسال %1$lld من %2$lld"
+            "value": "الملفات المرسلة: %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "%lld photos could not be read and were not sent.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photo could not be read and was not sent."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos could not be read and were not sent."
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "كل الصور قُرئت."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تعذّرت قراءة صورة واحدة ولم تُرسل."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تعذّرت قراءة صورتين ولم تُرسلا."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تعذّرت قراءة %lld صور ولم تُرسل."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تعذّرت قراءة %lld صورة ولم تُرسل."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تعذّرت قراءة %lld صورة ولم تُرسل."
+                }
+              }
+            }
           }
         }
       }
@@ -141,6 +285,38 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حول"
+          }
+        }
+      }
+    },
+    "About %@ left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %@ left"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متبقي حوالي %@"
           }
         }
       }
@@ -257,6 +433,70 @@
         }
       }
     },
+    "All %lld photos and videos were sent": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The only photo was sent"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "All %lld photos and videos were sent"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا توجد صور"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت الصورة الوحيدة"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت الصورتان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت كل الصور والفيديوهات (%lld)"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت كل الصور والفيديوهات (%lld)"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت كل الصور والفيديوهات (%lld)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Approve the connection on the computer.": {
       "localizations": {
         "en": {
@@ -305,6 +545,38 @@
         }
       }
     },
+    "Cancel this send": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel this send"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء هذا الإرسال"
+          }
+        }
+      }
+    },
+    "Canceled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُلغي"
+          }
+        }
+      }
+    },
     "Cannot reach the computer. Check that both are on the same Wi-Fi and LocalFlow is open on the PC.": {
       "localizations": {
         "en": {
@@ -337,6 +609,22 @@
         }
       }
     },
+    "Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الوصول إلى الكمبيوتر. افتح LocalFlow عليه، وأيقظه إن كان في وضع السكون، وتأكد أن الجهازين على نفس شبكة Wi-Fi."
+          }
+        }
+      }
+    },
     "Choose photos": {
       "localizations": {
         "en": {
@@ -365,6 +653,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "اخترها مرة أخرى"
+          }
+        }
+      }
+    },
+    "Clear history": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear history"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح السجل"
           }
         }
       }
@@ -429,6 +733,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "متصل"
+          }
+        }
+      }
+    },
+    "Connection and security": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection and security"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاتصال والأمان"
           }
         }
       }
@@ -529,18 +849,66 @@
         }
       }
     },
-    "Everything on this iPhone was sent": {
+    "Error log": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything on this iPhone was sent"
+            "value": "Error log"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم إرسال كل ما على هذا الآيفون"
+            "value": "سجل الأخطاء"
+          }
+        }
+      }
+    },
+    "Files already on the computer will be there twice.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files already on the computer will be there twice."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملفات الموجودة على الكمبيوتر ستتكرر عليه مرة ثانية."
+          }
+        }
+      }
+    },
+    "Files travel only inside your local network and are never uploaded anywhere. They are not encrypted, so use a network you trust, such as your home Wi-Fi or your own hotspot.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files travel only inside your local network and are never uploaded anywhere. They are not encrypted, so use a network you trust, such as your home Wi-Fi or your own hotspot."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنتقل الملفات داخل شبكتك المحلية فقط ولا تُرفع إلى أي مكان. لكنها غير مشفّرة، لذلك استخدم شبكة تثق بها مثل شبكة المنزل أو نقطة اتصال خاصة بك."
+          }
+        }
+      }
+    },
+    "For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For photos you choose one by one. On: they are sent as JPEG and H.264, which takes longer to prepare. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. Sending all photos at once always sends them as they are stored."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للصور التي تختارها بنفسك. عند التفعيل: تُرسل بصيغة JPEG وH.264 ويستغرق تجهيزها وقتًا أطول. عند الإيقاف: تُرسل كما هي محفوظة، وتحتاج بعض أجهزة Windows إلى إضافة لفتح صور HEIC وفيديوهات HEVC. إرسال كل الصور مرة واحدة يرسلها دائمًا كما هي محفوظة."
           }
         }
       }
@@ -577,34 +945,162 @@
         }
       }
     },
-    "Last sent": {
+    "History": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last sent"
+            "value": "History"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "آخر إرسال"
+            "value": "السجل"
           }
         }
       }
     },
-    "Live Photos go with their video, and edited photos with the original. Nothing is deleted from this iPhone.": {
+    "History is empty.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live Photos go with their video, and edited photos with the original. Nothing is deleted from this iPhone."
+            "value": "History is empty."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تُرسل Live Photos مع الفيديو الخاص بها، والصور المعدّلة مع الأصل. لا يُحذف شيء من هذا الآيفون."
+            "value": "السجل فارغ."
+          }
+        }
+      }
+    },
+    "Home": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرئيسية"
+          }
+        }
+      }
+    },
+    "In progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قيد التنفيذ"
+          }
+        }
+      }
+    },
+    "Less than a minute left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Less than a minute left"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متبقي أقل من دقيقة"
+          }
+        }
+      }
+    },
+    "Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُرسل Live Photos مع الفيديو الخاص بها، والصور المعدّلة مع الأصل. الصور المخفية لا تُرسل. لا يُحذف شيء من هذا الآيفون."
+          }
+        }
+      }
+    },
+    "LocalFlow can only see the photos you allowed. To send all of them, allow full access in Settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow can only see the photos you allowed. To send all of them, allow full access in Settings."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يرى LocalFlow إلا الصور التي سمحت بها. لإرسالها كلها، اسمح بالوصول الكامل من الإعدادات."
+          }
+        }
+      }
+    },
+    "LocalFlow cannot see any photos yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow cannot see any photos yet"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يرى LocalFlow أي صور بعد"
+          }
+        }
+      }
+    },
+    "LocalFlow is not on the computer yet?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow is not on the computer yet?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تثبّت LocalFlow على الكمبيوتر بعد؟"
+          }
+        }
+      }
+    },
+    "LocalFlow on the computer shows an address under it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow on the computer shows an address under it."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض LocalFlow على الكمبيوتر عنوانًا بجوار الرمز."
           }
         }
       }
@@ -621,6 +1117,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "يظهر في LocalFlow على الكمبيوتر بجوار رمز QR."
+          }
+        }
+      }
+    },
+    "Looking for the computer…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for the computer…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البحث عن الكمبيوتر…"
           }
         }
       }
@@ -689,6 +1201,22 @@
         }
       }
     },
+    "No QR code?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No QR code?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد رمز QR؟"
+          }
+        }
+      }
+    },
     "No answer from the computer. To be asked less: on the computer, open Settings and turn on “Accept files automatically from trusted devices”.": {
       "localizations": {
         "en": {
@@ -717,6 +1245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "لم يردّ الكمبيوتر. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "No errors.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No errors."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد أخطاء."
           }
         }
       }
@@ -769,50 +1313,34 @@
         }
       }
     },
-    "Not sent yet": {
+    "Nothing has been transferred yet.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not sent yet"
+            "value": "Nothing has been transferred yet."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لم تُرسل بعد"
+            "value": "لم يتم نقل أي شيء بعد."
           }
         }
       }
     },
-    "Now": {
+    "Nothing is being sent now.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Now"
+            "value": "Nothing is being sent now."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الآن"
-          }
-        }
-      }
-    },
-    "Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. This works for chosen photos when LocalFlow has no access to all of them.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Off: sent as they are stored. Some Windows PCs need an add-on to open HEIC photos and HEVC videos. On: sent as JPEG and H.264, which takes longer to prepare. This works for chosen photos when LocalFlow has no access to all of them."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عند الإيقاف: تُرسل كما هي محفوظة. تحتاج بعض أجهزة Windows إلى إضافة لفتح صور HEIC وفيديوهات HEVC. عند التفعيل: تُرسل بصيغة JPEG وH.264 ويستغرق تجهيزها وقتًا أطول. يعمل هذا مع الصور المختارة عندما لا يملك LocalFlow حق الوصول إلى كل الصور."
+            "value": "لا يُرسل شيء الآن."
           }
         }
       }
@@ -913,18 +1441,18 @@
         }
       }
     },
-    "Ready to receive your photos": {
+    "Recent transfers": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to receive your photos"
+            "value": "Recent transfers"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "جاهز لاستقبال صورك"
+            "value": "آخر عمليات النقل"
           }
         }
       }
@@ -1089,6 +1617,22 @@
         }
       }
     },
+    "Sent to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُرسل إلى %@"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "en": {
@@ -1121,18 +1665,98 @@
         }
       }
     },
-    "Stopped. %lld of %lld sent": {
+    "Stopped": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped. %1$lld of %2$lld sent"
+            "value": "Stopped"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم الإيقاف. أُرسل %1$lld من %2$lld"
+            "value": "تم الإيقاف"
+          }
+        }
+      }
+    },
+    "Stopped. %lld of %lld files sent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped. %1$lld of %2$lld files sent"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الإيقاف. الملفات المرسلة: %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "The %lld photos LocalFlow can see were sent": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The one photo LocalFlow can see was sent"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld photos LocalFlow can see were sent"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا توجد صور يراها LocalFlow"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت الصورة الوحيدة التي يراها LocalFlow"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت الصورتان اللتان يراهما LocalFlow"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت الصور التي يراها LocalFlow (%lld)"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت الصور التي يراها LocalFlow (%lld)"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُرسلت الصور التي يراها LocalFlow (%lld)"
+                }
+              }
+            }
           }
         }
       }
@@ -1217,6 +1841,22 @@
         }
       }
     },
+    "The files on the computer stay. Only this list is cleared.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The files on the computer stay. Only this list is cleared."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى الملفات على الكمبيوتر. تُمسح هذه القائمة فقط."
+          }
+        }
+      }
+    },
     "The iPhone could not save the connection. Try again.": {
       "localizations": {
         "en": {
@@ -1245,6 +1885,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ تنزيل آخر %lld من iCloud"
+          }
+        }
+      }
+    },
+    "There are no photos to send": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no photos to send"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد صور لإرسالها"
           }
         }
       }
@@ -1361,6 +2017,38 @@
         }
       }
     },
+    "Transferring": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferring"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ النقل"
+          }
+        }
+      }
+    },
+    "Transfers": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfers"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النقل"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "en": {
@@ -1409,6 +2097,38 @@
         }
       }
     },
+    "View all": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View all"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض الكل"
+          }
+        }
+      }
+    },
+    "Waiting for approval": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for approval"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بانتظار الموافقة"
+          }
+        }
+      }
+    },
     "Wrong or expired code. Look at the computer for the current one.": {
       "localizations": {
         "en": {
@@ -1421,6 +2141,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "الرمز خاطئ أو منتهي. انظر إلى الرمز الحالي على الكمبيوتر."
+          }
+        }
+      }
+    },
+    "Your files. Your devices. No internet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your files. Your devices. No internet."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملفاتك. أجهزتك. بدون إنترنت."
           }
         }
       }
