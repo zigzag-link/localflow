@@ -1,6 +1,8 @@
 name: iOS demo video
 
 # Records the iPhone app in the simulator, sending to the real computer app, for App Review: [demo] in the commit message.
+# [plans] takes the picture of the plans that App Review wants with each of them. The prices are not public before the launch:
+# they come from a secret, and the picture leaves here encrypted.
 on:
   push:
     branches: ['ios/dev']
@@ -59,3 +61,34 @@ jobs:
         with:
           name: demo
           path: /tmp/lf-demo
+
+  plans:
+    if: contains(github.event.head_commit.message, '[plans]')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios
+      - run: |
+          set -o pipefail
+          xcodebuild build -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
+      - env:
+          PRICES: ${{ secrets.LF_PRICES }}
+          KEY: ${{ secrets.LF_PICTURE_KEY }}
+        run: |
+          test -n "$PRICES" && test -n "$KEY"
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid')
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$udid" "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/LocalFlow.app
+          xcrun simctl launch "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
+          xcrun simctl launch --terminate-running-process "$udid" com.zigzag.localflow -lfScreen tab-plans -lfPrices "$PRICES" -AppleLanguages "(en)" -AppleLocale en_US >/dev/null; sleep 5
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/plans.png"
+          openssl enc -aes-256-cbc -pbkdf2 -pass env:KEY -in "$RUNNER_TEMP/plans.png" -out plans.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plans
+          path: plans.enc

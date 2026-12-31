@@ -142,7 +142,8 @@ private struct ScreenGallery: View {
         }
     }
 
-    private let offers: [PlanOffer] = [.init(plan: .month, price: "$1.00"), .init(plan: .year, price: "$2.00"), .init(plan: .lifetime, price: "$3.00")]
+    /// Made-up prices, unless -lfPrices gives them: "month|year|for life"
+    private let offers = zip(Plan.allCases, UserDefaults.standard.string(forKey: "lfPrices")?.components(separatedBy: "|") ?? ["$1.00", "$2.00", "$3.00"]).map { PlanOffer(plan: $0, price: $1) }
 
     private var progress: SendProgress {
         var p = SendProgress()
