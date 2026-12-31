@@ -87,9 +87,10 @@ struct SendView: View {
                     .font(.title.bold())
                     .monospacedDigit()
                     .contentTransition(.numericText())
+                    .fixedSize(horizontal: false, vertical: true)
                 ProgressView(value: Double(progress.sent), total: Double(max(progress.total, 1)))
                 if let detail = SendText.detail(progress, pc: pcName) {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.vertical, 4)

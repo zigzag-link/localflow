@@ -32,6 +32,7 @@ struct ConnectView: View {
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton("Scan the QR code", systemImage: "qrcode.viewfinder") { isScanning = true }
                     .padding()
+                    .background(.bar)
             }
             .navigationDestination(for: Step.self) { step in
                 switch step {

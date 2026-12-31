@@ -110,7 +110,7 @@ struct AcceptHintView: View {
             }
             .navigationTitle("Connected")
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton("Continue", action: done).padding()
+                PrimaryButton("Continue", action: done).padding().background(.bar)
             }
         }
     }
