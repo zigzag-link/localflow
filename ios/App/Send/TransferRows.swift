@@ -82,6 +82,23 @@ struct Rows<Item: Identifiable, Row: View>: View {
 /// What a card says when it has nothing to show.
 struct EmptyRow: View {
     let text: LocalizedStringResource
-    init(_ text: LocalizedStringResource) { self.text = text }
-    var body: some View { Text(text).font(.subheadline).foregroundStyle(Color(.muted)) }
+    let systemImage: String?
+    init(_ text: LocalizedStringResource, systemImage: String? = nil) { self.text = text; self.systemImage = systemImage }
+
+    var body: some View {
+        let line = Text(text).font(.subheadline).foregroundStyle(Color(.muted))
+        if let systemImage {
+            VStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.title2)
+                    .foregroundStyle(.tint)
+                    .padding(16)
+                    .background(Color(.accentSoft), in: .rect(cornerRadius: 18))
+                    .accessibilityHidden(true)
+                line.multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+        } else { line }
+    }
 }

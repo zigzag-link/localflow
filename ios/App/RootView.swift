@@ -1,5 +1,4 @@
 import LocalFlowCore
-import Photos
 import SwiftUI
 
 struct RootView: View {
@@ -41,6 +40,8 @@ enum AppPage { case home, transfers, settings }
 /// The pages of the Windows app's sidebar that exist on the phone so far.
 struct MainTabs<Home: View, Transfers: View, Settings: View>: View {
     @Binding var page: AppPage
+    /// Files on their way now.
+    let live: Int
     @ViewBuilder let home: Home
     @ViewBuilder let transfers: Transfers
     @ViewBuilder let settings: Settings
@@ -49,6 +50,7 @@ struct MainTabs<Home: View, Transfers: View, Settings: View>: View {
         TabView(selection: $page) {
             Tab("Home", systemImage: "house", value: AppPage.home) { NavigationStack { home } }
             Tab("Transfers", systemImage: "arrow.up.arrow.down", value: AppPage.transfers) { NavigationStack { transfers } }
+                .badge(live)
             Tab("Settings", systemImage: "gearshape", value: AppPage.settings) { NavigationStack { settings } }
         }
     }
@@ -62,7 +64,7 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        MainTabs(page: $page) {
+        MainTabs(page: $page, live: send.current.count) {
             SendScreen(model: send, pcName: pairing.pcName) { page = .transfers }
         } transfers: {
             TransfersContent(progress: send.progress, current: send.current, failed: send.failed, history: send.history.sends, pcName: pairing.pcName, speed: send.speed, secondsLeft: send.secondsLeft,
@@ -104,7 +106,7 @@ private struct ScreenGallery: View {
         case "hint": AcceptHintView {}
         case "splash": SplashView {}
         default:
-            MainTabs(page: $page) {
+            MainTabs(page: $page, live: current.count) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: screen != "home-offline", failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
                                     speed: speed, secondsLeft: secondsLeft, asksToSendAll: screen == "home-again"))
             } transfers: {
@@ -151,13 +153,8 @@ private struct ScreenGallery: View {
         return s
     }
 
-    /// The simulator's own sample photos, when it lets the app see them.
-    private static let samples: [String] = {
-        FileHandle.standardError.write(Data("photos: access \(PHPhotoLibrary.authorizationStatus(for: .readWrite).rawValue), \(PHAsset.fetchAssets(with: nil).count) there\n".utf8)) // for the log of the picture job
-        guard PhotoLibrary.hasAccess() else { return ["1", "2", "3", "4", "5"] }
-        let all = PHAsset.fetchAssets(with: nil)
-        return (0..<min(5, all.count)).map { all.object(at: $0).localIdentifier }
-    }()
+    /// Stand-ins: the simulator does not let the app see its photos, so the icon shows instead.
+    private static let samples = ["1", "2", "3", "4", "5"]
 
     private var speed: Double? { progress.phase == .sending ? 24_000_000 : nil }
     private var secondsLeft: Double? { progress.phase == .sending ? 232 : nil }

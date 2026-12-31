@@ -2081,6 +2081,22 @@
         }
       }
     },
+    "Transfer center": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer center"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مركز النقل"
+          }
+        }
+      }
+    },
     "Transferring": {
       "localizations": {
         "en": {
@@ -2230,7 +2246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your files. Your devices. No internet."
+            "value": "Your Files. Your Devices. No Internet."
           }
         },
         "ar": {

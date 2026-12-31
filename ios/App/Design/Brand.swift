@@ -21,7 +21,7 @@ struct Card<Content: View>: View {
                     Text(title).font(.headline).foregroundStyle(Color(.ink)).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
                     if let action {
                         // easy to hit, without making the header higher
-                        Button(action: action.run) { Text(action.title).font(.subheadline.weight(.semibold)).contentShape(Rectangle().inset(by: -13)) }
+                        Button(action: action.run) { Text(action.title).font(.subheadline.weight(.semibold)).foregroundStyle(Color(.muted)).contentShape(Rectangle().inset(by: -13)) }
                     }
                 }
             }
@@ -203,7 +203,7 @@ struct Note: View {
     var body: some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(kind == .info ? Color(.ink) : Color(.warnInk))
+            .foregroundStyle(Color(.ink))
             .fixedSize(horizontal: false, vertical: true)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

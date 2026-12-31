@@ -30,7 +30,7 @@ struct TransfersContent: View {
                         Divider().overlay(Color(.line))
                         Rows(items: current) { UploadRow(upload: $0) }
                     }
-                } else { EmptyRow("Nothing is being sent now.") }
+                } else { EmptyRow("Nothing is being sent now.", systemImage: "waveform.path.ecg") }
             }
             Card("History", action: history.isEmpty ? nil : CardAction("Clear history") { asksToClear = true }) {
                 if history.isEmpty { EmptyRow("History is empty.") } else { Rows(items: history) { PastSendRow(send: $0) } }
@@ -45,6 +45,6 @@ struct TransfersContent: View {
                 }
             }
         }
-        .navigationTitle("Transfers")
+        .navigationTitle("Transfer center")
     }
 }

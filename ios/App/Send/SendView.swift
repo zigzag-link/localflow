@@ -66,7 +66,7 @@ struct HomeContent: View {
                 choices
             } else { sending }
             Card("Recent transfers", action: history.isEmpty ? nil : CardAction("View all", run: actions.showTransfers)) {
-                if history.isEmpty { EmptyRow("History is empty.") } else { Rows(items: Array(history.prefix(3))) { PastSendRow(send: $0) } }
+                if history.isEmpty { EmptyRow("History is empty.", systemImage: "waveform.path.ecg") } else { Rows(items: Array(history.prefix(3))) { PastSendRow(send: $0) } }
             }
         }
         .navigationTitle(Text(verbatim: "LocalFlow"))
@@ -183,7 +183,7 @@ struct HomeContent: View {
                         } message: { Text(verbatim: PhotoText.amount(scan.all)) }
                 }
                 Text("When all are sent at once, Live Photos go with their video, and edited photos with the original. Hidden photos are not sent. Nothing is deleted from this iPhone.").font(.footnote).foregroundStyle(Color(.muted))
-                if isMostCompatible { asSeen }
+                if isMostCompatible || scan.isLimited { asSeen }
             }
         }
     }

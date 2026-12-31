@@ -101,7 +101,6 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
           xcrun simctl install "$udid" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/LocalFlow.app"
-          xcrun simctl privacy "$udid" grant photos com.zigzag.localflow # the sample photos show in the small pictures
           mkdir -p shots
           shoot() { # name language locale
             for screen in splash connect home home-first home-looking home-refused home-offline home-done home-limited home-again send-running send-cloud send-done send-approval send-no-answer send-reselect send-leftover send-failed transfers transfers-empty settings code hint; do
@@ -110,8 +109,7 @@ jobs:
               xcrun simctl io "$udid" screenshot "shots/$screen.$1.png" >/dev/null 2>&1
             done
           }
-          xcrun simctl launch --stderr="$RUNNER_TEMP/out.txt" "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
-          cat "$RUNNER_TEMP/out.txt" || true
+          xcrun simctl launch "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
           if [ "${{ matrix.text }}" = normal ]; then
             shoot en-light en en_US
             shoot ar-light ar ar_SA
