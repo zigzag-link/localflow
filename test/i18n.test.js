@@ -48,6 +48,10 @@ const opened = (code, language) => JSON.parse(JSON.stringify(vm.runInNewContext(
 
 // the window, the tray menu and the notifications
 complete('renderer/i18n.js', require('../renderer/i18n'));
+// the errors that warn the person are not left in English
+for (const error of ['This is not the device it says it is', 'The answer is too long']) {
+  for (const lang of LANGS.slice(1)) assert.ok(require('../renderer/i18n')[lang][`err.${error}`], `${lang}: ${error}`);
+}
 // a key written twice: the second text would silently take the place of the first
 for (const block of fs.readFileSync(path.join(root, 'renderer', 'i18n.js'), 'utf8').split(/^  (?=\w\w: \{$)/m).slice(1)) {
   const keys = [...block.matchAll(/(?:^ +|, )'([\w.]+)': ?['"`]/gm)].map((m) => m[1]);

@@ -162,13 +162,13 @@ const test = async (name, fn) => {
       const dev = await pair(A, 'sender2');
       const zone = (name) => { try { return fs.readFileSync(path.join(A.settings.downloadDir, name) + ':Zone.Identifier', 'utf8'); } catch { return null; } };
       A.settings.autoAcceptTrusted = true;
-      for (const name of ['tool.exe', 'script.PS1', 'photo.jpg']) {
+      for (const name of ['tool.exe', 'script.PS1', 'console.msc', 'sheet.xll', 'photo.jpg']) {
         const { offerId } = (await req(A.port, 'POST', '/api/offer', { token: dev.token, json: { files: [{ name, size: 3 }] } })).body;
         assert.strictEqual((await req(A.port, 'POST', `/api/upload?offer=${offerId}&name=${name}`, { token: dev.token, body: Buffer.from('abc') })).status, 200);
       }
       A.settings.autoAcceptTrusted = false;
       assert.match(String(zone('tool.exe')), /ZoneId=3/);
-      assert.match(String(zone('script.PS1')), /ZoneId=3/);
+      for (const name of ['script.PS1', 'console.msc', 'sheet.xll']) assert.match(String(zone(name)), /ZoneId=3/, name);
       assert.strictEqual(zone('photo.jpg'), null);
       assert.strictEqual(fs.readFileSync(path.join(A.settings.downloadDir, 'tool.exe'), 'utf8'), 'abc');
     });
@@ -231,6 +231,28 @@ const test = async (name, fn) => {
     await end();
     assert.ok(keys.length > 0, 'sent after Yes');
     assert.strictEqual(A.devices.find((d) => d.id === id).port, port, 'and remembered');
+
+    // one question for everything that waits for the same computer, and no key for one that was removed meanwhile
+    const dev = A.devices.find((d) => d.id === id);
+    dev.port = 9;
+    let answer, questions = 0;
+    const ask = () => { A.confirmMove = () => { questions++; return new Promise((yes) => { answer = yes; }); }; };
+    ask();
+    for (let i = 0; i < 3; i++) await A.sendToPeer(id, [photo]);
+    await until(() => answer, 'the question');
+    await sleep(200);
+    assert.strictEqual(questions, 1);
+    answer(true);
+    const three = [...A.transfers.values()].slice(-3);
+    await until(() => three.every((t) => t.status !== 'waiting' && t.status !== 'queued'), 'all three');
+    assert.ok(three.every((t) => t.error !== 'Cannot reach the other device'), three.map((t) => t.error).join());
+    dev.port = 9; answer = null; keys.length = 0;
+    await A.sendToPeer(id, [photo]);
+    await until(() => answer, 'the question');
+    A.removeDevice(id);
+    answer(true);
+    assert.strictEqual((await end()).status, 'error');
+    assert.deepStrictEqual(keys, [], 'removed during the question');
     fake.closeAllConnections(); fake.close();
   });
 
@@ -304,6 +326,11 @@ const test = async (name, fn) => {
     say({ alias: { toString: 1 }, fingerprint: 'alias', port: 1 });
     say(null); say([]);
     assert.strictEqual(S.ls.peers.size, before);
+    const long = 'L'.repeat(100000);
+    const files = { a: { id: 'a', fileName: 'a.txt', size: 2, fileType: 'text/plain', preview: 'hi' } };
+    await S.ls.request({ address: '127.0.0.1', port: S.ls.port, protocol: 'https', fingerprint: S.ls.fingerprint }, 'POST', '/api/localsend/v2/prepare-upload', { info: { alias: 'x', fingerprint: long, port: 1 }, files });
+    say({ alias: 'x', fingerprint: 'version', version: long, port: 1 });
+    assert.ok(JSON.stringify(S.snapshot()).length < 50000, 'the window is not sent huge texts');
     for (let i = 0; i < 2000; i++) say({ alias: 'x', fingerprint: 'many' + i, port: 1 });
     assert.ok(S.ls.peers.size <= 300, `${S.ls.peers.size} devices`);
     S.ls.answered.set('old', Date.now() - 60000);
@@ -314,6 +341,15 @@ const test = async (name, fn) => {
     const port = await listen(fake);
     await assert.rejects(S.ls.request({ address: '127.0.0.1', port, protocol: 'http', fingerprint: 'x' }, 'GET', '/'));
     assert.ok(sent < 20e6, `read ${sent}`);
+    fake.closeAllConnections(); fake.close();
+  });
+
+  await test('LocalSend: the long answer to an offer of very many files is read', async () => {
+    const files = Object.fromEntries(Array.from({ length: 20000 }, (_, i) => [`file${i}`, {}]));
+    const fake = http.createServer((q, r) => { q.resume(); q.on('end', () => r.end(JSON.stringify({ sessionId: 's', files: Object.fromEntries(Object.keys(files).map((id) => [id, 'x'.repeat(48)])) }))); });
+    const peer = { address: '127.0.0.1', port: await listen(fake), protocol: 'http', fingerprint: 'x' };
+    const { body } = await S.ls.request(peer, 'POST', '/api/localsend/v2/prepare-upload', { files });
+    assert.strictEqual(Object.keys(body.files).length, 20000);
     fake.closeAllConnections(); fake.close();
   });
 

@@ -41,7 +41,7 @@ const rid = (n = 8) => crypto.randomBytes(n).toString('hex');
 const plainName = (s) => String(s).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 
 // Files of these kinds can run something when they are opened.
-const RUNS = /\.(exe|msi|msix|appx|appinstaller|bat|cmd|com|scr|pif|cpl|dll|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|jar|chm|iso|img|vhdx?|docm|xlsm|pptm)$/i;
+const RUNS = /\.(exe|msi|msix|appx|appinstaller|bat|cmd|com|scr|pif|cpl|dll|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|jar|chm|iso|img|vhdx?|docm|dotm|xlsm|xlam|xll|pptm|msc|application|settingcontent-ms|jnlp|scf|ps1xml)$/i;
 // Tells Windows that the file came from another device, so that it warns before running it.
 function markReceived(file, always) {
   if (process.platform !== 'win32' || !(always || RUNS.test(file))) return;
@@ -49,10 +49,10 @@ function markReceived(file, always) {
 }
 
 // The answer of another device as text, cut off when it does not end.
-function readAnswer(res, done) {
+function readAnswer(res, done, max = MAX_ANSWER) {
   const chunks = [];
   let size = 0;
-  res.on('data', (c) => { size += c.length; if (size > MAX_ANSWER) res.destroy(new Error('The answer is too long')); else chunks.push(c); });
+  res.on('data', (c) => { size += c.length; if (size > max) res.destroy(new Error('The answer is too long')); else chunks.push(c); });
   res.on('error', (e) => done(e));
   res.on('end', () => done(null, Buffer.concat(chunks).toString('utf8')));
 }
@@ -232,6 +232,7 @@ class Engine extends EventEmitter {
     this.responses = new Map(); // device id -> answers it is still reading
     this.confirmMove = null; // async (device, address): may files for it go to this new address?
     this.peers = new Map();
+    this.looking = new Map(); // device id -> the search for it that is going on
     this.log = [];
     this.attempts = new Map();
     this.port = null;
@@ -1055,12 +1056,19 @@ class Engine extends EventEmitter {
 
   // Where a paired computer is now. Its key and the files go only to a machine that says it is that computer.
   // That alone is no proof: the id is public. So an address that was only announced is used after the user agrees.
-  async whereIs(dev) {
+  // Everything that waits for the same computer shares one search, and so one question.
+  whereIs(dev) {
+    if (!this.looking.has(dev.id)) this.looking.set(dev.id, this.lookFor(dev).finally(() => this.looking.delete(dev.id)));
+    return this.looking.get(dev.id);
+  }
+
+  async lookFor(dev) {
     const answers = async (address, port) => (await this.hello(address, port).catch(() => null))?.id === dev.id;
     if (await answers(dev.address, dev.port)) return true;
     const near = this.peers.get(dev.id);
     if (!near || (near.address === dev.address && near.port === dev.port) || !(await answers(near.address, near.port))) return false;
     if (near.source !== 'manual' && !(await this.confirmMove?.(dev, near.address))) return false;
+    if (!this.devices.some((d) => d.id === dev.id)) return false; // removed while the question was open
     dev.address = near.address;
     dev.port = near.port;
     this.devicesStore.save();
