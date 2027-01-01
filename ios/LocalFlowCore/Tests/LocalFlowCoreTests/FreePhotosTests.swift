@@ -41,6 +41,24 @@ import Testing
         #expect(free.left == 9)
     }
 
+    /// A photo counts wherever it was chosen, and nothing else does.
+    @Test func otherFilesAreFree() {
+        func file(_ name: String, _ size: Int64 = 1) -> SendItem {
+            var item = SendItem(batch: UUID(), name: name, size: size)
+            item.pick = Pick(root: UUID(), path: name)
+            return item
+        }
+        let free = free(2)
+        for name in ["a.pdf", "b.zip", "c.docx", "README", "d.mp3"] { free.arrived(file(name)) }
+        #expect(free.left == 2)
+        free.arrived(file("IMG_1.HEIC")); free.arrived(file("IMG_1.HEIC")) // chosen twice
+        #expect(free.left == 1)
+        let chosen = [file("a.pdf"), file("b.jpg"), file("c.MOV"), file("IMG_1.HEIC"), file("d.txt")]
+        #expect(free.count(chosen) == 2)
+        #expect(free.part(of: chosen).map(\.name) == ["a.pdf", "b.jpg", "IMG_1.HEIC", "d.txt"])
+        #expect(free.count([file("a.pdf")]) == 0)
+    }
+
     @Test func aPartIsWholePhotos() {
         let free = free(3)
         free.arrived(item("old"))

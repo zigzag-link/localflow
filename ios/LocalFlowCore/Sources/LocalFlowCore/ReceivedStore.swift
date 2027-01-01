@@ -21,15 +21,17 @@ public struct ReceivedItem: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
-/// What came from the computer, newest first, and the files it does not know yet that they are saved.
+/// What came from the computer, newest first, the files it does not know yet that they are saved, and the last ones
+/// it does know: its app can die before it has written that down.
 struct ReceivedStore: Sendable {
     static let limit = 500
-    private struct Contents: Codable { var items: [ReceivedItem] = [], unconfirmed: [String] = [] }
+    private struct Contents: Codable { var items: [ReceivedItem] = [], unconfirmed: [String] = []; var told: [String]? }
     private var contents: Contents
     private let file: URL
 
     var items: [ReceivedItem] { contents.items }
     var unconfirmed: [String] { contents.unconfirmed }
+    var told: [String] { contents.told ?? [] }
 
     init(file: URL) {
         self.file = file
@@ -44,6 +46,7 @@ struct ReceivedStore: Sendable {
 
     mutating func confirmed(_ id: String) {
         contents.unconfirmed.removeAll { $0 == id }
+        contents.told = Array(([id] + told.filter { $0 != id }).prefix(Self.limit))
         save()
     }
 

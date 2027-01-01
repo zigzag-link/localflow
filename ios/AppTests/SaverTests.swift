@@ -15,23 +15,23 @@ import Testing
     }
 
     private func saver(mayAdd: Bool, isTaken: Bool) -> PhotoSaver {
-        PhotoSaver(files: ReceivedFiles(folder: folder.appending(path: "Documents")), mayAdd: { mayAdd }, add: { _, _ in if !isTaken { throw Refused() } })
+        PhotoSaver(files: ReceivedFiles(folder: folder.appending(path: "Documents")), mayAdd: { mayAdd }, add: { _, _, _ in if !isTaken { throw Refused() } })
     }
 
     private func isInFiles(_ name: String) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: "Documents/\(name)").path) }
 
     @Test func photosTakesIt() async throws {
-        let saved = try await saver(mayAdd: true, isTaken: true).save(part(), name: "a.jpg", to: .photos)
+        let saved = try await saver(mayAdd: true, isTaken: true).save(part(), name: "a.jpg", to: .photos) { _ in }
         #expect(saved.target == .photos && saved.detour == nil && !isInFiles("a.jpg"))
     }
 
     @Test func deniedPhotosFallsBackToFiles() async throws {
-        let saved = try await saver(mayAdd: false, isTaken: true).save(part(), name: "a.jpg", to: .photos)
+        let saved = try await saver(mayAdd: false, isTaken: true).save(part(), name: "a.jpg", to: .photos) { _ in }
         #expect(saved.target == .files && saved.detour == .noAccess && saved.fileName == "a.jpg" && isInFiles("a.jpg"))
     }
 
     @Test func refusedByPhotosFallsBackToFiles() async throws {
-        let saved = try await saver(mayAdd: true, isTaken: false).save(part(), name: "a.jpg", to: .photos)
+        let saved = try await saver(mayAdd: true, isTaken: false).save(part(), name: "a.jpg", to: .photos) { _ in }
         #expect(saved.target == .files && saved.detour == .refused && isInFiles("a.jpg"))
     }
 

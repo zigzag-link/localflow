@@ -128,7 +128,7 @@ public actor SendEngine {
 
     // MARK: - what the app calls
 
-    /// `source` prepares these items; without one they are read from the photo library.
+    /// `source` prepares these items; without one they come from `library`.
     public func start(_ new: [SendItem], source: (any ItemSource)?) {
         let batch = UUID()
         if ledger.count(.open) == 0 {
@@ -171,7 +171,7 @@ public actor SendEngine {
     public func retryFailed() {
         for item in ledger.all(.failed) {
             ledger.update(item.id) {
-                $0.state = $0.localFile != nil ? .prepared : $0.part != nil || sources[$0.batch] != nil ? .picked : .needsReselect
+                $0.state = $0.localFile != nil ? .prepared : $0.canBePreparedAgain || sources[$0.batch] != nil ? .picked : .needsReselect
                 $0.attempts = 0
                 $0.rounds = 0
                 $0.problem = nil
@@ -290,7 +290,7 @@ public actor SendEngine {
                 isHeld = isFull
                 return
             }
-            guard let source = sources[item.batch] ?? (item.part != nil ? library : nil) else {
+            guard let source = sources[item.batch] ?? (item.canBePreparedAgain ? library : nil) else {
                 ledger.update(item.id) { $0.state = .needsReselect; $0.offerID = nil; $0.row = nil }
                 continue
             }
@@ -379,7 +379,7 @@ public actor SendEngine {
         s.measuredPerSecond = measured >= 5 ? Double(measured) / max(Date().timeIntervalSince(startedAt), 0.001) : nil
         guard planner.shouldOffer(s) else { return }
         let next = ledger.all(.offerable, limit: OfferPlanner.maxFiles)
-        let names = Names.uniqueInOffer(next.map { $0.name ?? "file" })
+        let names = Names.uniqueInOffer(next.map(\.place))
         let files = zip(next, names).map { OfferFile(name: $1, size: $0.size ?? 0) }
         offering = Task { await offer(next.map(\.id), files) }
     }

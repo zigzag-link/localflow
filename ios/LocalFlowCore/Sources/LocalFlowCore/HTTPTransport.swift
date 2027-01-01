@@ -89,7 +89,9 @@ private final class Body: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         try? handle?.close()
-        if let error = problem ?? error { done?.resume(throwing: error) } else if let response = task.response as? HTTPURLResponse { done?.resume(returning: response) } else {
+        // A reset connection can come as a POSIX error. What is not about the file here is a lost connection.
+        let lost = error.map { $0 as? URLError ?? URLError(.networkConnectionLost) }
+        if let error = problem ?? lost { done?.resume(throwing: error) } else if let response = task.response as? HTTPURLResponse { done?.resume(returning: response) } else {
             done?.resume(throwing: URLError(.badServerResponse))
         }
         done = nil

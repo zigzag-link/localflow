@@ -1,7 +1,7 @@
 import Foundation
 
 /// The photos that can be sent without paying. A photo counts once, when it is on a computer, however many
-/// files it has and however often it is sent.
+/// files it has and however often it is sent. Other files are free: only what the app would save in Photos counts.
 public final class FreePhotos: @unchecked Sendable { // everything goes through `lock`
     public let limit: Int
     private let lock = NSLock()
@@ -25,6 +25,7 @@ public final class FreePhotos: @unchecked Sendable { // everything goes through 
     public func setPaid(_ paid: Bool) { lock.withLock { isPaid = paid } }
 
     public func arrived(_ item: SendItem) {
+        guard Self.counts(item) else { return }
         let photo = Self.photo(of: item)
         let now: Int? = lock.withLock {
             guard !isPaid, used < limit, !photos.contains(photo) else { return nil }
@@ -35,16 +36,21 @@ public final class FreePhotos: @unchecked Sendable { // everything goes through 
         if let now { keep(now) }
     }
 
-    private static func photo(of item: SendItem) -> String { item.assetID ?? item.id.uuidString }
+    private static func counts(_ item: SendItem) -> Bool { item.pick == nil || Kinds.target(for: item.name ?? "") == .photos }
+
+    private static func photo(of item: SendItem) -> String {
+        item.assetID ?? (item.pick == nil ? item.id.uuidString : "file:\(item.name ?? ""):\(item.size ?? 0)") // chosen again it has another id
+    }
 
     /// How many photos of these would be counted.
-    public func count(_ items: [SendItem]) -> Int { Set(items.map(Self.photo)).count { !photos.contains($0) } }
+    public func count(_ items: [SendItem]) -> Int { Set(items.filter(Self.counts).map(Self.photo)).count { !photos.contains($0) } }
 
-    /// The first of these that are still free, whole photos only.
+    /// The first photos of these that are still free, whole ones only, and every other file.
     public func part(of items: [SendItem]) -> [SendItem] {
         let left = left
         var new: Set<String> = []
         return items.filter {
+            guard Self.counts($0) else { return true }
             let photo = Self.photo(of: $0)
             if photos.contains(photo) || new.contains(photo) { return true }
             guard new.count < left else { return false }

@@ -511,6 +511,42 @@ actor FakePC: PCLink {
         #expect((0..<30).allSatisfy { record.contains("asset\($0)#1") })
     }
 
+    /// Files chosen in the Files app: nobody has to choose them again after the app was closed.
+    @Test func aClosedAppGoesOnWithPickedFiles() async throws {
+        let pc = FakePC()
+        await pc.set(asks: true, trouble: { _, row, _ in if row >= 2 { try await Task.sleep(for: .seconds(30)) } })
+        for i in 0..<20 { _ = try files.make("Trip/day \(i % 2)/f\(i).txt", bytes: 1000) }
+        let store = files.folder.appending(path: "picked.json")
+        let picked = PickedFiles(file: store)
+        let first = try engine(pc, patient: false, ahead: 3000, library: picked)
+        await first.start(picked.add([files.folder.appending(path: "Trip")]), source: nil)
+        _ = try await until(first) { $0.sent == 2 }
+        #expect(await pc.offers.count == 1) // all sizes are known, so one question
+        await first.save()
+
+        await pc.set()
+        let second = try engine(pc, library: PickedFiles(file: store))
+        #expect(await second.snapshot().needsReselect == 0)
+        await second.resume()
+        #expect(try await until(second) { $0.phase == .finished }.sent == 20)
+        #expect(Set(await pc.savedNames) == Set((0..<20).map { "Trip/day \($0 % 2)/f\($0).txt" }))
+    }
+
+    /// Stopped while most of them had no copy yet.
+    @Test func stoppedPickedFilesCanGoOn() async throws {
+        let pc = FakePC()
+        await pc.set { _, _, _ in try await Task.sleep(for: .milliseconds(30)) }
+        for i in 0..<20 { _ = try files.make("Trip/f\(i).txt", bytes: 1000) }
+        let picked = PickedFiles(file: files.folder.appending(path: "picked.json"))
+        let e = try engine(pc, ahead: 3000, library: picked)
+        await e.start(picked.add([files.folder.appending(path: "Trip")]), source: nil)
+        _ = try await until(e) { $0.sent >= 2 }
+        await e.stop()
+        #expect(await e.snapshot().needsReselect == 0)
+        await e.resume()
+        #expect(try await until(e) { $0.phase == .finished }.sent == 20)
+    }
+
     @Test func clearingForgetsAndLeavesNoCopies() async throws {
         let pc = FakePC()
         await pc.set(answer: .denied, asks: true)

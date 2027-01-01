@@ -17,20 +17,24 @@ public enum Kinds {
 }
 
 /// What became of a file that was saved.
-public struct Saved: Sendable {
+public struct Saved: Codable, Sendable {
     /// Why a photo is in Files.
     public enum Detour: String, Codable, Sendable { case noAccess, refused }
     public var target: SaveTarget
     /// Its place inside the folder that the Files app shows.
     public var fileName: String?
     public var detour: Detour?
+    /// What Photos calls it.
+    public var assetID: String?
 
-    public init(target: SaveTarget, fileName: String? = nil, detour: Detour? = nil) { self.target = target; self.fileName = fileName; self.detour = detour }
+    public init(target: SaveTarget, fileName: String? = nil, detour: Detour? = nil, assetID: String? = nil) { self.target = target; self.fileName = fileName; self.detour = detour; self.assetID = assetID }
 }
 
 public protocol FileSaver: Sendable {
-    /// Returns once the file is safe: the computer then takes it off its list.
-    func save(_ part: URL, name: String, to target: SaveTarget) async throws -> Saved
+    /// Returns once the file is safe: the computer then takes it off its list. `about` hears where it will be, just before.
+    func save(_ part: URL, name: String, to target: SaveTarget, about: @escaping @Sendable (Saved) -> Void) async throws -> Saved
+    /// Looks for something `about` was told. False when that cannot be seen: a file twice is better than none.
+    func isThere(_ saved: Saved) async -> Bool
 }
 
 /// A file on its way from the computer.
@@ -68,6 +72,8 @@ public actor Receiver {
     private let link: any PCLink
     private let saver: any FileSaver
     private let parts: URL
+    /// A note for each file that is being saved, in case the app dies before it is in `store`.
+    private let notes: URL
     private let freeSpace: @Sendable () -> Int64
     private let every: Duration
     private var store: ReceivedStore
@@ -93,6 +99,8 @@ public actor Receiver {
         try? FileManager.default.removeItem(at: all)
         parts = all.appending(path: UUID().uuidString) // an earlier receiver may still be deleting its own
         try? FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        notes = folder.appending(path: "saving")
+        try? FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         store = ReceivedStore(file: folder.appending(path: "received.json"))
         (changes, changed) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         changed.yield()
@@ -113,8 +121,9 @@ public actor Receiver {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false; queue = []; seen = []; changed.yield() }
+        await readNotes()
         guard let listed = try? await link.outbox() else { return }
-        let ids = Set(listed.map(\.id)), saved = store.unconfirmed
+        let ids = Set(listed.map(\.id)), saved = store.unconfirmed + store.told.filter(ids.contains)
         seen = Set(saved) // these are here: also one confirmed just now is still on this list
         for id in saved { if ids.contains(id) { await confirm(id) } else { store.confirmed(id) } }
         let wanted = Set(listed.map { part(of: $0).lastPathComponent })
@@ -207,17 +216,37 @@ public actor Receiver {
             failed(file, Self.isFull(error) ? .phoneFull : error as? PCError == .notFound ? .gone : .other)
             return true
         }
-        let saved: Saved
-        do { saved = try await saver.save(part, name: file.name, to: Kinds.target(for: file.name)) } catch {
+        let saved: Saved, note = notes.appending(path: "\(part.deletingPathExtension().lastPathComponent).json")
+        defer { try? FileManager.default.removeItem(at: note) }
+        do {
+            saved = try await saver.save(part, name: file.name, to: Kinds.target(for: file.name)) { place in
+                try? SendLedger.writeProtected(JSONEncoder().encode(Note(file: file, saved: place)), to: note)
+            }
+        } catch {
             try? FileManager.default.removeItem(at: part)
             failed(file, Self.isFull(error) ? .phoneFull : .other)
             return true
         }
         try? FileManager.default.removeItem(at: part)
         troubles[file.id] = nil
-        store.add(ReceivedItem(name: ((saved.fileName ?? file.name) as NSString).lastPathComponent, size: file.size, target: saved.target, fileName: saved.fileName, detour: saved.detour), waitingFor: file.id)
+        arrived(file, saved)
         await confirm(file.id)
         return true
+    }
+
+    private func arrived(_ file: OutboxFile, _ saved: Saved) {
+        store.add(ReceivedItem(name: ((saved.fileName ?? file.name) as NSString).lastPathComponent, size: file.size, target: saved.target, fileName: saved.fileName, detour: saved.detour), waitingFor: file.id)
+    }
+
+    private struct Note: Codable { let file: OutboxFile, saved: Saved }
+
+    /// What an app that died was saving: it may have got there.
+    private func readNotes() async {
+        for url in (try? FileManager.default.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil)) ?? [] {
+            if let note = try? JSONDecoder().decode(Note.self, from: Data(contentsOf: url)), !store.unconfirmed.contains(note.file.id), !store.told.contains(note.file.id),
+               await saver.isThere(note.saved) { arrived(note.file, note.saved) }
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     /// Without this the computer would offer the file again, so it is tried until it gets through.

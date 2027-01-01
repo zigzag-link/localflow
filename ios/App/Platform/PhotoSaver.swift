@@ -9,26 +9,35 @@ struct PhotoSaver: FileSaver {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         return status == .authorized || status == .limited
     }
-    var add: @Sendable (URL, String) async throws -> Void = Self.addToPhotos
+    var add: @Sendable (URL, String, @escaping @Sendable (Saved) -> Void) async throws -> Void = Self.addToPhotos
 
-    func save(_ part: URL, name: String, to target: SaveTarget) async throws -> Saved {
+    func save(_ part: URL, name: String, to target: SaveTarget, about: @escaping @Sendable (Saved) -> Void) async throws -> Saved {
         var detour: Saved.Detour?
         if target == .photos {
             if await mayAdd() {
                 do {
-                    try await add(part, name)
+                    try await add(part, name, about)
                     return Saved(target: .photos)
                 } catch { detour = .refused }
             } else { detour = .noAccess }
         }
-        return Saved(target: .files, fileName: try files.take(part, name: name), detour: detour)
+        return Saved(target: .files, fileName: try files.take(part, name: name) { [detour] in about(Saved(target: .files, fileName: $0, detour: detour)) }, detour: detour)
     }
 
-    @Sendable private static func addToPhotos(_ file: URL, _ name: String) async throws {
+    /// Photos can only be looked through with access to the library.
+    func isThere(_ saved: Saved) async -> Bool {
+        if let place = saved.fileName { return files.isThere(place) }
+        guard let id = saved.assetID, PhotoLibrary.hasAccess() else { return false }
+        return PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).count > 0
+    }
+
+    @Sendable private static func addToPhotos(_ file: URL, _ name: String, _ about: @escaping @Sendable (Saved) -> Void) async throws {
         try await PHPhotoLibrary.shared().performChanges {
             let options = PHAssetResourceCreationOptions()
             options.originalFilename = (name as NSString).lastPathComponent
-            PHAssetCreationRequest.forAsset().addResource(with: Kinds.isVideo(name) ? .video : .photo, fileURL: file, options: options)
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: Kinds.isVideo(name) ? .video : .photo, fileURL: file, options: options)
+            about(Saved(target: .photos, assetID: request.placeholderForCreatedAsset?.localIdentifier))
         }
     }
 }

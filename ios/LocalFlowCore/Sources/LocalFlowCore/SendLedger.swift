@@ -17,6 +17,13 @@ public enum FileState: String, Codable, Sendable {
     public var isFinished: Bool { self == .sent || self == .canceled || self == .failed || self == .needsReselect }
 }
 
+/// A file of the Files app: which of the choices it came with, and its place inside that folder. Empty: the choice itself.
+public struct Pick: Codable, Sendable, Equatable {
+    public let root: UUID
+    public let path: String
+    public init(root: UUID, path: String) { self.root = root; self.path = path }
+}
+
 public struct SendItem: Codable, Identifiable, Sendable, Equatable {
     public let id: UUID
     /// Which source it came from, while the app runs.
@@ -24,6 +31,12 @@ public struct SendItem: Codable, Identifiable, Sendable, Equatable {
     public var assetID: String?
     /// Which file of a library photo this is. Such an item can be prepared again at any time.
     public var part: Int?
+    /// A file that was not chosen in the photo library. It can be prepared again as well.
+    public var pick: Pick?
+    /// The copy another app shared, to be deleted once it has arrived.
+    public var shared: UUID?
+    /// The folder it goes to on the PC.
+    public var folder: String?
     /// What "already sent" is remembered by.
     public var key: String?
     public var name: String?
@@ -51,8 +64,12 @@ public struct SendItem: Codable, Identifiable, Sendable, Equatable {
         self.size = size
     }
 
+    /// Its source is still known when the app was closed.
+    var canBePreparedAgain: Bool { part != nil || pick != nil }
     /// What it goes back to when it is not in an offer any more.
-    var stateOutsideOffers: FileState { localFile != nil ? .prepared : part != nil ? .picked : .needsReselect }
+    var stateOutsideOffers: FileState { localFile != nil ? .prepared : canBePreparedAgain ? .picked : .needsReselect }
+    /// What the PC makes its place from.
+    var place: String { [folder, name ?? "file"].compactMap { $0 }.joined(separator: "/") }
 }
 
 /// Every file of a send, kept on disk so that nothing is sent twice after a relaunch.

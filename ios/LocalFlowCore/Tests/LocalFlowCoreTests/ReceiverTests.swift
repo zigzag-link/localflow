@@ -57,10 +57,17 @@ private final class QueuePC: PCLink, @unchecked Sendable { // everything goes th
 private struct FolderSaver: FileSaver {
     let files: ReceivedFiles
     var fails = false
-    func save(_ part: URL, name: String, to target: SaveTarget) async throws -> Saved {
+    /// The app dies right after the file was moved, or right before.
+    var dies: Death?
+    enum Death { case before, after }
+    func save(_ part: URL, name: String, to target: SaveTarget, about: @escaping @Sendable (Saved) -> Void) async throws -> Saved {
         if fails { throw CocoaError(.fileWriteUnknown) }
-        return Saved(target: .files, fileName: try files.take(part, name: name))
+        if dies == .before { about(Saved(target: .files, fileName: name)); try await Task.sleep(for: .seconds(600)) }
+        let place = try files.take(part, name: name) { about(Saved(target: .files, fileName: $0)) }
+        if dies == .after { try await Task.sleep(for: .seconds(600)) }
+        return Saved(target: .files, fileName: place)
     }
+    func isThere(_ saved: Saved) async -> Bool { saved.fileName.map(files.isThere) ?? false }
 }
 
 @Suite struct ReceiverTests {
@@ -129,6 +136,23 @@ private struct FolderSaver: FileSaver {
         await later.pollOnce()
         #expect(pc.downloads == ["a"] && pc.acked == ["a"])
         #expect(await later.state.items.count == 1)
+    }
+
+    @Test(arguments: [(FolderSaver.Death.after, 1), (.before, 2)])
+    fileprivate func anAppThatDiedWhileSavingHasTheFileOnce(_ dies: FolderSaver.Death, _ downloads: Int) async throws {
+        pc.add("a", "a.txt")
+        let first = Receiver(link: pc, saver: FolderSaver(files: ReceivedFiles(folder: documents), dies: dies), folder: test.folder.appending(path: "receive"))
+        let dying = Task { await first.pollOnce() }
+        let notes = test.folder.appending(path: "receive/saving").path
+        try await until { (try? FileManager.default.contentsOfDirectory(atPath: notes))?.isEmpty == false && (dies == .before || read("a.txt") != nil) }
+
+        let second = receiver()
+        await second.pollOnce()
+        #expect(pc.downloads.count == downloads && pc.acked == ["a"])
+        #expect(await second.state.items.map(\.name) == ["a.txt"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: documents.path) == ["a.txt"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: notes).isEmpty)
+        dying.cancel()
     }
 
     /// The computer app died before it had written down that the file is here.
