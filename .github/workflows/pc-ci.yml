@@ -25,3 +25,36 @@ jobs:
       - run: npm test
       # Known holes in the libraries inside the app. Electron and the build tools count as dev: look at them before a release.
       - run: npm audit --omit=dev --audit-level=high
+
+  # [build] in the commit message: the installer and the Store package, to try. Nothing is published from here.
+  build:
+    needs: test
+    if: contains(github.event.head_commit.message, '[build]')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx electron-builder --win nsis --x64 --publish never
+      # the Store brings its own updates
+      - shell: bash
+        run: |
+          cp -r dist/win-unpacked store
+          rm store/resources/elevate.exe store/resources/app-update.yml
+          npx electron-builder --win appx --x64 --config.toolsets.winCodeSign=1.1.0 --prepackaged store --publish never
+          cd dist && sha256sum *.exe *.msix latest.yml | tee SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalFlow
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/*.msix
+            dist/latest.yml
+            dist/SHA256.txt
+          retention-days: 14
