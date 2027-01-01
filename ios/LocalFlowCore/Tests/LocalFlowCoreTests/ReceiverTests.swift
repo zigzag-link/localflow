@@ -82,7 +82,8 @@ private struct FolderSaver: FileSaver {
         #expect(state.items.map(\.name) == ["report.pdf"])
         #expect(state.items.first?.fileName == "report.pdf")
         #expect(state.current.isEmpty && state.waiting == 0 && state.failed.isEmpty)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: test.folder.appending(path: "receive/parts").path).isEmpty)
+        let left = try FileManager.default.subpathsOfDirectory(atPath: test.folder.appending(path: "receive").path)
+        #expect(!left.contains { $0.hasSuffix(".pdf") })
     }
 
     @Test func twoAtATimeAndEachOnce() async throws {

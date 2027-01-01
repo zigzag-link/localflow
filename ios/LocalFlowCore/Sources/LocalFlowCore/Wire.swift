@@ -24,9 +24,18 @@ public enum PCError: Error, Equatable, Sendable {
     /// 409 on an upload.
     case offsetMismatch(received: Int64)
     case notFound
+    /// The file on the computer is not the one it listed.
+    case changed
     case http(Int)
     /// Something answered, but it is not LocalFlow.
     case notLocalFlow
+}
+
+/// GET /api/outbox: a file the computer has for this phone.
+public struct OutboxFile: Codable, Sendable, Equatable, Identifiable {
+    public let id, name: String
+    public let size: Int64
+    public init(id: String, name: String, size: Int64) { self.id = id; self.name = name; self.size = size }
 }
 
 public struct OfferFile: Codable, Sendable, Equatable {

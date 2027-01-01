@@ -14,4 +14,11 @@ public protocol PCLink: Sendable {
     func uploadStatus(offer: String, name: String) async throws -> UploadStatus
     /// `bodyFile` holds exactly the bytes to send: the whole file at offset 0, else its tail. Returns the saved name.
     func upload(offer: String, name: String, row: Int, offset: Int64, bodyFile: URL, progress: (@Sendable (Int64) -> Void)?) async throws -> String
+
+    /// The files the computer has for this phone.
+    func outbox() async throws -> [OutboxFile]
+    /// Goes on after what `file` holds already. The computer keeps the file on its list until `ack`.
+    func download(_ item: OutboxFile, to file: URL, progress: (@Sendable (Int64) -> Void)?) async throws
+    /// The file is saved on this phone.
+    func ack(id: String) async throws
 }

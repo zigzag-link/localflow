@@ -58,49 +58,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow connects to your computer on this Wi-Fi and sends files to it."
+            "value": "LocalFlow connects to your computer on this Wi-Fi to send and receive files."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يتصل LocalFlow بالكمبيوتر على شبكة Wi-Fi هذه ويرسل الملفات إليه."
+            "value": "يتصل LocalFlow بالكمبيوتر على شبكة Wi-Fi هذه لإرسال الملفات واستقبالها."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow se conecta a tu computadora en esta red Wi-Fi y le envía archivos."
+            "value": "LocalFlow se conecta a tu computadora en esta red Wi-Fi para enviar y recibir archivos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow se connecte à votre ordinateur sur ce Wi-Fi et lui envoie des fichiers."
+            "value": "LocalFlow se connecte à votre ordinateur sur ce Wi-Fi pour envoyer et recevoir des fichiers."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow verbindet sich in diesem WLAN mit deinem Computer und sendet Dateien an ihn."
+            "value": "LocalFlow verbindet sich in diesem WLAN mit deinem Computer, um Dateien zu senden und zu empfangen."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow si connette al tuo computer su questa rete Wi-Fi e gli invia i file."
+            "value": "LocalFlow si connette al tuo computer su questa rete Wi-Fi per inviare e ricevere file."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow は、この Wi-Fi にある PC に接続してファイルを送信します。"
+            "value": "LocalFlow は、この Wi-Fi にある PC に接続してファイルを送受信します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow가 이 Wi-Fi에 있는 컴퓨터에 연결하여 파일을 보냅니다."
+            "value": "LocalFlow가 이 Wi-Fi에 있는 컴퓨터에 연결하여 파일을 보내고 받습니다."
           }
         }
       }
@@ -205,6 +205,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "사용자가 선택한 사진을 LocalFlow가 사진 보관함에서 직접 읽어 컴퓨터로 보냅니다."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow saves the photos and videos you send from your computer in your library."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحفظ LocalFlow في مكتبتك الصور والفيديوهات التي ترسلها من الكمبيوتر."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow guarda en tu fototeca las fotos y los videos que envías desde tu computadora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow enregistre dans votre photothèque les photos et vidéos que vous envoyez depuis votre ordinateur."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow sichert die Fotos und Videos, die du von deinem Computer sendest, in deiner Mediathek."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow salva nella tua libreria le foto e i video che invii dal tuo computer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow は、PC から送信した写真とビデオを写真ライブラリに保存します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컴퓨터에서 보낸 사진과 비디오를 LocalFlow가 사진 보관함에 저장합니다."
           }
         }
       }

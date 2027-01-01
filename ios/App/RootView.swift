@@ -33,11 +33,11 @@ struct RootView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let pairing = app.pairing, let send = app.send {
+        if let pairing = app.pairing, let send = app.send, let receive = app.receive {
             if app.showsAcceptHint {
                 AcceptHintView { app.showsAcceptHint = false }
             } else {
-                HomeView(pairing: pairing, send: send)
+                HomeView(pairing: pairing, send: send, receive: receive)
                     .environment(app)
             }
         } else {
@@ -46,14 +46,17 @@ struct RootView: View {
     }
 }
 
-enum AppPage { case home, transfers, plans, settings }
+enum AppPage { case home, receive, transfers, plans, settings }
 
 /// The pages of the Windows app's sidebar that exist on the phone so far, and the plans.
-struct MainTabs<Home: View, Transfers: View, Plans: View, Settings: View>: View {
+struct MainTabs<Home: View, Receive: View, Transfers: View, Plans: View, Settings: View>: View {
     @Binding var page: AppPage
     /// Files on their way now.
     let live: Int
+    /// Files that came and were not looked at yet.
+    let new: Int
     @ViewBuilder let home: Home
+    @ViewBuilder let receive: Receive
     @ViewBuilder let transfers: Transfers
     @ViewBuilder let plans: Plans
     @ViewBuilder let settings: Settings
@@ -61,6 +64,8 @@ struct MainTabs<Home: View, Transfers: View, Plans: View, Settings: View>: View 
     var body: some View {
         TabView(selection: $page) {
             Tab("Home", systemImage: "house", value: AppPage.home) { NavigationStack { home } }
+            Tab("Receive", systemImage: "arrow.down.to.line", value: AppPage.receive) { NavigationStack { receive } }
+                .badge(new)
             Tab("Transfers", systemImage: "arrow.up.arrow.down", value: AppPage.transfers) { NavigationStack { transfers } }
                 .badge(live)
             Tab("Subscription", systemImage: "infinity", value: AppPage.plans) { NavigationStack { plans } }
@@ -72,13 +77,16 @@ struct MainTabs<Home: View, Transfers: View, Plans: View, Settings: View>: View 
 struct HomeView: View {
     let pairing: Pairing
     let send: SendModel
+    let receive: ReceiveModel
     @State private var page = AppPage.home
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        MainTabs(page: $page, live: send.current.count) {
+        MainTabs(page: $page, live: send.current.count, new: receive.unseen) {
             SendScreen(model: send, shop: app.shop, pcName: pairing.pcName, showTransfers: { page = .transfers }, showPlans: { page = .plans })
+        } receive: {
+            ReceiveScreen(model: receive, isOnline: send.isOnline)
         } transfers: {
             TransfersContent(progress: send.progress, current: send.current, failed: send.failed, history: send.history.sends, pcName: pairing.pcName, speed: send.speed, secondsLeft: send.secondsLeft,
                              stop: send.stop, retry: send.retry, clearHistory: send.clearHistory)
@@ -87,6 +95,8 @@ struct HomeView: View {
         } settings: {
             SettingsContent(pcName: pairing.pcName, phoneName: pairing.phoneName, isOnline: send.isOnline, disconnect: app.disconnect)
         }
+        .onChange(of: page, initial: true) { receive.isShown = page == .receive }
+        .sensoryFeedback(.success, trigger: receive.batches)
         .onChange(of: phase) { if phase == .background { send.save() } }
         .sensoryFeedback(trigger: send.progress.phase) { _, new in
             switch new {
@@ -113,7 +123,7 @@ private struct ScreenGallery: View {
     init(screen: String) {
         isScrolled = screen.hasSuffix("-scrolled")
         self.screen = screen.replacing("-scrolled", with: "")
-        _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen.hasPrefix("tab-plans") ? .plans : screen.hasPrefix("settings") ? .settings : .home)
+        _page = State(initialValue: screen.hasPrefix("transfers") ? .transfers : screen.hasPrefix("receive") ? .receive : screen.hasPrefix("tab-plans") ? .plans : screen.hasPrefix("settings") ? .settings : .home)
     }
 
     var body: some View {
@@ -128,9 +138,11 @@ private struct ScreenGallery: View {
         case "plans-none": NavigationStack { PaywallContent(offers: [], freeLeft: 0, limit: 1000, close: {}) }
         case "pick-number": NumberSheet { _ in }
         default:
-            MainTabs(page: $page, live: current.count) {
+            MainTabs(page: $page, live: current.count, new: screen == "home-choose" ? 3 : 0) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: !["home-offline", "send-lost"].contains(screen), failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
                                     speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, goesOnByItself: screen == "send-lost", asksToSendAll: screen == "home-again"))
+            } receive: {
+                AnyView(ReceiveContent(state: received, isOnline: screen != "receive-offline", playing: screen == "receive-playing" ? .init(id: Self.received[2].id, name: Self.received[2].name, isPlaying: true, time: 754, duration: 3120) : nil))
             } transfers: {
                 AnyView(TransfersContent(progress: progress, current: current, failed: failed, history: history, pcName: "DESKTOP-ONE", speed: speed, secondsLeft: secondsLeft))
             } plans: {
@@ -197,6 +209,23 @@ private struct ScreenGallery: View {
             PastSend(id: UUID(), date: Date() - hours * 3600, pcName: "DESKTOP-ONE", sent: sent, failed: failed, bytes: bytes, outcome: outcome)
         }
         return ["home-first", "transfers-empty"].contains(screen) ? [] : [past(2, 1000, 6_800_000_000), past(27, 212, 1_240_000_000, failed: isStore ? 0 : 2), past(75, 64, 310_000_000, isStore ? .done : .canceled), past(200, 1, 2_400_000)]
+    }
+    private static let received: [ReceivedItem] = {
+        func came(_ minutes: Double, _ name: String, _ size: Int64, _ target: SaveTarget = .files, _ detour: Saved.Detour? = nil) -> ReceivedItem {
+            ReceivedItem(name: name, size: size, time: Date() - minutes * 60, target: target, fileName: target == .files ? name : nil, detour: detour)
+        }
+        return [came(1, "IMG_2041.jpg", 3_400_000, .photos), came(1, "holiday.mov", 184_000_000, .photos), came(3, "محاضرة 4.mp3", 48_000_000), came(65, "Invoice 2027-01 final version for the accountant.pdf", 820_000), came(300, "clip.mp4", 96_000_000, .files, .refused), came(2900, "scan.png", 1_200_000, .files, .noAccess)]
+    }()
+    private var received: ReceiveState {
+        var s = ReceiveState()
+        guard !["receive-empty", "receive-offline"].contains(screen) else { return s }
+        s.items = Self.received
+        if screen == "receive" {
+            s.current = [Incoming(id: "1", name: "Aswan trip.mp4", size: 1_240_000_000, received: 540_000_000), Incoming(id: "2", name: "IMG_2042.jpg", size: 3_100_000, received: 2_600_000)]
+            s.waiting = 12
+            s.failed = [NotReceived(id: "3", name: "movie.mkv", reason: .phoneFull), NotReceived(id: "4", name: "old notes.docx", reason: .gone), NotReceived(id: "5", name: "data.bin", reason: .other)]
+        }
+        return s
     }
     private func item(_ name: String, _ size: Int64, _ sample: Int = 0) -> SendItem { SendItem(batch: UUID(), assetID: Self.samples.indices.contains(sample) ? Self.samples[sample] : nil, name: name, size: size) }
     private var failed: [SendItem] { ["send-failed", "transfers"].contains(screen) ? [item("IMG_0098.MOV", 0), item("IMG_0099.HEIC", 0)] : [] }

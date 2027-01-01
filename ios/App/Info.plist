@@ -43,14 +43,24 @@
 	<key>NSCameraUsageDescription</key>
 	<string>LocalFlow uses the camera to scan the QR code on your computer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>LocalFlow connects to your computer on this Wi-Fi and sends files to it.</string>
+	<string>LocalFlow connects to your computer on this Wi-Fi to send and receive files.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>LocalFlow saves the photos and videos you send from your computer in your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>LocalFlow reads the photos you choose straight from your library, to send them to your computer.</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

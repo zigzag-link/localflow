@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor @Observable final class AppModel {
     private(set) var pairing: Pairing?
     private(set) var send: SendModel?
+    private(set) var receive: ReceiveModel?
     /// True from the moment of pairing until the person has seen how to be asked less.
     var showsAcceptHint = false
     private let store: PairingStore
@@ -14,7 +15,7 @@ import SwiftUI
         // A pairing without its key (a restored phone) is no use: connect again.
         pairing = Keychain.token() == nil ? nil : store.load()
         if let pairing, let token = Keychain.token() { remember(pairing, token: token) } // paired before the app kept these
-        connectSend()
+        connect()
     }
 
     /// `isNew`: false when this computer trusted the phone already.
@@ -23,7 +24,7 @@ import SwiftUI
         try store.save(new)
         pairing = new
         remember(new, token: token)
-        connectSend()
+        connect()
         showsAcceptHint = isNew
     }
 
@@ -35,9 +36,12 @@ import SwiftUI
         try? Keychain.setKnown(known)
     }
 
-    private func connectSend() {
+    private func connect() {
         guard let pairing, let token = Keychain.token() else { return }
-        send = SendModel(pairing: pairing, token: token, shop: shop) { [weak self] in self?.disconnect() }
+        let place = PCPlace(pairing.address)
+        send = SendModel(pairing: pairing, place: place, token: token, shop: shop) { [weak self] in self?.disconnect() }
+        receive?.leave()
+        receive = ReceiveModel(place: place, token: token)
     }
 
     /// Takes the address out of a QR code, when it is that of the paired computer. nil: it is. The key is not
@@ -61,6 +65,8 @@ import SwiftUI
         pairing = nil
         send?.leave()
         send = nil
+        receive?.leave()
+        receive = nil
         showsAcceptHint = false
     }
 }

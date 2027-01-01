@@ -38,14 +38,14 @@ import SwiftUI
 
     static let mostCompatibleKey = "mostCompatible"
 
-    init(pairing: Pairing, token: String, shop: Shop, signedOut: @escaping () -> Void) {
+    init(pairing: Pairing, place: PCPlace, token: String, shop: Shop, signedOut: @escaping () -> Void) {
         self.shop = shop
         self.signedOut = signedOut
         pcName = pairing.pcName
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpMaximumConnectionsPerHost = 6 // 4 uploads and the short requests
         configuration.waitsForConnectivity = false
-        place = PCPlace(pairing.address)
+        self.place = place
         client = PCClient(place: place, token: token, transport: URLSessionTransport(configuration: configuration))
         let folder = SharedPaths.container.appending(path: "send")
         let own = Self.folder(for: pairing.pcID, in: folder)
@@ -153,7 +153,7 @@ import SwiftUI
         Task {
             await engine?.stop()
             if let end = await engine?.snapshot(), end.hasRest { remember(end, .canceled) }
-            UIApplication.shared.isIdleTimerDisabled = false
+            Awake.keep(false, for: "send")
         }
     }
 
@@ -220,7 +220,7 @@ import SwiftUI
     /// A locked phone cannot see that the computer is back. After half an hour the battery matters more.
     private func keepAwake() {
         if !goesOnByItself { waitsSince = nil } else if waitsSince == nil { waitsSince = .now }
-        UIApplication.shared.isIdleTimerDisabled = progress.isActive || waitsSince.map { Date.now.timeIntervalSince($0) < 1800 } == true
+        Awake.keep(progress.isActive || waitsSince.map { Date.now.timeIntervalSince($0) < 1800 } == true, for: "send")
     }
 
     /// Back to the start after a send.
@@ -257,7 +257,7 @@ import SwiftUI
         keepAwake()
     }
 
-    private nonisolated static func freeSpace() -> Int64 {
+    nonisolated static func freeSpace() -> Int64 {
         let values = try? SharedPaths.container.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage ?? .max
     }

@@ -100,6 +100,37 @@ public struct PCClient: PCLink {
         request("POST", "/api/upload", query: ["offer": offer, "name": name, "n": String(row), "offset": String(offset)])
     }
 
+    // MARK: - receiving
+
+    public func outbox() async throws -> [OutboxFile] {
+        struct Answer: Decodable { let files: [OutboxFile] }
+        return try decode(Answer.self, await call("GET", "/api/outbox")).files
+    }
+
+    public func download(_ item: OutboxFile, to file: URL, progress: (@Sendable (Int64) -> Void)?) async throws {
+        if !FileManager.default.fileExists(atPath: file.path), !FileManager.default.createFile(atPath: file.path, contents: nil) { throw CocoaError(.fileWriteUnknown) }
+        let have = Receiver.size(of: file)
+        var request = request("GET", "/api/download/\(item.id)", query: ["inline": "1"]) // inline: it stays on the list
+        // Always a range, also from the start: PC 1.5.1 fails on an empty file without one.
+        request.setValue("bytes=\(have)-", forHTTPHeaderField: "Range")
+        let length: @Sendable (HTTPURLResponse) throws -> Int64 = { response in
+            let range = response.value(forHTTPHeaderField: "Content-Range") ?? "", total = range.split(separator: "/").last.flatMap { Int64($0) }
+            switch response.statusCode {
+            case 206:
+                guard let total, range.hasPrefix("bytes \(have)-"), have == 0 || total == item.size else { throw PCError.changed }
+                return total
+            case 416: // nothing after what is here
+                guard have == 0, total == 0 else { throw PCError.changed }
+                return 0
+            case let status: throw Self.commonError(status)
+            }
+        }
+        let response = try await reach { try await transport.download(request, to: file, check: { _ = try length($0) }, progress: progress) }
+        guard try length(response) == Receiver.size(of: file) else { throw PCError.changed }
+    }
+
+    public func ack(id: String) async throws { _ = try await call("POST", "/api/outbox/ack", body: ["id": id]) }
+
     // MARK: - requests
 
     func request(_ method: String, _ path: String, query: [String: String] = [:]) -> URLRequest {
