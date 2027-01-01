@@ -7,8 +7,8 @@ struct TestFiles {
     let folder = FileManager.default.temporaryDirectory.appending(path: "send-\(UUID().uuidString)")
 
     func make(_ name: String, bytes: Int) throws -> URL {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: name)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         var data = Data(count: bytes)
         if bytes > 0 { data.withUnsafeMutableBytes { arc4random_buf($0.baseAddress!, $0.count) } }
         try data.write(to: url)
