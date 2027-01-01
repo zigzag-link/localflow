@@ -78,7 +78,7 @@ function normalizePeer(info, address) {
     alias: String(info.alias || 'LocalSend').slice(0, 60),
     deviceModel: info.deviceModel ? String(info.deviceModel).slice(0, 60) : null,
     deviceType: DEVICE_TYPES.has(info.deviceType) ? info.deviceType : 'desktop',
-    version: String(info.version || '2.0'),
+    version: String(info.version || '2.0').slice(0, 20),
     port: Number(info.port) || LS_PORT,
     protocol: info.protocol === 'http' ? 'http' : 'https',
     download: !!info.download,
@@ -299,7 +299,7 @@ class LocalSend {
           let parsed = null;
           try { parsed = JSON.parse(text); } catch { /* empty */ }
           resolve({ status: res.statusCode, body: parsed });
-        });
+        }, 1024 * 1024 + 200 * Object.keys(body?.files || {}).length); // an accepted offer is answered with an id for each file
       });
       req.on('timeout', () => req.destroy(new Error('Timed out')));
       req.on('error', reject);
@@ -365,7 +365,7 @@ class LocalSend {
     const files = body && typeof body.files === 'object' && body.files ? body.files : null;
     if (!files || !Object.keys(files).length || Object.keys(files).length > 5000) return send(res, 400, { message: 'Invalid body' });
     const sender = normalizePeer(body.info || {}, ip);
-    if (sender.fingerprint && sender.fingerprint !== this.fingerprint) this.addPeer(sender);
+    if (isFingerprint(sender.fingerprint) && sender.fingerprint !== this.fingerprint) this.addPeer(sender);
 
     const text = messageOf(files);
     if (text !== null) {
