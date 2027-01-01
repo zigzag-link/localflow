@@ -11,6 +11,7 @@ private final class QueuePC: PCLink, @unchecked Sendable { // everything goes th
     private var trouble: [String: [Trouble]] = [:]
     private var isAway = false, ackFails = false
     private var slow: [String: Duration] = [:]
+    private var limits: [Int64] = []
     private var asked: [String] = [], acks: [String] = [], offsets: [Int] = [], atOnce = 0, most = 0
 
     func add(_ id: String, _ name: String, _ data: Data = Data("hello".utf8), _ trouble: [Trouble] = []) {
@@ -19,6 +20,7 @@ private final class QueuePC: PCLink, @unchecked Sendable { // everything goes th
     func set(isAway: Bool? = nil, ackFails: Bool? = nil) { lock.withLock { self.isAway = isAway ?? self.isAway; self.ackFails = ackFails ?? self.ackFails } }
     func makeSlow(_ id: String, _ time: Duration) { lock.withLock { slow[id] = time } }
     func takeOffTheList(_ id: String) { lock.withLock { files.removeAll { $0.id == id } } }
+    var allowed: [Int64] { lock.withLock { limits } }
     var downloads: [String] { lock.withLock { asked } }
     var acked: [String] { lock.withLock { acks } }
     var startedAt: [Int] { lock.withLock { offsets } }
@@ -26,10 +28,10 @@ private final class QueuePC: PCLink, @unchecked Sendable { // everything goes th
 
     func outbox() async throws -> [OutboxFile] { try lock.withLock { if isAway { throw PCError.unreachable }; return files } }
 
-    func download(_ item: OutboxFile, to file: URL, progress: (@Sendable (Int64) -> Void)?) async throws {
+    func download(_ item: OutboxFile, to file: URL, limit: Int64, progress: (@Sendable (Int64) -> Void)?) async throws {
         let have = (try? Data(contentsOf: file)) ?? Data()
         let (data, problem) = lock.withLock { () -> (Data, Trouble?) in
-            asked.append(item.id); offsets.append(have.count)
+            asked.append(item.id); offsets.append(have.count); limits.append(limit)
             atOnce += 1; most = max(most, atOnce)
             return (bytes[item.id]!, trouble[item.id]!.isEmpty ? nil : trouble[item.id]!.removeFirst())
         }
@@ -210,6 +212,16 @@ private struct FolderSaver: FileSaver {
         await receiver.pollOnce()
         #expect(await receiver.state.items.count == 1)
         #expect(await receiver.state.failed.map(\.reason) == [.phoneFull])
+        #expect(pc.allowed.allSatisfy { $0 <= 100_000 })
+    }
+
+    /// Files on their way stay out of iCloud and of backups. The list of what came does not.
+    @Test func partsAreNotBackedUp() throws {
+        _ = receiver()
+        let folder = test.folder.appending(path: "receive")
+        let isLeftOut = { (name: String) in try folder.appending(path: name).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup }
+        #expect(try isLeftOut("parts") == true)
+        #expect(try isLeftOut("") != true)
     }
 
     @Test func aPartNobodyNeedsIsDeleted() async throws {
@@ -344,7 +356,7 @@ private struct FolderSaver: FileSaver {
         try await queue([original], on: pc, for: phone.deviceID)
         let item = try #require(try await phone.client.outbox().first)
         let file = test.folder.appending(path: "part"), heard = Highest()
-        try await phone.client.download(item, to: file) { heard.add($0) }
+        try await phone.client.download(item, to: file, limit: .max) { heard.add($0) }
         #expect(try TestFiles.sha(file) == TestFiles.sha(original))
         #expect(heard.all.count > 1 && heard.all == heard.all.sorted() && heard.all.last == 5_000_000)
         #expect(try await phone.client.outbox() == [item])
@@ -361,7 +373,7 @@ private struct FolderSaver: FileSaver {
         let item = try #require(try await phone.client.outbox().first)
         let file = test.folder.appending(path: "part"), heard = Highest()
         try Data(contentsOf: original).prefix(120_000).write(to: file)
-        try await phone.client.download(item, to: file) { heard.add($0) }
+        try await phone.client.download(item, to: file, limit: .max) { heard.add($0) }
         #expect(try TestFiles.sha(file) == TestFiles.sha(original))
         #expect(heard.all.first.map { $0 > 120_000 } == true)
     }
@@ -376,10 +388,10 @@ private struct FolderSaver: FileSaver {
         let file = test.folder.appending(path: "part")
         try Data(count: 100).write(to: file)
         _ = try test.make("a.bin", bytes: 200_000)
-        await #expect(throws: PCError.changed) { try await phone.client.download(item, to: file, progress: nil) }
+        await #expect(throws: PCError.changed) { try await phone.client.download(item, to: file, limit: .max, progress: nil) }
         #expect(try Data(contentsOf: file).count == 100)
         try FileManager.default.removeItem(at: file)
-        try await phone.client.download(item, to: file, progress: nil) // from the start it is just a newer file
+        try await phone.client.download(item, to: file, limit: .max, progress: nil) // from the start it is just a newer file
         #expect(try Data(contentsOf: file).count == 200_000)
     }
 
@@ -390,9 +402,20 @@ private struct FolderSaver: FileSaver {
         try await queue([test.make("empty.txt", bytes: 0)], on: pc, for: phone.deviceID)
         let item = try #require(try await phone.client.outbox().first)
         let file = test.folder.appending(path: "part")
-        try await phone.client.download(item, to: file, progress: nil)
+        try await phone.client.download(item, to: file, limit: .max, progress: nil)
         #expect(try Data(contentsOf: file).isEmpty)
         #expect(try await phone.client.me() == "DESKTOP-ONE")
+    }
+
+    /// The list may lie about the size, or the file may have grown since.
+    @Test func aFileLargerThanTheRoomIsNotWritten() async throws {
+        let pc = try await PC.start()
+        let phone = try await pc.pairedClient()
+        try await queue([test.make("a.bin", bytes: 300_000)], on: pc, for: phone.deviceID)
+        let item = try #require(try await phone.client.outbox().first)
+        let file = test.folder.appending(path: "part")
+        await #expect(throws: CocoaError.self) { try await phone.client.download(item, to: file, limit: 299_999, progress: nil) }
+        #expect(try Data(contentsOf: file).isEmpty)
     }
 
     @Test func aFileGoneFromTheComputerIsNotFound() async throws {
@@ -403,7 +426,7 @@ private struct FolderSaver: FileSaver {
         let item = try #require(try await phone.client.outbox().first)
         try FileManager.default.removeItem(at: original)
         let file = test.folder.appending(path: "part")
-        await #expect(throws: PCError.notFound) { try await phone.client.download(item, to: file, progress: nil) }
+        await #expect(throws: PCError.notFound) { try await phone.client.download(item, to: file, limit: .max, progress: nil) }
         #expect(try Data(contentsOf: file).isEmpty) // not the text of the error
     }
 

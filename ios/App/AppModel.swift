@@ -38,7 +38,7 @@ import SwiftUI
 
     private func connect() {
         guard let pairing, let token = Keychain.token() else { return }
-        let place = PCPlace(pairing.address)
+        let place = PCPlace(pairing.address, pcID: pairing.pcID)
         send = SendModel(pairing: pairing, place: place, token: token, shop: shop) { [weak self] in self?.disconnect() }
         receive?.leave()
         receive = ReceiveModel(place: place, token: token, pcID: pairing.pcID)

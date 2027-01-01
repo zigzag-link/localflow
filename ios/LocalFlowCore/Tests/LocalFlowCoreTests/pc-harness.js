@@ -3,6 +3,7 @@
 // Prints one JSON line when it is up, then answers one JSON line for every command line on stdin.
 const crypto = require('crypto');
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
@@ -16,6 +17,7 @@ const say = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 let engine;
 const policy = { pair: null, offer: null }; // null: nobody answers, true: accept, false: decline
 let offersSeen = 0;
+let elsewhere = 0;
 
 const settle = () => {
   for (const r of engine.pairRequests.values()) if (r.status === 'pending' && policy.pair !== null) engine.resolvePair(r.id, policy.pair);
@@ -50,6 +52,13 @@ const commands = {
   queue: ({ deviceId, paths }) => engine.queueFiles(deviceId, paths).then((count) => ({ count })),
   restart: async () => { const { port } = engine; await engine.stop(); await start(port); return { code: engine.code }; },
   list: () => ({ files: list(downloads) }),
+  // Someone at the computer's address who sends the phone elsewhere, and what arrives there.
+  redirect: async () => {
+    const listen = (handler) => new Promise((r) => { const s = http.createServer(handler); s.unref(); s.listen(0, '127.0.0.1', () => r(s.address().port)); });
+    const port = await listen((req, res) => { elsewhere++; res.end('{"name":"x"}'); });
+    return { port: await listen((req, res) => { req.resume(); res.writeHead(307, { Location: `http://127.0.0.1:${port}/` }); res.end(); }) };
+  },
+  elsewhere: () => ({ count: elsewhere }),
   prompts: () => ({ count: offersSeen }),
 };
 

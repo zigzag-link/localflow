@@ -4,13 +4,24 @@ import Foundation
 public final class PCPlace: @unchecked Sendable { // everything goes through `lock`
     private let lock = NSLock()
     private var now: PCAddress
+    /// Whose place it is. The key goes nowhere else: another device may have this address by now, or another Wi-Fi.
+    let pcID: String?
+    /// When the computer there last gave that ID.
+    private var sureSince: ContinuousClock.Instant?
 
-    public init(_ address: PCAddress) { now = address }
+    public init(_ address: PCAddress, pcID: String? = nil) {
+        now = address
+        self.pcID = pcID
+    }
 
     public var address: PCAddress {
         get { lock.withLock { now } }
-        set { lock.withLock { now = newValue } }
+        set { lock.withLock { now = newValue; sureSince = nil } }
     }
+
+    var isSure: Bool { lock.withLock { sureSince.map { $0.duration(to: .now) < .seconds(10) } ?? false } }
+    func isSure(of address: PCAddress) { lock.withLock { if now == address { sureSince = .now } } }
+    func doubt() { lock.withLock { sureSince = nil } }
 }
 
 public struct PCClient: PCLink {
@@ -29,7 +40,7 @@ public struct PCClient: PCLink {
 
     public func hello() async throws -> Hello {
         let data = try await call("GET", "/api/hello")
-        guard let hello = try? JSONDecoder().decode(Hello.self, from: data), hello.app == "localflow" else { throw PCError.notLocalFlow }
+        guard let hello = try? JSONDecoder().decode(Hello.self, from: data), hello.app == "localflow", Self.isID(hello.id) else { throw PCError.notLocalFlow }
         return hello
     }
 
@@ -47,7 +58,7 @@ public struct PCClient: PCLink {
         case "pending": return .pending
         case "denied": return .denied
         case "approved":
-            guard let token = a.token, let deviceID = a.deviceId else { throw PCError.notLocalFlow }
+            guard let token = a.token, let deviceID = a.deviceId, Self.isID(a.id) else { throw PCError.notLocalFlow }
             return .approved(token: token, deviceID: deviceID, pcName: a.name, pcID: a.id)
         default: return .expired
         }
@@ -83,6 +94,7 @@ public struct PCClient: PCLink {
 
     public func upload(offer: String, name: String, row: Int, offset: Int64, bodyFile: URL, progress: (@Sendable (Int64) -> Void)?) async throws -> String {
         struct Answer: Decodable { let saved: String?; let canceled: Bool?; let received: Int64? }
+        try await makeSure()
         let request = uploadRequest(offer: offer, name: name, row: row, offset: offset)
         let (data, response) = try await reach { try await transport.send(request, bodyFile: bodyFile, progress: progress) }
         let answer = try? JSONDecoder().decode(Answer.self, from: data)
@@ -104,12 +116,13 @@ public struct PCClient: PCLink {
 
     public func outbox() async throws -> [OutboxFile] {
         struct Answer: Decodable { let files: [OutboxFile] }
-        return try decode(Answer.self, await call("GET", "/api/outbox")).files
+        return try decode(Answer.self, await call("GET", "/api/outbox")).files.filter { (0...1 << 50).contains($0.size) }
     }
 
-    public func download(_ item: OutboxFile, to file: URL, progress: (@Sendable (Int64) -> Void)?) async throws {
+    public func download(_ item: OutboxFile, to file: URL, limit: Int64, progress: (@Sendable (Int64) -> Void)?) async throws {
         if !FileManager.default.fileExists(atPath: file.path), !FileManager.default.createFile(atPath: file.path, contents: nil) { throw CocoaError(.fileWriteUnknown) }
         let have = Receiver.size(of: file)
+        try await makeSure()
         var request = request("GET", "/api/download/\(item.id)", query: ["inline": "1"]) // inline: it stays on the list
         // Always a range, also from the start: PC 1.5.1 fails on an empty file without one.
         request.setValue("bytes=\(have)-", forHTTPHeaderField: "Range")
@@ -117,7 +130,8 @@ public struct PCClient: PCLink {
             let range = response.value(forHTTPHeaderField: "Content-Range") ?? "", total = range.split(separator: "/").last.flatMap { Int64($0) }
             switch response.statusCode {
             case 206:
-                guard let total, range.hasPrefix("bytes \(have)-"), have == 0 || total == item.size else { throw PCError.changed }
+                guard let total, range.hasPrefix("bytes \(have)-"), total >= have, have == 0 || total == item.size else { throw PCError.changed }
+                guard total - have <= limit else { throw CocoaError(.fileWriteOutOfSpace) } // it may be larger than it was on the list
                 return total
             case 416: // nothing after what is here
                 guard have == 0, total == 0 else { throw PCError.changed }
@@ -125,7 +139,7 @@ public struct PCClient: PCLink {
             case let status: throw Self.commonError(status)
             }
         }
-        let response = try await reach { try await transport.download(request, to: file, check: { _ = try length($0) }, progress: progress) }
+        let response = try await reach { try await transport.download(request, to: file, check: length, progress: progress) }
         guard try length(response) == Receiver.size(of: file) else { throw PCError.changed }
     }
 
@@ -148,6 +162,7 @@ public struct PCClient: PCLink {
     }
 
     private func call(_ method: String, _ path: String, query: [String: String] = [:], body: (any Encodable)? = nil, errors: [Int: PCError] = [:]) async throws -> Data {
+        try await makeSure()
         var request = request(method, path, query: query)
         request.timeoutInterval = 8
         if let body { request.httpBody = try JSONEncoder().encode(body) }
@@ -170,9 +185,23 @@ public struct PCClient: PCLink {
     private func reach<T>(_ work: () async throws -> T) async throws -> T {
         do { return try await work() } catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
+            place.doubt()
             throw PCError.unreachable
         }
     }
+
+    /// Asks who is there, without the key, before the key is sent. Anyone else counts as the computer not being there.
+    private func makeSure() async throws {
+        guard let pcID = place.pcID, token != nil, !place.isSure else { return }
+        let asked = place.address
+        let id: String?
+        do { id = try await PCClient(address: asked, token: nil, transport: transport).hello().id } catch is PCError { id = nil }
+        guard id == pcID else { throw PCError.unreachable }
+        place.isSure(of: asked)
+    }
+
+    /// The computer makes its ID of letters and digits. Here it also names folders.
+    private static func isID(_ id: String) -> Bool { (1...64).contains(id.utf8.count) && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } }
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
         do { return try JSONDecoder().decode(type, from: data) } catch { throw PCError.notLocalFlow }

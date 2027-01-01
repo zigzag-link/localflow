@@ -117,6 +117,7 @@ public actor SendEngine {
         self.arrived = arrived
         prepared = folder.appending(path: "prepared")
         try FileManager.default.createDirectory(at: prepared, withIntermediateDirectories: true)
+        prepared.keepOutOfBackup()
         ledger = SendLedger(file: folder.appending(path: "ledger.json"), preparedFolder: prepared)
         let used = Set(ledger.items.compactMap(\.localFile))
         for name in (try? FileManager.default.contentsOfDirectory(atPath: prepared.path)) ?? [] where !used.contains(name) {

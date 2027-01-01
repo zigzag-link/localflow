@@ -11319,54 +11319,54 @@
         }
       }
     },
-    "To connect again you need the code from the computer.": {
+    "This iPhone can connect again without a new approval. To end that, open Devices on the computer, then Remove trust.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To connect again you need the code from the computer."
+            "value": "This iPhone can connect again without a new approval. To end that, open Devices on the computer, then Remove trust."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "للاتصال مرة أخرى ستحتاج إلى الرمز من الكمبيوتر."
+            "value": "يمكن لهذا الآيفون الاتصال مرة أخرى دون موافقة جديدة. لإنهاء ذلك افتح «الأجهزة» على الكمبيوتر ثم «إلغاء الثقة»."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para volver a conectarte necesitas el código de la computadora."
+            "value": "Este iPhone puede volver a conectarse sin una nueva aprobación. Para impedirlo, abre Dispositivos en la computadora y elige Dejar de confiar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour vous reconnecter, il vous faudra le code affiché sur l’ordinateur."
+            "value": "Cet iPhone peut se reconnecter sans nouvelle approbation. Pour l’empêcher, ouvrez Appareils sur l’ordinateur, puis Ne plus faire confiance."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um dich wieder zu verbinden, brauchst du den Code vom Computer."
+            "value": "Dieses iPhone kann sich ohne neue Bestätigung wieder verbinden. Um das zu beenden, öffne auf dem Computer „Geräte“ und dann „Nicht mehr vertrauen“."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per connetterti di nuovo ti servirà il codice del computer."
+            "value": "Questo iPhone può connettersi di nuovo senza una nuova approvazione. Per impedirlo, apri Dispositivi sul computer, poi Rimuovi dispositivo."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "もう一度接続するには、PC に表示されるコードが必要です。"
+            "value": "この iPhone は、新しい承認なしで再接続できます。できないようにするには、PC の「デバイス」で「信頼を解除」を選んでください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다시 연결하려면 컴퓨터에 표시된 코드가 필요합니다."
+            "value": "이 iPhone은 새로운 승인 없이 다시 연결할 수 있습니다. 이를 막으려면 컴퓨터의 기기에서 신뢰 해제를 선택하세요."
           }
         }
       }

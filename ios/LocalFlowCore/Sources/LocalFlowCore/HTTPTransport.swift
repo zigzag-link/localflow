@@ -5,8 +5,8 @@ public protocol HTTPTransport: Sendable {
     func send(_ request: URLRequest, bodyFile: URL?, progress: (@Sendable (Int64) -> Void)?) async throws -> (Data, HTTPURLResponse)
 
     /// Adds the body of the answer to the end of the file, which must exist. `check` sees the answer before anything is
-    /// written, and ends the download by throwing. `progress` gets the size of the file so far.
-    func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Void, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse
+    /// written: it tells how large the file will be, or ends the download by throwing. `progress` gets the size of the file so far.
+    func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Int64, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse
 }
 
 public struct URLSessionTransport: HTTPTransport {
@@ -14,7 +14,7 @@ public struct URLSessionTransport: HTTPTransport {
 
     public init(configuration: URLSessionConfiguration = .ephemeral) {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        session = URLSession(configuration: configuration)
+        session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
     }
 
     public func send(_ request: URLRequest, bodyFile: URL?, progress: (@Sendable (Int64) -> Void)?) async throws -> (Data, HTTPURLResponse) {
@@ -27,7 +27,7 @@ public struct URLSessionTransport: HTTPTransport {
         return (data, http)
     }
 
-    public func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Void, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse {
+    public func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Int64, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse {
         let task = session.dataTask(with: request), body = Body(file: file, check: check, progress: progress)
         task.delegate = body
         return try await withTaskCancellationHandler {
@@ -39,7 +39,14 @@ public struct URLSessionTransport: HTTPTransport {
     }
 }
 
-private final class SentBytes: NSObject, URLSessionTaskDelegate {
+/// The computer never sends the app elsewhere. Someone who does would get the key and the photos.
+private class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+private final class SentBytes: NoRedirects, @unchecked Sendable {
     private let report: @Sendable (Int64) -> Void
 
     init(_ report: @escaping @Sendable (Int64) -> Void) { self.report = report }
@@ -50,16 +57,16 @@ private final class SentBytes: NSObject, URLSessionTaskDelegate {
 }
 
 /// Writes what arrives straight to the disk: a video can be larger than the memory.
-private final class Body: NSObject, URLSessionDataDelegate, @unchecked Sendable { // `done` is set before the start; the rest is only used on the session's queue, one call at a time
+private final class Body: NoRedirects, URLSessionDataDelegate, @unchecked Sendable { // `done` is set before the start; the rest is only used on the session's queue, one call at a time
     private let file: URL
-    private let check: @Sendable (HTTPURLResponse) throws -> Void
+    private let check: @Sendable (HTTPURLResponse) throws -> Int64
     private let progress: (@Sendable (Int64) -> Void)?
     private var handle: FileHandle?
-    private var size: Int64 = 0
+    private var size: Int64 = 0, end: Int64 = 0
     private var problem: (any Error)?
     var done: CheckedContinuation<HTTPURLResponse, any Error>?
 
-    init(file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Void, progress: (@Sendable (Int64) -> Void)?) {
+    init(file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Int64, progress: (@Sendable (Int64) -> Void)?) {
         self.file = file
         self.check = check
         self.progress = progress
@@ -69,6 +76,7 @@ private final class Body: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         guard problem == nil else { return }
         do {
             let handle = try handle ?? open(for: dataTask.response)
+            guard size + Int64(data.count) <= end else { throw PCError.changed } // more than it said
             try handle.write(contentsOf: data)
             size += Int64(data.count)
             progress?(size)
@@ -80,7 +88,7 @@ private final class Body: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
     private func open(for response: URLResponse?) throws -> FileHandle {
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        try check(response)
+        end = try check(response)
         let new = try FileHandle(forWritingTo: file)
         handle = new
         size = Int64(try new.seekToEnd())

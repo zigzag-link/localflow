@@ -32,7 +32,7 @@ public enum UploadDecider {
             case .offerNotAccepted, .notFound: return .needsNewOffer
             case .mismatch(canceled: true): return .canceledOnPC
             case .mismatch: return item.attempts >= maxAttempts ? .leaveAmbiguous : .askStatus(after: Double(min(item.attempts, 5)))
-            case .offsetMismatch(let received): return received > 0 ? .resume(offset: received) : .restart
+            case .offsetMismatch(let received): return received > 0 && received <= item.size ?? received ? .resume(offset: received) : .restart
             case .unreachable, .http(500): return item.attempts >= maxAttempts ? .giveUp : .askStatus(after: Double(min(item.attempts + 1, 5)))
             default: return .fail(error)
             }
@@ -42,7 +42,8 @@ public enum UploadDecider {
     public static func afterStatus(_ status: UploadStatus, item: SendItem) -> UploadAction {
         if status.canceled { return .canceledOnPC }
         if status.done == true { return .markSent }
-        return status.received > 0 && (item.size ?? 0) >= resumeMinimum ? .resume(offset: status.received) : .restart
+        let size = item.size ?? 0
+        return status.received > 0 && status.received <= size && size >= resumeMinimum ? .resume(offset: status.received) : .restart
     }
 
     public static func afterProbe(_ outcome: UploadOutcome, item: SendItem) -> UploadAction {

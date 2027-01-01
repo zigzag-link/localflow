@@ -34,6 +34,6 @@ extension PCLink {
     func uploadStatus(offer: String, name: String) async throws -> UploadStatus { throw NotScripted() }
     func upload(offer: String, name: String, row: Int, offset: Int64, bodyFile: URL, progress: (@Sendable (Int64) -> Void)?) async throws -> String { throw NotScripted() }
     func outbox() async throws -> [OutboxFile] { throw NotScripted() }
-    func download(_ item: OutboxFile, to file: URL, progress: (@Sendable (Int64) -> Void)?) async throws { throw NotScripted() }
+    func download(_ item: OutboxFile, to file: URL, limit: Int64, progress: (@Sendable (Int64) -> Void)?) async throws { throw NotScripted() }
     func ack(id: String) async throws { throw NotScripted() }
 }

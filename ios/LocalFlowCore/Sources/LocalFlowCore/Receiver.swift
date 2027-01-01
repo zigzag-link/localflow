@@ -93,6 +93,7 @@ public actor Receiver {
         try? FileManager.default.removeItem(at: all)
         parts = all.appending(path: UUID().uuidString) // an earlier receiver may still be deleting its own
         try? FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        all.keepOutOfBackup()
         store = ReceivedStore(file: folder.appending(path: "received.json"))
         (changes, changed) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         changed.yield()
@@ -193,8 +194,9 @@ public actor Receiver {
         do {
             // The other one on its way still needs its room.
             let others = current.reduce(Int64(0)) { $1.id == file.id ? $0 : $0 + max($1.size - meter[$1.id], 0) }
-            guard freeSpace() - Self.reserve - others > file.size - before else { throw CocoaError(.fileWriteOutOfSpace) }
-            try await link.download(file, to: part) { [meter, changed] received in
+            let room = freeSpace() - Self.reserve - others
+            guard room > file.size - before else { throw CocoaError(.fileWriteOutOfSpace) }
+            try await link.download(file, to: part, limit: room) { [meter, changed] received in
                 meter[file.id] = received
                 changed.yield()
             }
@@ -262,5 +264,14 @@ private final class Meter: @unchecked Sendable { // everything goes through `loc
     subscript(id: String) -> Int64 {
         get { lock.withLock { bytes[id] ?? 0 } }
         set { lock.withLock { bytes[id] = newValue == 0 ? nil : newValue } }
+    }
+}
+
+extension URL {
+    /// Copies that are only on their way do not belong in iCloud or in a backup on a computer.
+    func keepOutOfBackup() {
+        var folder = self, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
     }
 }

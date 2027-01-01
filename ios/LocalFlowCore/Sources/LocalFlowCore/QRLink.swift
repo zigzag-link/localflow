@@ -30,7 +30,7 @@ public struct QRLink: Equatable, Sendable {
     static func isLocalIPv4(_ host: String) -> Bool {
         let fields = host.split(separator: ".", omittingEmptySubsequences: false)
         let n = fields.compactMap { UInt8($0) }
-        guard fields.count == 4, n.count == 4 else { return false }
+        guard fields.count == 4, n.map(String.init) == fields.map(String.init) else { return false } // 010 is 8 to some readers
         return n[0] == 10 || (n[0] == 172 && (16...31).contains(n[1])) || (n[0] == 192 && n[1] == 168) || (n[0] == 169 && n[1] == 254)
     }
 }

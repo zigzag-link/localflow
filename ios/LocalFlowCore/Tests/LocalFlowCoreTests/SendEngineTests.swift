@@ -659,7 +659,7 @@ struct TroubledTransport: HTTPTransport {
         if let bodyFile, try trouble(request, bodyFile) { throw URLError(.networkConnectionLost) }
         return try await good.send(request, bodyFile: bodyFile, progress: progress)
     }
-    func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Void, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse {
+    func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Int64, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse {
         try await good.download(request, to: file, check: check, progress: progress)
     }
 }

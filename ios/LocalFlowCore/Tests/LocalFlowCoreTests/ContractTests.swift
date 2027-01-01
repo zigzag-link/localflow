@@ -99,9 +99,62 @@ import Testing
         #expect(try await client.hello().app == "localflow")
     }
 
+    /// Another Wi-Fi, or another device at the computer's old address: it must not see the key.
+    @Test func theKeyGoesOnlyToThePairedComputer() async throws {
+        let pc = try await PC.start()
+        let phone = try await pc.pairedClient()
+        let id = try await pc.client().hello().id
+
+        let stranger = Watched()
+        let wrong = PCClient(place: PCPlace(pc.address, pcID: "0123456789ab"), token: phone.token, transport: stranger)
+        await #expect(throws: PCError.unreachable) { try await wrong.me() }
+        await #expect(throws: PCError.unreachable) { try await wrong.outbox() }
+        await #expect(throws: PCError.unreachable) { try await wrong.offer([]) }
+        #expect(stranger.keys == 0 && stranger.all == 3)
+
+        let own = Watched(), place = PCPlace(pc.address, pcID: id)
+        let right = PCClient(place: place, token: phone.token, transport: own)
+        _ = try await right.me()
+        _ = try await right.outbox()
+        #expect(own.keys == 2 && own.all == 3) // asked once who is there
+        place.address = pc.address // after a move it is asked again
+        _ = try await right.me()
+        #expect(own.keys == 3 && own.all == 5)
+    }
+
+    @Test func aRedirectIsNotFollowed() async throws {
+        let pc = try await PC.start()
+        let port = try #require(try await pc.command("redirect").port)
+        let client = PCClient(address: PCAddress(host: "127.0.0.1", port: port), token: "secret", transport: URLSessionTransport())
+        let files = TestFiles(), photo = try files.make("a.bin", bytes: 10)
+        await #expect(throws: PCError.http(307)) { try await client.me() }
+        await #expect(throws: PCError.http(307)) { try await client.upload(offer: "o", name: "a.bin", row: 0, offset: 0, bodyFile: photo, progress: { _ in }) }
+        await #expect(throws: PCError.http(307)) { try await client.upload(offer: "o", name: "a.bin", row: 0, offset: 0, bodyFile: photo, progress: nil) }
+        await #expect(throws: PCError.http(307)) { try await client.download(OutboxFile(id: "1", name: "a", size: 1), to: files.folder.appending(path: "part"), limit: .max, progress: nil) }
+        #expect(try await pc.command("elsewhere").count == 0)
+    }
+
     @Test(.timeLimit(.minutes(1))) func closedPortIsUnreachable() async throws {
         let nobody = PCClient(address: PCAddress(host: "127.0.0.1", port: 9), token: nil, transport: URLSessionTransport())
         await #expect(throws: PCError.unreachable) { try await nobody.hello() }
+    }
+}
+
+/// Counts the requests, and those that carry the key.
+private final class Watched: HTTPTransport, @unchecked Sendable { // everything goes through `lock`
+    private let lock = NSLock(), real = URLSessionTransport()
+    private var counts = (all: 0, keys: 0)
+    var all: Int { lock.withLock { counts.all } }
+    var keys: Int { lock.withLock { counts.keys } }
+
+    private func note(_ request: URLRequest) { lock.withLock { counts.all += 1; if request.value(forHTTPHeaderField: "x-lf-token") != nil { counts.keys += 1 } } }
+    func send(_ request: URLRequest, bodyFile: URL?, progress: (@Sendable (Int64) -> Void)?) async throws -> (Data, HTTPURLResponse) {
+        note(request)
+        return try await real.send(request, bodyFile: bodyFile, progress: progress)
+    }
+    func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Int64, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse {
+        note(request)
+        return try await real.download(request, to: file, check: check, progress: progress)
     }
 }
 #endif

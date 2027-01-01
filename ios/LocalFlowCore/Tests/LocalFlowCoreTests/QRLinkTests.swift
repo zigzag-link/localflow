@@ -17,7 +17,7 @@ import Testing
 @Test(arguments: [
     "https://example.com/?c=123456", "http://example.com:53318/?c=123456", "http://8.8.8.8:53318/?c=123456",
     "http://172.32.0.1:53318/?c=123456", "http://192.168.1.300:53318/", "https://192.168.1.5:53318/?c=123456",
-    "hello", "", "http://192.168.1.5:53318/share/abc/",
+    "http://010.0.0.1:53318/?c=123456", "http://192.168.01.5:53318/?c=123456", "hello", "", "http://192.168.1.5:53318/share/abc/",
 ])
 func rejectsOthers(_ text: String) {
     #expect(QRLink(text) == nil)

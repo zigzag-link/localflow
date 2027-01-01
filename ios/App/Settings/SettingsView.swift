@@ -38,7 +38,7 @@ struct SettingsContent: View {
                 }
                 .accessibilityElement(children: .combine)
                 SecondaryButton("Disconnect", systemImage: "xmark.circle", role: .destructive) { asksToDisconnect = true }
-                    .confirmationDialog("To connect again you need the code from the computer.", isPresented: $asksToDisconnect, titleVisibility: .visible) {
+                    .confirmationDialog("This iPhone can connect again without a new approval. To end that, open Devices on the computer, then Remove trust.", isPresented: $asksToDisconnect, titleVisibility: .visible) {
                         Button("Disconnect", role: .destructive, action: disconnect)
                     }
             }
