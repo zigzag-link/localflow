@@ -7,7 +7,7 @@ enum SharedPaths {
     /// What was shared with LocalFlow and is not on the computer yet.
     static var inbox: URL { container.appending(path: "inbox") }
 
-    /// The language the app came up in. iOS gives the share sheet that of the phone.
+    /// The language chosen for the app, if there is one. iOS gives the share sheet that of the phone.
     static var language: URL { container.appending(path: "language.txt") }
 
     static var container: URL {

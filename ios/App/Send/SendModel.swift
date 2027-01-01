@@ -40,12 +40,14 @@ import SwiftUI
     /// More was shared while this send was open. It goes when the send is over.
     private(set) var sharedWaits = false
     private var isClosing = false
+    /// Sends on their way to the engine, which may have to ask the library first.
+    private var starting = 0
     /// The names and sizes of what was chosen are being read: a large folder takes a moment.
     private(set) var isListing = false
     /// There was no file in the chosen folders.
     private(set) var foundNothing = false
     /// Larger than what is still free: the person decides.
-    var waiting: WaitingSend?
+    var waiting: WaitingSend? { didSet { if waiting == nil, sharedWaits { Task { await takeShared() } } } }
     /// Ticked by hand, but more than the free ones: nothing else would tell that they are not on the computer.
     private(set) var leftOut = UserDefaults.standard.integer(forKey: "leftOut") { didSet { UserDefaults.standard.set(leftOut, forKey: "leftOut") } }
 
@@ -106,7 +108,12 @@ import SwiftUI
     private func start(_ items: [SendItem]) {
         guard !items.isEmpty, let engine else { return }
         begin()
-        Task { await engine.start(Self.inFolders(items), source: nil) }
+        launch { await engine.start(Self.inFolders(items), source: nil) }
+    }
+
+    private func launch(_ work: @escaping @MainActor () async -> Void) {
+        starting += 1
+        Task { await work(); starting -= 1 }
     }
 
     /// The photos come with the folder of their month, whether it is wanted or not. A file keeps its own folder.
@@ -123,7 +130,9 @@ import SwiftUI
         Task {
             let items = await Self.list(places, in: picked)
             isListing = false
-            if items.isEmpty { foundNothing = true } else { sendFiles(items) }
+            if !items.isEmpty { return sendFiles(items) }
+            foundNothing = true
+            if sharedWaits { await takeShared() }
         }
     }
 
@@ -150,29 +159,34 @@ import SwiftUI
     /// it is only asked again when it is more than what is free. The page of a send that is complete gives way: it would
     /// look as if these had arrived too.
     func takeShared() async {
-        guard let engine, !takesShared, !isClosing, waiting == nil, !isListing else { return }
+        guard let engine, !takesShared, !isClosing else { return }
         takesShared = true
         defer { takesShared = false }
         let old = await engine.items(), own = Set(old.compactMap(\.shared))
         let isMore = inbox.entries().contains { !own.contains($0.id) }
+        if waiting != nil || isListing || starting > 0 { return sharedWaits = isMore } // it comes back here after that
         if isMore, leftOut == 0, await engine.snapshot().isComplete {
             for _ in 0..<40 where progress.phase != .finished { try? await Task.sleep(for: .milliseconds(50)) } // its line in the history comes first
             guard progress.phase == .finished, !isClosing else { return }
             await engine.clear()
             forget(old)
+            await take(engine.snapshot()) // so that Done does not stay for the next send
+            lookAgain() // the last look was before that send
         }
         let isIdle = await engine.snapshot().phase == .idle
         sharedWaits = isMore && !isIdle
-        guard isIdle, !isListing else { return }
+        guard isIdle, !isListing, starting == 0 else { return }
         picked.forget(shared)
         shared = []
         guard isMore else { return }
         isListing = true
         let items = await Self.list(inbox, in: picked)
         isListing = false
-        guard !items.isEmpty, shop.isPaid || shop.free.count(items) <= shop.free.left, await engine.snapshot().phase == .idle else { return shared = items }
+        sharedWaits = await engine.snapshot().phase != .idle || starting > 0
+        guard !items.isEmpty, !sharedWaits, shop.isPaid || shop.free.count(items) <= shop.free.left else { return shared = items }
         begin(isNew: true)
         await engine.start(items, source: nil)
+        await take(engine.snapshot()) // a small file can be there before the next look, and would be missing in the history
     }
 
     func sendShared() { sendFiles(shared) }
@@ -219,14 +233,14 @@ import SwiftUI
         choice = nil
         let names = results.compactMap(\.assetIdentifier)
         if PhotoLibrary.hasAccess(), !UserDefaults.standard.bool(forKey: Self.mostCompatibleKey), names.count == results.count {
-            Task {
+            launch { [self] in
                 let files = await PhotoLibrary.files(ofPhotos: names)
                 if !files.isEmpty { await engine.start(Self.inFolders(files), source: nil) }
                 let seen = Set(files.compactMap(\.assetID))
                 let rest = results.filter { $0.assetIdentifier.map(seen.contains) != true } // not open to us, or without a file we know
                 if !rest.isEmpty { await sendFromPicker(rest, to: engine) }
             }
-        } else { Task { await sendFromPicker(results, to: engine) } }
+        } else { launch { [self] in await sendFromPicker(results, to: engine) } }
     }
 
     private func sendFromPicker(_ results: [PHPickerResult], to engine: SendEngine) async {

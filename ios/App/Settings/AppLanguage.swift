@@ -19,6 +19,11 @@ enum AppLanguage {
         }
     }
 
+    /// At the start of the app, so that both change at the same time.
+    static func tellTheShareSheet() {
+        if chosen.isEmpty { try? FileManager.default.removeItem(at: SharedPaths.language) } else { try? Data(chosen.utf8).write(to: SharedPaths.language) }
+    }
+
     /// The app is still in another language than it will be after the next start.
     static var waitsForStart: Bool {
         Bundle.preferredLocalizations(from: all.map(\.code), forPreferences: UserDefaults.standard.stringArray(forKey: key)).first != Bundle.main.preferredLocalizations.first

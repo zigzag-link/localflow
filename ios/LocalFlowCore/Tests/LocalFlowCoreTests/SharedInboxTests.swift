@@ -51,6 +51,16 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: files.folder.appending(path: "Trip/1.txt").path)) // the person's own
     }
 
+    /// A slash typed into a name is a colon on the disk, and the computer gets a dash.
+    @Test func aFolderWithAnotherNameOnTheDiskIsDeletedToo() throws {
+        _ = try files.make("1:2/a.txt", bytes: 5)
+        try share(files.folder.appending(path: "1:2"), name: "1:2", isTemporary: false)
+        let item = try #require(items().first)
+        #expect(!item.place.contains(":") && item.place.hasSuffix("/a.txt"))
+        inbox.remove(item)
+        #expect(names.isEmpty)
+    }
+
     @Test func aHalfCopyIsNotShown() throws {
         let half = folder.appending(path: String(format: ".%017.0f-x", Date().timeIntervalSince1970 * 1_000_000))
         try FileManager.default.createDirectory(at: half, withIntermediateDirectories: true)

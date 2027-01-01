@@ -52,9 +52,11 @@ public struct SharedInbox: Sendable {
 
     /// The copy of this file is not needed any more. Other files of the same folder stay.
     public func remove(_ item: SendItem) {
-        guard let id = item.shared else { return }
+        guard let id = item.shared, let pick = item.pick else { return }
         let entry = folder.appending(path: id)
-        try? FileManager.default.removeItem(at: entry.appending(path: item.place))
+        // by its name on the disk: the computer may get another one
+        guard let root = (try? FileManager.default.contentsOfDirectory(atPath: entry.path))?.first(where: { !$0.hasPrefix(".") }) else { return discard(id) }
+        try? FileManager.default.removeItem(at: entry.appending(path: pick.path.isEmpty ? root : root + "/" + pick.path))
         let rest = FileManager.default.enumerator(at: entry, includingPropertiesForKeys: [.isRegularFileKey], options: .skipsHiddenFiles)?.contains { found in
             (found as? URL).flatMap { try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile } == true
         }

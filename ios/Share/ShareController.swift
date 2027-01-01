@@ -32,23 +32,33 @@ import UniformTypeIdentifiers
     let isPaired = PairingStore(folder: SharedPaths.container).load() != nil
     private let items: [NSItemProvider]
     private var work: Task<Void, Never>?
+    private let inbox = SharedInbox(folder: SharedPaths.inbox)
+    private var ids: [String] = []
 
     init(_ items: [NSItemProvider]) { self.items = items; total = items.count }
 
     func start() {
         work = Task {
-            let inbox = SharedInbox(folder: SharedPaths.inbox)
-            var ids: [String] = []
             for (i, item) in items.enumerated() {
                 do { ids.append(try await Self.copy(item, number: i, to: inbox)); copied += 1 } catch { failed += 1 }
-                if Task.isCancelled { return ids.forEach(inbox.discard) }
+                if Task.isCancelled { return discard() }
             }
             inbox.show(ids)
             isDone = true
         }
     }
 
-    func stop() { work?.cancel() }
+    /// iOS may end the sheet at once, so what is there goes first. A file that is still loading goes after it.
+    func stop() {
+        guard !isDone else { return }
+        work?.cancel()
+        discard()
+    }
+
+    private func discard() {
+        ids.forEach(inbox.discard)
+        ids = []
+    }
 
     private struct NoFile: Error {}
 
