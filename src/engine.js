@@ -2,6 +2,7 @@
 // LocalFlow engine: local HTTP transfer server, pairing, offers, transfers, mDNS discovery.
 // No Electron imports here so it can be tested with plain Node.
 const http = require('http');
+const net = require('net');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -22,6 +23,7 @@ const CHAT_MAX = 2000;
 const DEFAULT_UPDATE_URL = 'zigzag-link/localflow';
 const PHONE_ASSETS = new Set(['/apple-touch-icon.png', '/icon-192.png', '/icon-512.png']);
 const MAX_NEARBY = 300;
+const SEARCH_MS = 3000;
 const MAX_ANSWER = 1024 * 1024; // what another device may answer to a question
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v); // every version makes its id with rid(6)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1076,8 +1078,9 @@ class Engine extends EventEmitter {
     if (here === dev.id) return null;
     // another id at its address: LocalFlow was set up anew there
     const lost = here ? 'This device no longer trusts you. Pair again.' : 'Cannot reach the other device';
-    const near = this.peers.get(dev.id);
-    if (!near || (near.address === dev.address && near.port === dev.port) || (await who(near.address, near.port)) !== dev.id) return lost;
+    let near = this.peers.get(dev.id);
+    if (!near || (near.address === dev.address && near.port === dev.port) || (await who(near.address, near.port)) !== dev.id) near = await this.searchAgain(dev.id);
+    if (!near) return lost;
     // only another port: still the same machine, so nothing to ask
     if (near.source !== 'manual' && near.address !== dev.address && !(await this.confirmMove?.(dev, near.address))) return 'Cannot reach the other device';
     if (!this.devices.some((d) => d.id === dev.id)) return lost; // removed while the question was open
@@ -1085,6 +1088,29 @@ class Engine extends EventEmitter {
     dev.port = near.port;
     this.devicesStore.save();
     return null;
+  }
+
+  // Asks the network anew where a computer is, and gives its place once it answers there. The list of nearby computers
+  // does not hear of one that came back at another address without a goodbye. And one whose address changed while
+  // LocalFlow was open still announces the old one, so the address that its announcement came from is tried too.
+  async searchAgain(id) {
+    if (!this.bonjour) return null;
+    const browser = this.bonjour.find({ type: 'localflow' });
+    const again = setInterval(() => browser.update(), 1000); // one packet can get lost
+    const svc = await new Promise((found) => {
+      browser.on('up', (s) => { if (s.txt?.id === id) found(s); });
+      setTimeout(found, SEARCH_MS);
+    });
+    clearInterval(again);
+    browser.stop();
+    if (!svc) return null;
+    const places = [...new Set([svc.referer?.address, ...svc.addresses])].filter((a) => net.isIPv4(a)).slice(0, 8);
+    const address = await Promise.any(places.map(async (a) => { if ((await this.hello(a, svc.port)).id !== id) throw new Error('Another device'); return a; })).catch(() => null);
+    if (!address) return null;
+    const near = { id, name: String(svc.txt.name || svc.name), address, port: svc.port, source: 'mdns' };
+    this.peers.set(id, near);
+    this.change();
+    return near;
   }
 
   async runBatch(dev, items) {
