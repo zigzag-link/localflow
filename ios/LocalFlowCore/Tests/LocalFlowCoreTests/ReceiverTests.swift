@@ -131,6 +131,17 @@ private struct FolderSaver: FileSaver {
         #expect(await later.state.items.count == 1)
     }
 
+    /// The computer app died before it had written down that the file is here.
+    @Test func aComputerThatForgotTheReceiptGetsItAgain() async throws {
+        pc.add("a", "a.txt")
+        let receiver = receiver()
+        await receiver.pollOnce()
+        pc.add("a", "a.txt")
+        await self.receiver().pollOnce() // also after a relaunch
+        #expect(pc.downloads == ["a"] && pc.acked == ["a", "a"])
+        #expect(await self.receiver().state.items.count == 1)
+    }
+
     @Test func aCutDownloadGoesOnWhereItStopped() async throws {
         pc.add("a", "big.bin", Data("0123456789".utf8), [.lost(after: 4)])
         let receiver = receiver()
@@ -283,6 +294,21 @@ private struct FolderSaver: FileSaver {
         #expect(try take("Trip/day 1/plan.pdf") == "Trip/day 1/plan (1).pdf")
     }
 
+    /// 255 bytes are the most, and the number needs some of them.
+    @Test(arguments: 250...255) func aTakenLongNameGetsNumber(_ bytes: Int) throws {
+        let name = String(repeating: "a", count: bytes - 4) + ".pdf"
+        #expect(try take(name) == name)
+        let second = try take(name)
+        #expect(second != name && second.hasSuffix(" (1).pdf") && second.utf8.count <= 255)
+        #expect(try take(name).hasSuffix(" (2).pdf"))
+    }
+
+    @Test func aFolderNamedLikeAFileGetsNumber() throws {
+        #expect(try take("Trip") == "Trip")
+        #expect(try take("Trip/a.txt") == "Trip (1)/a.txt")
+        #expect(try take("Trip/day/b.txt") == "Trip (1)/day/b.txt")
+    }
+
     @Test(arguments: [("../../evil.txt", "evil.txt"), ("/etc/passwd", "etc/passwd"), ("a/../../b.txt", "a/b.txt"), ("..", "file"), ("", "file"), ("./ok.txt", "ok.txt")])
     func nothingLeavesTheFolder(_ name: String, _ place: String) throws {
         #expect(try take(name) == place)
@@ -364,6 +390,22 @@ private struct FolderSaver: FileSaver {
         try await phone.client.download(item, to: file) { heard.add($0) }
         #expect(try TestFiles.sha(file) == TestFiles.sha(original))
         #expect(heard.all.first.map { $0 > 120_000 } == true)
+    }
+
+    /// Not every lost connection is a URLError. The part stays, and the next try goes on from there.
+    @Test func aResetConnectionIsALostOne() async throws {
+        final class Reset: URLProtocol, @unchecked Sendable {
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func startLoading() { client?.urlProtocol(self, didFailWithError: NSError(domain: NSPOSIXErrorDomain, code: Int(ECONNRESET))) }
+            override func stopLoading() {}
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Reset.self]
+        let client = PCClient(address: PCAddress(host: "127.0.0.1", port: 9), token: nil, transport: URLSessionTransport(configuration: configuration))
+        let file = try test.make("part", bytes: 100)
+        await #expect(throws: PCError.unreachable) { try await client.download(OutboxFile(id: "a", name: "a", size: 200), to: file, progress: nil) }
+        #expect(try Data(contentsOf: file).count == 100)
     }
 
     /// The file was changed on the computer after its first half was here.

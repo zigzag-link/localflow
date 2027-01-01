@@ -449,3 +449,19 @@ The app counted the whole library each time it opened: a long wait with 33,000 p
 The first three ask for access when tapped, and send every file of a photo. Approaches considered: counting at opening but faster (still a wait nobody asked for), sending while counting (no total, no size, no warning about space), and choosing first (taken).
 
 After a choice the result is looked up again when the app comes back, because people delete by what it says. What was read of a photo is kept in memory by its change date, so only new and edited photos are read again. "All were sent" always names what was looked at: the library, or the chosen albums.
+
+## 15. One build for the next test (1 January 2027)
+
+The owner wants everything below in one TestFlight build, to test once.
+
+| Part | How | Considered and left |
+|---|---|---|
+| Any file or folder | The system's file picker. Each choice is remembered as a bookmark in the folder of the send, so that a closed app goes on by itself, as it does with the library. Names and sizes are read first, so the whole choice is one question on the computer. A folder stays a folder there. | Copying everything at once (fills the phone); "choose them again" after a relaunch (the picker cannot tick files) |
+| What is free | Files are free without limit. A photo or a video counts wherever it was chosen: by the endings the app saves in Photos. A ZIP is a file. | Counting every file ("1000 photos" would not be true any more) |
+| Folders by year and month | A setting, off. `2026/12/IMG_1.jpg`, always the Gregorian calendar and 0-9. All files of a photo go to the same folder. A photo without a date, or chosen by hand without access to the library, goes without a folder. | Moving files on the computer |
+| Finding the computer | After two checks without an answer, every address of the phone's own private network (at most 254) is asked `/api/hello` on the port it had and on 53318. Only the paired computer's id is taken, and only then is the key sent. Again after a minute. | Bonjour: 1.5.x gives a name iOS may not resolve, and it asks for another entry in Info.plist |
+| Share sheet | The extension only copies into `inbox/` of the App Group. The app sends what is there when it is opened, and deletes a copy once it is on the computer or the send was given up. | Sending inside the extension (time and memory limits; two senders at once) |
+| Language | A choice in Settings that writes `AppleLanguages`, the same key as the iPhone's own setting for an app. It counts from the next start, and the page says so. | Changing the language of a running app: sheets of the system and some texts would stay behind |
+| Update notice | Once a day, and on request, the app asks Apple's public lookup for the newest version of its own bundle id. A newer one is named on Home and in Settings, with a link to the App Store. **PRIVACY.md has to say so before the release.** | A server of our own |
+
+**Receive faults.** Fixed: a file saved just before the app died (the place is written down before the file is moved; in Photos it can only be checked with access to the library, else the file comes twice rather than not at all); a computer that forgot the receipt; connections that end without a `URLError`; names of 252 to 255 bytes that are taken; a folder named like a file. Left: a file changed on the computer to another one of exactly the same size while half of it is here. Only the computer can tell, so it waits for a PC release.
