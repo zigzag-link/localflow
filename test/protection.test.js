@@ -189,6 +189,13 @@ const test = async (name, fn) => {
     fs.unlinkSync(path.join(dl, 'Trip'));
   });
 
+  await test('files larger than the free space are refused before they are sent', async () => {
+    const dev = await pair(A, 'large'), { statfs } = fs.promises;
+    const offer = async (size) => (await req(A.port, 'POST', '/api/offer', { token: dev.token, json: { files: [{ name: 'big.bin', size }] } })).status;
+    fs.promises.statfs = async () => ({ bavail: 1000, bsize: 1024 * 1024 });
+    try { assert.deepStrictEqual([await offer(2000 * 1024 * 1024), await offer(10)], [507, 200]); } finally { fs.promises.statfs = statfs; }
+  });
+
   await test('a nearby computer with an id that is not one is not listed', async () => {
     const svc = (id) => ({ txt: { id, name: 'x' }, addresses: ['192.0.2.7'], port: 53318 });
     for (const id of ['"><img src=file://192.0.2.7/a/b.png>', '0123456789AB', '0123456789abc', '', undefined, { a: 1 }]) A.foundNearby(svc(id));
