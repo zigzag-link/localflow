@@ -21,6 +21,9 @@ const RESUME_WINDOW_MS = 10 * 60 * 1000;
 const CHAT_MAX = 2000;
 const DEFAULT_UPDATE_URL = 'zigzag-link/localflow';
 const PHONE_ASSETS = new Set(['/apple-touch-icon.png', '/icon-192.png', '/icon-512.png']);
+const MAX_NEARBY = 300;
+const MAX_ANSWER = 1024 * 1024; // what another device may answer to a question
+const isId = (v) => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v); // every version makes its id with rid(6)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const MIME = {
@@ -33,8 +36,29 @@ const MIME = {
 
 const rid = (n = 8) => crypto.randomBytes(n).toString('hex');
 
+// Invisible characters that turn the reading direction around: they make photo_exe.jpg out of a program.
+// The marks that Arabic names use (U+200E, U+200F) stay.
+const plainName = (s) => String(s).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+
+// Files of these kinds can run something when they are opened.
+const RUNS = /\.(exe|msi|msix|appx|appinstaller|bat|cmd|com|scr|pif|cpl|dll|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|jar|chm|iso|img|vhdx?|docm|xlsm|pptm)$/i;
+// Tells Windows that the file came from another device, so that it warns before running it.
+function markReceived(file, always) {
+  if (process.platform !== 'win32' || !(always || RUNS.test(file))) return;
+  try { fs.writeFileSync(`${file}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n'); } catch { /* the drive has no such marks (FAT, network) */ }
+}
+
+// The answer of another device as text, cut off when it does not end.
+function readAnswer(res, done) {
+  const chunks = [];
+  let size = 0;
+  res.on('data', (c) => { size += c.length; if (size > MAX_ANSWER) res.destroy(new Error('The answer is too long')); else chunks.push(c); });
+  res.on('error', (e) => done(e));
+  res.on('end', () => done(null, Buffer.concat(chunks).toString('utf8')));
+}
+
 function safeSegment(s) {
-  s = String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim();
+  s = plainName(s).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim();
   if (!s) s = 'file';
   if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(s)) s = '_' + s;
   return s.slice(0, 180);
@@ -205,6 +229,8 @@ class Engine extends EventEmitter {
     this.outbox = (Array.isArray(waiting) ? waiting : []).filter((o) => o && this.devices.some((d) => d.id === o.deviceId));
     this.chatStore = new JsonStore(path.join(dataDir, 'chat.json'), []);
     this.sse = new Map();
+    this.responses = new Map(); // device id -> answers it is still reading
+    this.confirmMove = null; // async (device, address): may files for it go to this new address?
     this.peers = new Map();
     this.log = [];
     this.attempts = new Map();
@@ -403,11 +429,14 @@ class Engine extends EventEmitter {
     r.status = 'approved';
     r.token = dev.token;
     r.deviceId = dev.id;
+    // The code is used up: whoever else came with it is not the device in the user's hand.
+    for (const other of this.pairRequests.values()) if (other.status === 'pending' && other.code === r.code) other.status = 'denied';
     this.rotateCode();
     this.change();
   }
 
   removeDevice(id) {
+    for (const res of [...(this.responses.get(id) || [])]) res.destroy(); // downloads and the chat connection
     for (const o of this.offers.values()) if (o.deviceId === id) this.cancelOffer(o);
     this.devicesStore.data = this.devices.filter((d) => d.id !== id);
     this.outbox = this.outbox.filter((o) => o.deviceId !== id);
@@ -552,6 +581,11 @@ class Engine extends EventEmitter {
 
     const dev = this.auth(req, url);
     if (!dev) return json(res, 401, { error: 'unauthorized' });
+    if (method === 'GET') {
+      const open = this.responses.get(dev.id) || new Set();
+      this.responses.set(dev.id, open.add(res));
+      res.on('close', () => { open.delete(res); if (!open.size) this.responses.delete(dev.id); });
+    }
 
     if (method === 'GET' && p === '/api/me') return json(res, 200, { ok: true, name: this.settings.deviceName, you: dev.name });
     if (method === 'POST' && p === '/api/offer') return this.handleOffer(req, res, dev);
@@ -615,9 +649,11 @@ class Engine extends EventEmitter {
 
   async handlePairRequest(req, res) {
     const ip = req.socket.remoteAddress?.replace('::ffff:', '') || '?';
-    const att = this.attempts.get(ip) || { count: 0, until: 0 };
-    if (att.until > Date.now()) return json(res, 429, { error: 'too many attempts' });
+    const locked = () => (this.attempts.get(ip)?.until || 0) > Date.now();
+    if (locked()) return json(res, 429, { error: 'too many attempts' });
     const body = await readJson(req);
+    if (locked()) return json(res, 429, { error: 'too many attempts' }); // others were counted while this one came in
+    const att = this.attempts.get(ip) || { count: 0, until: 0 };
     if (String(body.code) !== this.code || Date.now() > this.codeExpires) {
       att.count++;
       if (att.count >= 5) { att.count = 0; att.until = Date.now() + 60000; }
@@ -626,7 +662,7 @@ class Engine extends EventEmitter {
     }
     this.attempts.delete(ip);
     const r = {
-      id: rid(8), name: String(body.name || 'Device').slice(0, 40), kind: body.kind === 'desktop' ? 'desktop' : 'phone',
+      id: rid(8), name: plainName(body.name || 'Device').slice(0, 40), code: this.code, kind: body.kind === 'desktop' ? 'desktop' : 'phone',
       address: ip, status: 'pending', createdAt: Date.now(),
     };
     this.pairRequests.set(r.id, r);
@@ -741,6 +777,7 @@ class Engine extends EventEmitter {
         over();
         if (e) { this.finish(t, 'error', e.message); return json(res, 500, { error: 'could not save file' }); }
         entry.done = true; entry.part = null;
+        markReceived(finalPath);
         t.savedPath = finalPath;
         this.finish(t, 'done');
         if (offer.chat) this.addChat({ deviceId: dev.id, from: 'phone', kind: 'file', file: { name: path.basename(finalPath), size: entry.size, path: finalPath } });
@@ -765,11 +802,11 @@ class Engine extends EventEmitter {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Content-Length': st.size === 0 ? 0 : end - start + 1,
       'Accept-Ranges': 'bytes',
-      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(path.basename(name))}`,
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(path.basename(name).toWellFormed())}`, // a name can end in half an emoji
     };
     if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${st.size}`;
     res.writeHead(status, headers);
-    return { stream: fs.createReadStream(fullPath, { start, end }), status };
+    return { stream: fs.createReadStream(fullPath, st.size ? { start, end } : {}), status };
   }
 
   handleDownload(req, res, url, dev, id) {
@@ -931,19 +968,21 @@ class Engine extends EventEmitter {
         txt: { id: this.settings.deviceId, name: this.settings.deviceName, v: this.version },
       });
       this.browser = this.bonjour.find({ type: 'localflow' });
-      const add = (svc) => {
-        const id = svc.txt?.id;
-        if (!id || id === this.settings.deviceId) return;
-        const address = (svc.addresses || []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
-        if (!address) return;
-        this.peers.set(id, { id, name: svc.txt.name || svc.name, address, port: svc.port, source: 'mdns' });
-        this.change();
-      };
-      this.browser.on('up', add);
+      this.browser.on('up', (svc) => this.foundNearby(svc));
       this.browser.on('down', (svc) => { if (svc.txt?.id && this.peers.get(svc.txt.id)?.source === 'mdns') { this.peers.delete(svc.txt.id); this.change(); } });
     } catch (e) {
       this.logError(`Discovery unavailable: ${e.message}`);
     }
+  }
+
+  // Anyone on the network can announce anything.
+  foundNearby(svc) {
+    const id = svc.txt?.id;
+    if (!isId(id) || id === this.settings.deviceId) return;
+    const address = (svc.addresses || []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
+    if (!address || (!this.peers.has(id) && this.peers.size >= MAX_NEARBY)) return;
+    this.peers.set(id, { id, name: String(svc.txt.name || svc.name), address, port: svc.port, source: 'mdns' });
+    this.change();
   }
 
   stopDiscovery() {
@@ -959,11 +998,10 @@ class Engine extends EventEmitter {
         host: addr, port, path: urlPath, method, timeout: 8000,
         headers: Object.assign({}, token ? { 'x-lf-token': token } : {}, data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}),
       }, (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
+        readAnswer(res, (e, text) => {
+          if (e) return reject(e);
           let parsed = {};
-          try { parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { /* ignore */ }
+          try { parsed = JSON.parse(text || '{}') || {}; } catch { /* ignore */ }
           resolve({ status: res.statusCode, body: parsed });
         });
       });
@@ -976,8 +1014,8 @@ class Engine extends EventEmitter {
 
   async hello(address, port) {
     const r = await this.peerRequest(address, port, 'GET', '/api/hello');
-    if (r.status !== 200 || r.body.app !== 'localflow') throw new Error('Not a LocalFlow device');
-    return r.body;
+    if (r.status !== 200 || r.body.app !== 'localflow' || !isId(r.body.id)) throw new Error('Not a LocalFlow device');
+    return { ...r.body, name: String(r.body.name || 'LocalFlow') };
   }
 
   // Pair with another LocalFlow desktop using the 6-digit code it shows. Resolves once the other side approves.
@@ -1015,15 +1053,31 @@ class Engine extends EventEmitter {
     return items.length;
   }
 
+  // Where a paired computer is now. Its key and the files go only to a machine that says it is that computer.
+  // That alone is no proof: the id is public. So an address that was only announced is used after the user agrees.
+  async whereIs(dev) {
+    const answers = async (address, port) => (await this.hello(address, port).catch(() => null))?.id === dev.id;
+    if (await answers(dev.address, dev.port)) return true;
+    const near = this.peers.get(dev.id);
+    if (!near || (near.address === dev.address && near.port === dev.port) || !(await answers(near.address, near.port))) return false;
+    if (near.source !== 'manual' && !(await this.confirmMove?.(dev, near.address))) return false;
+    dev.address = near.address;
+    dev.port = near.port;
+    this.devicesStore.save();
+    return true;
+  }
+
   async runBatch(dev, items) {
     const live = () => items.filter((i) => i.t.status === 'queued' || i.t.status === 'waiting');
     const failAll = (msg) => live().forEach((i) => this.finish(i.t, 'error', msg));
-    const addr = this.peers.get(dev.id)?.address || dev.address;
-    const port = this.peers.get(dev.id)?.port || dev.port;
+    let addr, port;
     let offerId = null;
     try {
       live().forEach((i) => { i.t.status = 'waiting'; });
       this.change();
+      if (!(await this.whereIs(dev))) return failAll('Cannot reach the other device');
+      if (!live().length) return; // canceled meanwhile
+      ({ address: addr, port } = dev);
       const o = await this.peerRequest(addr, port, 'POST', '/api/offer', { files: items.map((i) => ({ name: i.file.name, size: i.file.size })) }, dev.token);
       if (o.status === 401) return failAll('This device no longer trusts you. Pair again.');
       if (o.status === 507) return failAll('Not enough disk space on the other device');
@@ -1058,11 +1112,10 @@ class Engine extends EventEmitter {
         path: `/api/upload?offer=${encodeURIComponent(offerId)}&name=${encodeURIComponent(file.name)}&offset=${offset}`,
         headers: { 'x-lf-token': dev.token, 'Content-Length': file.size - offset, 'Content-Type': 'application/octet-stream' },
       }, (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
+        readAnswer(res, (e, text) => {
+          if (e) return resolve({ ok: false, netError: true });
           let body = {};
-          try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { /* ignore */ }
+          try { body = JSON.parse(text || '{}') || {}; } catch { /* ignore */ }
           resolve({ ok: res.statusCode === 200, status: res.statusCode, body });
         });
       });
@@ -1124,13 +1177,13 @@ class Engine extends EventEmitter {
       history: this.historyStore.data.slice(0, 200),
       log: this.log.slice(0, 100),
       outbox: this.outbox.map(({ path: _p, ...o }) => o),
-      pairRequests: [...this.pairRequests.values()].filter((r) => r.status === 'pending').map(({ token, ...r }) => r),
+      pairRequests: [...this.pairRequests.values()].filter((r) => r.status === 'pending').map(({ token, code, ...r }) => r),
       chat: this.chatStore.data.filter((m) => this.devices.some((d) => d.id === m.deviceId)).slice(-600),
       chatUnread: this.chatStore.data.reduce((acc, m) => { if (m.from === 'phone' && !m.read) acc[m.deviceId] = (acc[m.deviceId] || 0) + 1; return acc; }, {}),
-      offers: [...this.offers.values()].filter((o) => o.status === 'pending').map((o) => ({ id: o.id, deviceName: o.deviceName, total: o.total, count: o.files.length, names: o.files.slice(0, 4).map((f) => f.name), files: o.external ? o.files.slice(0, 500).map(({ id, name, size }) => ({ id, name, size })) : undefined })),
+      offers: [...this.offers.values()].filter((o) => o.status === 'pending').map((o) => ({ id: o.id, deviceName: o.deviceName, total: o.total, count: o.files.length, names: o.files.slice(0, 4).map((f) => plainName(f.name)), files: o.external ? o.files.slice(0, 500).map(({ id, name, size }) => ({ id, name: plainName(name), size })) : undefined })),
       localsend: this.ls ? this.ls.snapshot() : null,
     };
   }
 }
 
-module.exports = { Engine, safeRel, safeSegment, uniquePath, expandPaths, lanAddresses, DEFAULT_PORT };
+module.exports = { Engine, plainName, markReceived, readAnswer, safeRel, safeSegment, uniquePath, expandPaths, lanAddresses, DEFAULT_PORT };

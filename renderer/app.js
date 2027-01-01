@@ -211,7 +211,7 @@
         </div>
         <div class="stack">
           <div class="card"><h2>${t('home.nearby')}</h2>
-            ${trusted.length || S.peers.length || lsPeers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, onlySends(dv) ? '' : `<button class="btn sm" data-act="send-to" data-id="${dv.id}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}${lsPeers.map((p) => `<div class="item">
+            ${trusted.length || S.peers.length || lsPeers.length ? `<div class="list">${trusted.map((dv) => deviceRow(dv, onlySends(dv) ? '' : `<button class="btn sm" data-act="send-to" data-id="${esc(dv.id)}">${icon('send')}${t('dev.sendTo')}</button>`)).join('')}${S.peers.filter((p) => !trusted.find((x) => x.id === p.id)).map((p) => deviceRow({ ...p, role: 'peer', online: true }, `<button class="btn sm" data-act="nav" data-view="devices">${t('dev.pair')}</button>`)).join('')}${lsPeers.map((p) => `<div class="item">
               <div class="avatar">${icon(p.deviceType === 'mobile' ? 'phone' : 'laptop')}</div>
               <div class="grow"><div class="title ellipsis">${esc(p.alias)}</div>
                 <div class="muted small"><span class="dot on"></span> ${t('ls.badge')}${p.deviceModel ? ' · ' + esc(p.deviceModel) : ''}</div></div>
@@ -295,7 +295,7 @@
         </div>
         <div class="stack">
           <div class="card"><h2>${t('send.to')}</h2>
-            ${tg.length ? tg.map((d) => `<button class="target ${d.id === target ? 'sel' : ''}" data-act="pick-target" data-id="${d.id}">
+            ${tg.length ? tg.map((d) => `<button class="target ${d.id === target ? 'sel' : ''}" data-act="pick-target" data-id="${esc(d.id)}">
               <div class="avatar">${icon(d.role === 'peer' || (d.role === 'ls' && d.deviceType !== 'mobile') ? 'laptop' : 'phone')}</div>
               <div class="grow"><div class="title ellipsis">${esc(d.name)}</div><div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')} · ${esc(d.label)}</div></div>
               ${d.id === target ? icon('check') : ''}</button>`).join('')
@@ -431,15 +431,15 @@
               <div class="grow"><div class="title ellipsis">${esc(d.name)}</div>
                 <div class="muted small"><span class="dot ${d.online ? 'on' : ''}"></span> ${t(d.online ? 'dev.online' : 'dev.offline')} · ${t('dev.lastSeen', { t: ago(d.lastSeen) })}</div>
                 <div class="muted small mono">${esc(d.address || '')}</div></div>
-              ${onlySends(d) ? '' : `<button class="btn sm ghost" data-act="send-to" data-id="${d.id}" title="${t('dev.sendTo')}">${icon('send')}</button>`}
-              <button class="btn sm ghost" data-act="rename-dev" data-id="${d.id}" title="${t('dev.rename')}">${icon('edit')}</button>
-              <button class="btn sm ghost danger" data-act="remove-dev" data-id="${d.id}" title="${t('dev.remove')}">${icon('trash')}</button></div>`).join('')}</div>` : emptyState('shield', t('dev.none'))}
+              ${onlySends(d) ? '' : `<button class="btn sm ghost" data-act="send-to" data-id="${esc(d.id)}" title="${t('dev.sendTo')}">${icon('send')}</button>`}
+              <button class="btn sm ghost" data-act="rename-dev" data-id="${esc(d.id)}" title="${t('dev.rename')}">${icon('edit')}</button>
+              <button class="btn sm ghost danger" data-act="remove-dev" data-id="${esc(d.id)}" title="${t('dev.remove')}">${icon('trash')}</button></div>`).join('')}</div>` : emptyState('shield', t('dev.none'))}
           </div>
           <div class="card"><h2>${t('dev.nearby')}</h2>
             ${nearby.length ? nearby.map((p) => `<div class="item"><div class="avatar">${icon('laptop')}</div>
               <div class="grow"><div class="title ellipsis">${esc(p.name)}</div><div class="muted small mono">${esc(p.address)}:${p.port}</div></div>
-              <input type="text" id="code-${p.id}" placeholder="${t('home.code')}" maxlength="6" style="width:165px" inputmode="numeric" aria-label="${t('dev.codeLabel')}">
-              <button class="btn sm primary" data-act="pair-peer" data-id="${p.id}" ${busy['p' + p.id] ? 'disabled' : ''}>${busy['p' + p.id] ? '…' : t('dev.pair')}</button></div>`).join('')
+              <input type="text" id="code-${esc(p.id)}" placeholder="${t('home.code')}" maxlength="6" style="width:165px" inputmode="numeric" aria-label="${t('dev.codeLabel')}">
+              <button class="btn sm primary" data-act="pair-peer" data-id="${esc(p.id)}" ${busy['p' + p.id] ? 'disabled' : ''}>${busy['p' + p.id] ? '…' : t('dev.pair')}</button></div>`).join('')
               : `<div class="muted small">${t('dev.nearbyEmpty')}</div>`}
           </div>
           <div class="card"><div class="row"><h2 class="grow" style="margin:0">${t('ls.devices')}</h2>
@@ -745,7 +745,7 @@
     const parts = [];
     for (const r of S.pairRequests) {
       parts.push(`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${t('modal.pairTitle')}</h3>
-        <div class="row" style="margin:12px 0"><div class="avatar">${icon(r.kind === 'desktop' ? 'laptop' : 'phone')}</div><div class="title">${esc(r.name)}</div></div>
+        <div class="row" style="margin:12px 0"><div class="avatar">${icon(r.kind === 'desktop' ? 'laptop' : 'phone')}</div><div class="grow"><div class="title">${esc(r.name)}</div><div class="muted small mono">${esc(r.address)}</div></div></div>
         <p class="muted" style="margin:0">${t('modal.pairBody', { name: esc(r.name) })}</p>
         <div class="actions"><button class="btn" data-act="pair-no" data-id="${r.id}">${t('modal.deny')}</button><button class="btn primary" data-act="pair-yes" data-id="${r.id}">${icon('check')}${t('modal.approve')}</button></div></div></div>`);
     }

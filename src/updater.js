@@ -38,7 +38,7 @@ class Updater extends EventEmitter {
     this.isPackaged = isPackaged;
     this.au = autoUpdater || require('electron-updater').autoUpdater;
     this.au.autoDownload = true;
-    this.au.autoInstallOnAppQuit = true;
+    this.au.autoInstallOnAppQuit = false; // only when the user clicks "Restart and install", as the texts say
     this.au.allowDowngrade = false;
     this.au.allowPrerelease = false;
     try {

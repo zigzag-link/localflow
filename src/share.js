@@ -118,7 +118,7 @@ class Share {
       if (err) return send(res, 410, { error: 'The file is no longer available' });
       res.writeHead(200, {
         'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-store',
-        'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(base)}`,
+        'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(base.toWellFormed())}`,
       });
       v.downloads++;
       this.engine.change();

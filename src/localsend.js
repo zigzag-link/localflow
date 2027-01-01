@@ -20,6 +20,10 @@ const DECISION_TTL_MS = 2 * 60 * 1000;
 const RATE_MAX = 10;
 
 const rid = (n = 12) => crypto.randomBytes(n).toString('hex');
+const MAX_PEERS = 300;
+const isFingerprint = (v) => typeof v === 'string' && v.length > 0 && v.length <= 128;
+// The fingerprint of a device that uses HTTPS is the SHA-256 of its certificate. Others have a random one.
+const certHash = (v) => { const h = String(v || '').replace(/:/g, '').toUpperCase(); return /^[0-9A-F]{64}$/.test(h) ? h : null; };
 const DEVICE_TYPES = new Set(['mobile', 'desktop', 'web', 'headless', 'server']);
 
 function send(res, status, body) {
@@ -93,6 +97,22 @@ function sha256File(file) {
     fs.createReadStream(file).on('data', (c) => h.update(c)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
   });
 }
+
+// LocalSend devices use certificates they signed themselves, so Node cannot check them. This hands out a
+// connection only when the certificate is the one the device announced: before that, nothing is sent.
+class CertAgent extends https.Agent {
+  getName(o) { return `${super.getName(o)}:${o.certHash || ''}`; }
+  createConnection(options, done) {
+    const sock = super.createConnection(options);
+    const end = (e) => { sock.off('error', end); sock.off('timeout', slow); sock.off('secureConnect', check); if (e) { sock.on('error', () => {}); sock.destroy(); } done(e, e ? undefined : sock); };
+    const slow = () => end(new Error('Timed out'));
+    const check = () => end(options.certHash && certHash(sock.getPeerCertificate().fingerprint256) !== options.certHash ? new Error('This is not the device it says it is') : null);
+    sock.on('error', end); sock.on('timeout', slow); sock.on('secureConnect', check);
+  }
+}
+const certAgent = new CertAgent({ keepAlive: true, timeout: 5000, maxCachedSessions: 0 }); // a resumed session shows no certificate
+// What every request to a device has in common.
+const secured = (peer) => (peer.protocol === 'http' ? {} : { agent: certAgent, rejectUnauthorized: false, certHash: certHash(peer.fingerprint) });
 
 class LocalSend {
   constructor(engine, { dataDir, port = LS_PORT, multicast = true }) {
@@ -184,6 +204,7 @@ class LocalSend {
     const now = Date.now();
     let changed = false;
     for (const [k, p] of this.peers) if (now - p.lastSeen > PEER_TTL_MS) { this.peers.delete(k); changed = true; }
+    for (const [k, at] of this.answered) if (now - at > 2000) this.answered.delete(k);
     const s = this.session;
     if (s && s.status === 'active' && now - s.lastActivity > SESSION_IDLE_MS) this.endSession('error', 'The sender stopped responding');
     for (const [ip, list] of this.rate) if (!list.some((x) => now - x < 60000)) this.rate.delete(ip);
@@ -239,11 +260,13 @@ class LocalSend {
   announce() { for (const s of this.sockets) this.announceOn(s); }
 
   onDatagram(msg, rinfo, sock) {
-    let info;
-    try { info = JSON.parse(msg.toString('utf8')); } catch { return; }
-    if (!info || typeof info !== 'object' || !info.fingerprint || info.fingerprint === this.fingerprint) return;
-    const peer = normalizePeer(info, rinfo.address);
-    this.addPeer(peer);
+    let info, peer;
+    try {
+      info = JSON.parse(msg.toString('utf8'));
+      if (!isFingerprint(info?.fingerprint) || info.fingerprint === this.fingerprint) return;
+      peer = normalizePeer(info, rinfo.address);
+    } catch { return; } // anyone on the network can send anything here
+    if (!this.addPeer(peer)) return;
     // Each interface socket hears the same announce: answer it once.
     if ((info.announce === true || info.announcement === true) && Date.now() - (this.answered.get(peer.fingerprint) || 0) > 2000) {
       this.answered.set(peer.fingerprint, Date.now());
@@ -254,8 +277,11 @@ class LocalSend {
 
   addPeer(peer) {
     const old = this.peers.get(peer.fingerprint);
+    if (!old && this.peers.size >= MAX_PEERS) return false;
+    if (old?.protocol === 'https' && peer.protocol === 'http' && certHash(peer.fingerprint)) return false; // someone else, without its certificate
     this.peers.set(peer.fingerprint, { ...old, ...peer });
     if (!old) this.engine.change();
+    return true;
   }
 
   // ---------- client requests to other LocalSend devices ----------
@@ -265,14 +291,13 @@ class LocalSend {
       const mod = peer.protocol === 'http' ? http : https;
       const req = mod.request({
         host: peer.address, port: peer.port, path: urlPath, method, timeout,
-        rejectUnauthorized: false, // LocalSend devices use self-signed certificates
+        ...secured(peer),
         headers: data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {},
       }, (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
+        require('./engine').readAnswer(res, (e, text) => {
+          if (e) return reject(e);
           let parsed = null;
-          try { parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* empty */ }
+          try { parsed = JSON.parse(text); } catch { /* empty */ }
           resolve({ status: res.statusCode, body: parsed });
         });
       });
@@ -293,7 +318,7 @@ class LocalSend {
     if (p === `${API}/info` && req.method === 'GET') return send(res, 200, this.info());
     if (p === `${API}/register` && req.method === 'POST') {
       const body = await readBody(req, 64 * 1024);
-      if (body.fingerprint && body.fingerprint !== this.fingerprint) this.addPeer(normalizePeer(body, ip));
+      if (isFingerprint(body.fingerprint) && body.fingerprint !== this.fingerprint) this.addPeer(normalizePeer(body, ip));
       return send(res, 200, this.info());
     }
     if (p === `${API}/prepare-upload` && req.method === 'POST') return this.prepareUpload(req, res, ip, url);
@@ -445,6 +470,7 @@ class LocalSend {
       fs.rename(part, finalPath, (e) => {
         if (e) return fail('error', 500, e.message);
         f.state = 'done';
+        require('./engine').markReceived(finalPath, true); // LocalSend senders are not paired
         t.savedPath = finalPath;
         this.engine.finish(t, 'done');
         send(res, 200);
@@ -592,7 +618,7 @@ class LocalSend {
       const mod = peer.protocol === 'http' ? http : https;
       const stream = fs.createReadStream(file.path);
       const req = mod.request({
-        host: peer.address, port: peer.port, method: 'POST', rejectUnauthorized: false,
+        host: peer.address, port: peer.port, method: 'POST', ...secured(peer),
         path: `${API}/upload?sessionId=${encodeURIComponent(out.sessionId)}&fileId=${encodeURIComponent(item.id)}&token=${encodeURIComponent(token)}`,
         headers: { 'Content-Length': file.size, 'Content-Type': 'application/octet-stream' },
       }, (res) => {
@@ -617,7 +643,7 @@ class LocalSend {
     return new Promise((resolve, reject) => {
       const mod = peer.protocol === 'http' ? http : https;
       const req = mod.request({
-        host: peer.address, port: peer.port, method: 'POST', rejectUnauthorized: false, timeout: 15000,
+        host: peer.address, port: peer.port, method: 'POST', ...secured(peer), timeout: 15000,
         path: `${API}/upload?sessionId=${encodeURIComponent(sessionId)}&fileId=${encodeURIComponent(fileId)}&token=${encodeURIComponent(token)}`,
         headers: { 'Content-Length': data.length, 'Content-Type': 'application/octet-stream' },
       }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });

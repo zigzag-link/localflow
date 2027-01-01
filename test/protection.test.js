@@ -1,0 +1,309 @@
+'use strict';
+// Run: node test/protection.test.js
+// What someone on the same network, or a device that is no longer trusted, must not be able to do.
+// Everything here stays on 127.0.0.1, on free ports.
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const http = require('http');
+const https = require('https');
+const net = require('net');
+const crypto = require('crypto');
+const { EventEmitter } = require('events');
+const assert = require('assert');
+const { Engine, safeSegment } = require('../src/engine');
+const { Updater } = require('../src/updater');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-protection-'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, what, ms = 6000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) { const v = await fn(); if (v) return v; }
+  throw new Error('waited too long for ' + what);
+}
+async function computer(name, localsend = null) {
+  const e = new Engine({ dataDir: path.join(tmp, name, 'data'), downloadsDir: path.join(tmp, name, 'dl'), deviceName: name, discovery: false, localsend });
+  await e.start(0);
+  return e;
+}
+function req(port, method, p, { token, json, body, headers } = {}) {
+  return new Promise((resolve, reject) => {
+    const data = json ? Buffer.from(JSON.stringify(json)) : body;
+    const r = http.request({ host: '127.0.0.1', port, path: p, method, agent: false, headers: { ...(token ? { 'x-lf-token': token } : {}), ...(data ? { 'Content-Length': data.length } : {}), ...headers } }, (res) => {
+      const c = []; res.on('data', (x) => c.push(x));
+      res.on('end', () => { const buf = Buffer.concat(c); let b = null; try { b = JSON.parse(buf); } catch { /* not json */ } resolve({ status: res.statusCode, buf, body: b }); });
+      res.on('error', reject);
+    });
+    r.on('error', reject); r.end(data);
+  });
+}
+async function pair(e, name) {
+  const { body } = await req(e.port, 'POST', '/api/pair/request', { json: { code: e.code, name } });
+  e.resolvePair(body.requestId, true);
+  return (await req(e.port, 'GET', `/api/pair/status?id=${body.requestId}`)).body;
+}
+const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
+const src = (name, data) => { const f = path.join(tmp, name); fs.writeFileSync(f, data); return f; };
+
+// An error nobody catches ends the real app: here it fails the test that caused it.
+const uncaught = [];
+process.on('uncaughtException', (e) => uncaught.push(e));
+const failed = [];
+const test = async (name, fn) => {
+  uncaught.length = 0;
+  try {
+    await Promise.race([fn(), sleep(15000).then(() => { throw new Error('took too long'); })]);
+    await sleep(20);
+    if (uncaught.length) throw uncaught[0];
+    console.log('ok   ' + name);
+  } catch (e) { failed.push(name); console.error(`FAIL ${name}\n     ${String(e.stack).split('\n').slice(0, 3).join('\n     ')}`); }
+};
+
+(async () => {
+  const A = await computer('A');
+
+  await test('two phones: neither reads, takes or confirms what belongs to the other', async () => {
+    const one = await pair(A, 'one'), two = await pair(A, 'two');
+    await A.queueFiles(one.deviceId, [src('private.txt', 'only for one')]);
+    const [file] = (await req(A.port, 'GET', '/api/outbox', { token: one.token })).body.files;
+    assert.deepStrictEqual((await req(A.port, 'GET', '/api/outbox', { token: two.token })).body.files, []);
+    assert.strictEqual((await req(A.port, 'GET', `/api/download/${file.id}`, { token: two.token })).status, 404);
+    assert.strictEqual((await req(A.port, 'GET', '/api/outbox/zip', { token: two.token })).status, 404);
+    assert.strictEqual((await req(A.port, 'POST', '/api/outbox/ack', { token: two.token, json: { id: file.id } })).status, 404);
+    const offer = (await req(A.port, 'POST', '/api/offer', { token: one.token, json: { files: [{ name: 'a', size: 1 }] } })).body;
+    for (const [method, p, extra] of [['GET', `/api/offer/status?id=${offer.offerId}`], ['POST', '/api/offer/cancel', { json: { id: offer.offerId } }], ['GET', `/api/upload/status?offer=${offer.offerId}&name=a`]]) {
+      assert.strictEqual((await req(A.port, method, p, { token: two.token, ...extra })).status, 404, p);
+    }
+    for (const [method, p] of [['GET', '/api/me'], ['GET', '/api/outbox'], ['GET', '/api/outbox/zip'], ['GET', `/api/download/${file.id}`], ['GET', '/api/chat/messages'], ['POST', '/api/offer'], ['POST', '/api/upload'], ['POST', '/api/chat/send']]) {
+      assert.strictEqual((await req(A.port, method, p)).status, 401, `${p} without a key`);
+      assert.strictEqual((await req(A.port, method, p, { token: 'x'.repeat(48) })).status, 401, `${p} with a wrong key`);
+    }
+  });
+
+  await test('a wrong code is counted also when many are sent at the same moment', async () => {
+    const wrong = A.code === '000000' ? '111111' : '000000';
+    // the headers of all of them are in before the first code is: each is past the first check
+    const all = Array.from({ length: 20 }, () => {
+      const r = http.request({ host: '127.0.0.1', port: A.port, path: '/api/pair/request', method: 'POST', agent: false, headers: { 'Content-Length': 17 } });
+      const status = new Promise((resolve, reject) => { r.on('response', (x) => { x.resume(); resolve(x.statusCode); }); r.on('error', reject); });
+      r.flushHeaders();
+      return { r, status };
+    });
+    await sleep(300);
+    for (const { r } of all) r.end(JSON.stringify({ code: wrong }));
+    const statuses = await Promise.all(all.map((x) => x.status));
+    assert.strictEqual(statuses.filter((s) => s === 403).length, 5, statuses.join());
+    assert.strictEqual((await req(A.port, 'POST', '/api/pair/request', { json: { code: A.code } })).status, 429, 'locked');
+    A.attempts.clear();
+  });
+
+  await test('approving one device turns away the others that came with the same code', async () => {
+    const ask = async (name) => (await req(A.port, 'POST', '/api/pair/request', { json: { code: A.code, name } })).body.requestId;
+    const mine = await ask('iPhone'), other = await ask('iPhone');
+    assert.ok(A.snapshot().pairRequests.every((r) => r.address === '127.0.0.1' && !('code' in r) && !('token' in r)));
+    A.resolvePair(mine, true);
+    assert.strictEqual((await req(A.port, 'GET', `/api/pair/status?id=${other}`)).body.status, 'denied');
+    A.resolvePair(other, true);
+    assert.strictEqual((await req(A.port, 'GET', `/api/pair/status?id=${other}`)).body.token, undefined);
+  });
+
+  await test('a removed device loses the file that is on its way, and its chat connection', async () => {
+    const dev = await pair(A, 'gone');
+    await A.queueFiles(dev.deviceId, [src('large.bin', Buffer.alloc(60e6))]);
+    const [file] = (await req(A.port, 'GET', '/api/outbox', { token: dev.token })).body.files;
+    const open = (p) => new Promise((resolve, reject) => { http.get({ host: '127.0.0.1', port: A.port, path: p, agent: false, headers: { 'x-lf-token': dev.token } }, resolve).on('error', reject); });
+    const [download, chat] = await Promise.all([open(`/api/download/${file.id}`), open('/api/chat/events')]);
+    const ended = (res) => new Promise((resolve) => { let n = 0; res.on('data', (c) => { n += c.length; }); res.on('error', () => {}); res.on('close', () => resolve({ n, complete: res.complete })); });
+    await sleep(100); // nothing is read yet: most of it is still on the computer
+    A.removeDevice(dev.deviceId);
+    const [d, c] = await Promise.all([ended(download), ended(chat)]);
+    assert.ok(!d.complete && d.n < 60e6, `received ${d.n}`);
+    assert.ok(!c.complete);
+    assert.strictEqual((await req(A.port, 'GET', `/api/download/${file.id}`, { token: dev.token })).status, 401);
+  });
+
+  await test('an empty file, and a chat file with half an emoji in its name, are sent', async () => {
+    const dev = await pair(A, 'reader');
+    await A.queueFiles(dev.deviceId, [src('empty.txt', '')]);
+    const [file] = (await req(A.port, 'GET', '/api/outbox', { token: dev.token })).body.files;
+    for (const q of ['?inline=1', '']) {
+      const r = await req(A.port, 'GET', `/api/download/${file.id}${q}`, { token: dev.token });
+      assert.deepStrictEqual([r.status, r.buf.length], [200, 0]);
+    }
+    const m = A.addChat({ deviceId: dev.deviceId, from: 'pc', kind: 'file', file: { name: 'a\ud83d', size: 2, path: src('emoji.txt', 'hi') } });
+    assert.strictEqual((await req(A.port, 'GET', `/api/chat/file/${m.id}`, { token: dev.token })).buf.toString(), 'hi');
+  });
+
+  await test('a name cannot hide what kind of file it is', async () => {
+    assert.strictEqual(safeSegment('photo_\u202egpj.exe'), 'photo_gpj.exe');
+    assert.strictEqual(safeSegment('a\u2066b\u2069.txt'), 'ab.txt');
+    assert.strictEqual(safeSegment('تقرير\u200f 1.pdf'), 'تقرير\u200f 1.pdf', 'marks that Arabic names use stay');
+    const dev = await pair(A, 'sender');
+    await req(A.port, 'POST', '/api/offer', { token: dev.token, json: { files: [{ name: 'photo_\u202egpj.exe', size: 1 }] } });
+    assert.deepStrictEqual(A.snapshot().offers.at(-1).names, ['photo_gpj.exe'], 'the question shows the real name');
+  });
+
+  if (process.platform === 'win32') {
+    await test('Windows is told that a received program came from another device', async () => {
+      const dev = await pair(A, 'sender2');
+      const zone = (name) => { try { return fs.readFileSync(path.join(A.settings.downloadDir, name) + ':Zone.Identifier', 'utf8'); } catch { return null; } };
+      A.settings.autoAcceptTrusted = true;
+      for (const name of ['tool.exe', 'script.PS1', 'photo.jpg']) {
+        const { offerId } = (await req(A.port, 'POST', '/api/offer', { token: dev.token, json: { files: [{ name, size: 3 }] } })).body;
+        assert.strictEqual((await req(A.port, 'POST', `/api/upload?offer=${offerId}&name=${name}`, { token: dev.token, body: Buffer.from('abc') })).status, 200);
+      }
+      A.settings.autoAcceptTrusted = false;
+      assert.match(String(zone('tool.exe')), /ZoneId=3/);
+      assert.match(String(zone('script.PS1')), /ZoneId=3/);
+      assert.strictEqual(zone('photo.jpg'), null);
+      assert.strictEqual(fs.readFileSync(path.join(A.settings.downloadDir, 'tool.exe'), 'utf8'), 'abc');
+    });
+  }
+
+  await test('a nearby computer with an id that is not one is not listed', async () => {
+    const svc = (id) => ({ txt: { id, name: 'x' }, addresses: ['192.0.2.7'], port: 53318 });
+    for (const id of ['"><img src=file://192.0.2.7/a/b.png>', '0123456789AB', '0123456789abc', '', undefined, { a: 1 }]) A.foundNearby(svc(id));
+    assert.deepStrictEqual(A.snapshot().peers, []);
+    A.foundNearby(svc('0123456789ab'));
+    assert.deepStrictEqual(A.snapshot().peers.map((p) => p.id), ['0123456789ab']);
+    A.peers.clear();
+    const fake = http.createServer((q, r) => { r.end(JSON.stringify({ app: 'localflow', id: '<b>', name: 'x' })); });
+    await assert.rejects(A.addManualPeer('127.0.0.1', await listen(fake)), /Not a LocalFlow device/);
+    fake.close();
+  });
+
+  await test('an endless answer from another device is cut off', async () => {
+    let sent = 0;
+    const fake = http.createServer((q, r) => { const more = () => { while (!r.destroyed && sent < 50e6) { sent += 65536; if (!r.write(Buffer.alloc(65536, 32))) return r.once('drain', more); } r.end(); }; more(); });
+    const port = await listen(fake);
+    await assert.rejects(A.peerRequest('127.0.0.1', port, 'GET', '/'));
+    assert.ok(sent < 20e6, `read ${sent}`);
+    fake.closeAllConnections(); fake.close();
+  });
+
+  await test('files for a paired computer do not follow an announcement to another address', async () => {
+    const B = await computer('B');
+    const paired = A.pairWithPeer('127.0.0.1', B.port, B.code);
+    B.resolvePair((await until(() => B.snapshot().pairRequests[0], 'the request')).id, true);
+    await paired;
+    B.settings.autoAcceptTrusted = true;
+    const id = B.settings.deviceId, photo = src('photo.bin', 'photo');
+    const keys = [];
+    // gives B's public id, like the real one
+    const fake = http.createServer((q, r) => { if (q.headers['x-lf-token']) keys.push(q.url); q.resume(); r.end(JSON.stringify({ app: 'localflow', id, name: 'B', offerId: 'o', status: 'accepted' })); });
+    const port = await listen(fake);
+    const near = () => A.foundNearby({ txt: { id, name: 'B' }, addresses: ['127.0.0.1'], port });
+    const last = () => [...A.transfers.values()].at(-1);
+    const end = () => until(() => ['done', 'error', 'canceled'].includes(last().status) && last(), 'the end');
+
+    near();
+    await A.sendToPeer(id, [photo]);
+    assert.strictEqual((await end()).status, 'done');
+    assert.strictEqual(fs.readFileSync(path.join(B.settings.downloadDir, 'photo.bin'), 'utf8'), 'photo', 'the known address is tried first');
+    assert.deepStrictEqual(keys, []);
+
+    await B.stop();
+    const asked = [];
+    A.confirmMove = async (dev, address) => { asked.push([dev.name, address]); return false; };
+    await A.sendToPeer(id, [photo]);
+    assert.strictEqual((await end()).status, 'error');
+    assert.deepStrictEqual([asked, keys], [[['B', '127.0.0.1']], []], 'asked, and nothing sent after No');
+    A.confirmMove = null;
+    await A.sendToPeer(id, [photo]);
+    assert.strictEqual((await end()).status, 'error');
+    assert.deepStrictEqual(keys, [], 'nobody to ask: not sent');
+    A.confirmMove = async () => true;
+    await A.sendToPeer(id, [photo]);
+    await end();
+    assert.ok(keys.length > 0, 'sent after Yes');
+    assert.strictEqual(A.devices.find((d) => d.id === id).port, port, 'and remembered');
+    fake.closeAllConnections(); fake.close();
+  });
+
+  await test('an update is only installed when the person asks for it', async () => {
+    const au = Object.assign(new EventEmitter(), { setFeedURL() {} });
+    new Updater({ version: '1.0.0', getSettings: () => ({}), autoUpdater: au, isPackaged: true });
+    assert.strictEqual(au.autoInstallOnAppQuit, false);
+  });
+
+  // ---------- LocalSend ----------
+  const S = await computer('S', { port: 0, multicast: false });
+  const R = await computer('R', { port: 0, multicast: false });
+  const real = R.ls.fingerprint;
+  const text = (peer) => S.ls.request(peer, 'POST', '/api/localsend/v2/register', { secret: 1 }, 2000);
+
+  await test('LocalSend: nothing is sent to a device whose certificate is not the announced one', async () => {
+    await S.ls.addManual('127.0.0.1', R.ls.port);
+    assert.ok(S.ls.peers.has(real));
+    const other = await require('selfsigned').generate([{ name: 'commonName', value: 'x' }], { days: 2, keySize: 2048, algorithm: 'sha256' });
+    let bytes = 0;
+    const fake = https.createServer({ cert: other.cert, key: other.private }, (q, r) => { q.on('data', (c) => { bytes += c.length; }); q.on('end', () => r.end('{"sessionId":"s","files":{}}')); });
+    let requests = 0; fake.on('request', () => { requests++; });
+    const port = await listen(fake);
+    S.ls.onDatagram(Buffer.from(JSON.stringify({ alias: 'R', fingerprint: real, port, protocol: 'https' })), { address: '127.0.0.1' }, null);
+    const peer = S.ls.peers.get(real);
+    assert.strictEqual(peer.port, port, 'a device may move');
+    await assert.rejects(text(peer));
+    await assert.rejects(S.ls.uploadBuffer(peer, 's', 'f', 't', Buffer.from('secret')));
+    await S.ls.sendFiles(real, [src('ls.txt', 'secret')]);
+    await until(() => [...S.transfers.values()].at(-1).status === 'error', 'the error');
+    const item = { file: { path: path.join(tmp, 'ls.txt'), size: 6 }, id: 'f', t: S.newTransfer({ direction: 'out', name: 'ls.txt', size: 6, peerName: 'R' }) };
+    await S.ls.uploadFile(peer, { sessionId: 's' }, item, 't');
+    assert.strictEqual(item.t.status, 'error');
+    assert.deepStrictEqual([requests, bytes], [0, 0]);
+    // the real one, and a device that gives no certificate fingerprint, still work
+    assert.strictEqual((await text({ ...peer, port: R.ls.port })).status, 200);
+    assert.strictEqual((await text({ ...peer, port: R.ls.port, fingerprint: real.toLowerCase().match(/../g).join(':') })).status, 200);
+    assert.strictEqual((await text({ ...peer, fingerprint: '127.0.0.1:1' })).status, 200);
+    fake.closeAllConnections(); fake.close();
+  });
+
+  if (process.platform === 'win32') {
+    await test('LocalSend: Windows is told that a file came from another device', async () => {
+      S.ls.peers.clear();
+      await S.ls.addManual('127.0.0.1', R.ls.port);
+      await S.ls.sendFiles(real, [src('doc.pdf', 'pdf')]);
+      R.resolveOffer((await until(() => R.snapshot().offers[0], 'the question')).id, true);
+      await until(() => [...S.transfers.values()].at(-1).status === 'done', 'the file');
+      assert.match(fs.readFileSync(path.join(R.settings.downloadDir, 'doc.pdf') + ':Zone.Identifier', 'utf8'), /ZoneId=3/);
+    });
+  }
+
+  await test('LocalSend: a device known with a certificate does not become one without', async () => {
+    S.ls.onDatagram(Buffer.from(JSON.stringify({ alias: 'R', fingerprint: real, port: 1, protocol: 'http' })), { address: '192.0.2.7' }, null);
+    assert.deepStrictEqual([S.ls.peers.get(real).protocol, S.ls.peers.get(real).address], ['https', '127.0.0.1']);
+  });
+
+  await test('LocalSend: a device that accepts the connection and says nothing does not hold us up', async () => {
+    const silent = net.createServer(() => {});
+    const port = await listen(silent);
+    const t0 = Date.now();
+    await assert.rejects(S.ls.request({ address: '127.0.0.1', port, protocol: 'https', fingerprint: real }, 'GET', '/', null, 400), /Timed out/);
+    assert.ok(Date.now() - t0 < 2000);
+    silent.close();
+  });
+
+  await test('LocalSend: strange announcements are ignored, and the lists do not grow for ever', async () => {
+    const say = (info) => S.ls.onDatagram(Buffer.from(JSON.stringify(info)), { address: '127.0.0.1' }, null);
+    const before = S.ls.peers.size;
+    for (const fingerprint of [{ toString: 1 }, ['a'], 7, 'x'.repeat(129), '']) say({ alias: 'x', fingerprint, port: 1 });
+    say({ alias: { toString: 1 }, fingerprint: 'alias', port: 1 });
+    say(null); say([]);
+    assert.strictEqual(S.ls.peers.size, before);
+    for (let i = 0; i < 2000; i++) say({ alias: 'x', fingerprint: 'many' + i, port: 1 });
+    assert.ok(S.ls.peers.size <= 300, `${S.ls.peers.size} devices`);
+    S.ls.answered.set('old', Date.now() - 60000);
+    S.ls.prune();
+    assert.ok(!S.ls.answered.has('old'));
+    let sent = 0;
+    const fake = http.createServer((q, r) => { const more = () => { while (!r.destroyed && sent < 50e6) { sent += 65536; if (!r.write(Buffer.alloc(65536, 32))) return r.once('drain', more); } r.end(); }; more(); });
+    const port = await listen(fake);
+    await assert.rejects(S.ls.request({ address: '127.0.0.1', port, protocol: 'http', fingerprint: 'x' }, 'GET', '/'));
+    assert.ok(sent < 20e6, `read ${sent}`);
+    fake.closeAllConnections(); fake.close();
+  });
+
+  for (const e of [A, S, R]) await e.stop();
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log(failed.length ? `${failed.length} FAILED` : 'ALL OK');
+  process.exit(failed.length ? 1 : 0);
+})().catch((e) => { console.error('FAIL', e); process.exit(1); });
