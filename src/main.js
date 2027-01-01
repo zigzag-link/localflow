@@ -173,7 +173,7 @@ function registerIpc() {
     }
     return out;
   });
-  handle('shell:openFolder', (p) => shell.openPath(p || engine.settings.downloadDir));
+  handle('shell:openFolder', () => shell.openPath(engine.settings.downloadDir));
   handle('shell:showItem', (p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); else shell.openPath(engine.settings.downloadDir); });
   handle('shell:hotspot', () => shell.openExternal('ms-settings:network-mobilehotspot'));
   handle('shell:firewall', () => shell.openExternal('ms-settings:windowsdefender'));
@@ -283,6 +283,11 @@ app.whenReady().then(async () => {
     } catch { return null; }
   };
   engine.on('change', push);
+  engine.confirmMove = async (dev, address) => {
+    if (!win) createWindow();
+    const r = await dialog.showMessageBox(win, { type: 'question', title: 'LocalFlow', message: t('main.moved', { name: dev.name, address }), buttons: [t('modal.deny'), t('modal.approve')], defaultId: 0, cancelId: 0, noLink: true });
+    return r.response === 1;
+  };
   if (!STORE) {
     updater = new Updater({ version: require('../package.json').version, getSettings: () => engine.settings, isPackaged: app.isPackaged });
     try { updater.configure(engine.settings.updateUrl); } catch { engine.settings.updateUrl = ''; }
