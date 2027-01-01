@@ -46,7 +46,9 @@ final class DemoTests: XCTestCase {
         let allow = springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch
         press(allow)
         let words = { (text: String) in app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)) }
-        XCTAssert(words("because Photos could not take it").firstMatch.waitForExistence(timeout: 60))
+        let isThere = words("because Photos could not take it").firstMatch.waitForExistence(timeout: 60)
+        keep(app, "arrived")
+        XCTAssert(isThere, app.debugDescription)
         press(app.buttons["Play"].firstMatch)
         XCTAssert(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 20))
         XCTAssert(app.sliders.firstMatch.waitForExistence(timeout: 20))

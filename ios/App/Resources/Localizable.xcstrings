@@ -6830,13 +6830,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "未受信 (%lld)"
+            "value": "未受信（%lld）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "받지 못함 (%lld)"
+            "value": "받지 못함(%lld)"
           }
         }
       }
