@@ -236,7 +236,7 @@ class Engine extends EventEmitter {
     this.responses = new Map(); // device id -> answers it is still reading
     this.confirmMove = null; // async (device, address): may files for it go to this new address?
     this.peers = new Map();
-    this.looking = new Map(); // device id -> the search for it that is going on
+    this.looking = new Map(); // paired computer -> the search for it that is going on
     this.log = [];
     this.attempts = new Map();
     this.port = null;
@@ -1065,7 +1065,7 @@ class Engine extends EventEmitter {
 
   // After a lost connection another machine may have the address. Asks without the key; fails when nobody answers.
   async isStill(dev, address, port) {
-    const r = await this.peerRequest(address, port, 'GET', '/api/hello');
+    const r = await this.peerRequest(address, port, 'GET', '/api/hello').catch((e) => { if (/^HPE_/.test(e.code)) return { body: {} }; throw e; }); // HPE: an answer that is not HTTP
     return r.status === 200 && r.body.app === 'localflow' && r.body.id === dev.id;
   }
 
@@ -1074,8 +1074,8 @@ class Engine extends EventEmitter {
   // Everything that waits for the same computer shares one search, and so one question.
   // Gives null when it is found, and otherwise what to tell the user.
   whereIs(dev) {
-    if (!this.looking.has(dev.id)) this.looking.set(dev.id, this.lookFor(dev).finally(() => this.looking.delete(dev.id)));
-    return this.looking.get(dev.id);
+    if (!this.looking.has(dev)) this.looking.set(dev, this.lookFor(dev).finally(() => this.looking.delete(dev)));
+    return this.looking.get(dev);
   }
 
   async lookFor(dev) {
@@ -1122,7 +1122,8 @@ class Engine extends EventEmitter {
   async runBatch(dev, items) {
     const run = {}; // a retry starts a new run, and the canceled one leaves the file to it
     for (const i of items) i.run = run;
-    const live = () => items.filter((i) => i.run === run && (i.t.status === 'queued' || i.t.status === 'waiting'));
+    const waits = (i) => i.run === run && (i.t.status === 'queued' || i.t.status === 'waiting');
+    const live = () => items.filter(waits);
     const failAll = (msg) => live().forEach((i) => this.finish(i.t, 'error', msg));
     let addr, port;
     let offerId = null, answered = false;
@@ -1151,10 +1152,13 @@ class Engine extends EventEmitter {
       }
       answered = status === 'accepted' || status === 'denied';
       if (status !== 'accepted') return failAll(status === 'denied' ? 'The other device declined the files' : 'No response from the other device');
+      let unsure = false; // the last file did not arrive: the connection may have been lost
       for (const it of items) {
-        if (it.run !== run || it.t.status !== 'waiting') continue;
-        if (items.some((i) => i.t.status === 'error') && !(await this.isStill(dev, addr, port).catch(() => true))) return failAll('Cannot reach the other device');
+        if (!waits(it)) continue;
+        if (unsure && !(await this.isStill(dev, addr, port).catch(() => true))) return failAll('Cannot reach the other device');
+        if (!waits(it)) continue; // canceled during that question
         await this.uploadOne(addr, port, dev, offerId, it, run);
+        unsure = it.t.status !== 'done';
       }
     } catch (e) {
       failAll(e.code === 'ECONNREFUSED' || e.code === 'EHOSTUNREACH' || e.code === 'ETIMEDOUT' ? 'Cannot reach the other device' : e.message);
