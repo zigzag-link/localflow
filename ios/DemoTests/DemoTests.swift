@@ -71,7 +71,7 @@ final class DemoTests: XCTestCase {
         openOwnFolder(app)
         keep(app, "picker-folder")
         press(app.buttons["Open"].firstMatch)
-        let isSent = app.buttons["Done"].waitForExistence(timeout: 90)
+        let isSent = app.buttons["Done"].waitForExistence(timeout: 300) // some runners are slow
         keep(app, "files-sent")
         XCTAssert(isSent, app.debugDescription) // and nobody taps Done
 

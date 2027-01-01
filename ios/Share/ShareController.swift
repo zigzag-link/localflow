@@ -10,10 +10,10 @@ import UniformTypeIdentifiers
         isModalInPresentation = true // Cancel and Done both say what happens to the files
         let items = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }.filter { !Copying.isLink($0) }
         let copying = Copying(items)
-        let host = UIHostingController(rootView: ShareView(copying: copying) { [weak self] in
+        let host = UIHostingController(rootView: ShareView(copying: copying, close: { [weak self] in
             copying.stop()
             self?.extensionContext?.completeRequest(returningItems: nil)
-        })
+        }))
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -99,8 +99,8 @@ struct ShareView: View {
     let copying: Copying
     let close: () -> Void
 
-    /// That of the app, with the numbers of this phone's region.
-    private static let language: Locale = {
+    /// That of the app, with the numbers of this phone's region. Read each time: iOS keeps this process for the next share.
+    @State private var language: Locale = {
         let code = (try? String(contentsOf: SharedPaths.language, encoding: .utf8)) ?? Bundle.main.preferredLocalizations.first ?? "en"
         var parts = Locale.Components(locale: .current)
         parts.languageComponents.languageCode = Locale.LanguageCode(code)
@@ -136,8 +136,8 @@ struct ShareView: View {
                 }
             }
         }
-        .environment(\.locale, Self.language)
-        .environment(\.layoutDirection, Self.language.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight)
+        .environment(\.locale, language)
+        .environment(\.layoutDirection, language.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight)
         .tint(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.86, green: 0.63, blue: 0.69, alpha: 1) : UIColor(red: 0.55, green: 0.19, blue: 0.29, alpha: 1) })) // the app's own wine red
     }
 }
