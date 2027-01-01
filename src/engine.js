@@ -41,7 +41,7 @@ const rid = (n = 8) => crypto.randomBytes(n).toString('hex');
 const plainName = (s) => String(s).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 
 // Files of these kinds can run something when they are opened.
-const RUNS = /\.(exe|msi|msix|appx|appinstaller|bat|cmd|com|scr|pif|cpl|dll|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|jar|chm|iso|img|vhdx?|docm|dotm|xlsm|xlam|xll|pptm|msc|application|settingcontent-ms|jnlp|scf|ps1xml)$/i;
+const RUNS = /\.(exe|msi|msp|msu|msix|msixbundle|appx|appxbundle|appinstaller|appref-ms|diagcab|xbap|bat|cmd|com|scr|pif|cpl|dll|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|jar|chm|iso|img|vhdx?|docm|dotm|doc|dot|xlsm|xlsb|xltm|xlam|xla|xll|xls|xlt|pptm|ppsm|potm|ppam|ppt|pps|pot|ppa|msc|application|settingcontent-ms|jnlp|scf|ps1xml)$/i;
 // Tells Windows that the file came from another device, so that it warns before running it.
 function markReceived(file, always) {
   if (process.platform !== 'win32' || !(always || RUNS.test(file))) return;
@@ -1059,33 +1059,41 @@ class Engine extends EventEmitter {
   // Where a paired computer is now. Its key and the files go only to a machine that says it is that computer.
   // That alone is no proof: the id is public. So an address that was only announced is used after the user agrees.
   // Everything that waits for the same computer shares one search, and so one question.
+  // Gives null when it is found, and otherwise what to tell the user.
   whereIs(dev) {
     if (!this.looking.has(dev.id)) this.looking.set(dev.id, this.lookFor(dev).finally(() => this.looking.delete(dev.id)));
     return this.looking.get(dev.id);
   }
 
   async lookFor(dev) {
-    const answers = async (address, port) => (await this.hello(address, port).catch(() => null))?.id === dev.id;
-    if (await answers(dev.address, dev.port)) return true;
+    const who = async (address, port) => (await this.hello(address, port).catch(() => null))?.id;
+    const here = await who(dev.address, dev.port);
+    if (here === dev.id) return null;
+    // another id at its address: LocalFlow was set up anew there
+    const lost = here ? 'This device no longer trusts you. Pair again.' : 'Cannot reach the other device';
     const near = this.peers.get(dev.id);
-    if (!near || (near.address === dev.address && near.port === dev.port) || !(await answers(near.address, near.port))) return false;
-    if (near.source !== 'manual' && !(await this.confirmMove?.(dev, near.address))) return false;
-    if (!this.devices.some((d) => d.id === dev.id)) return false; // removed while the question was open
+    if (!near || (near.address === dev.address && near.port === dev.port) || (await who(near.address, near.port)) !== dev.id) return lost;
+    // only another port: still the same machine, so nothing to ask
+    if (near.source !== 'manual' && near.address !== dev.address && !(await this.confirmMove?.(dev, near.address))) return 'Cannot reach the other device';
+    if (!this.devices.some((d) => d.id === dev.id)) return lost; // removed while the question was open
     dev.address = near.address;
     dev.port = near.port;
     this.devicesStore.save();
-    return true;
+    return null;
   }
 
   async runBatch(dev, items) {
-    const live = () => items.filter((i) => i.t.status === 'queued' || i.t.status === 'waiting');
+    const run = {}; // a retry starts a new run, and the canceled one leaves the file to it
+    for (const i of items) i.run = run;
+    const live = () => items.filter((i) => i.run === run && (i.t.status === 'queued' || i.t.status === 'waiting'));
     const failAll = (msg) => live().forEach((i) => this.finish(i.t, 'error', msg));
     let addr, port;
     let offerId = null;
     try {
       live().forEach((i) => { i.t.status = 'waiting'; });
       this.change();
-      if (!(await this.whereIs(dev))) return failAll('Cannot reach the other device');
+      const problem = await this.whereIs(dev);
+      if (problem) return failAll(problem);
       if (!live().length) return; // canceled meanwhile
       ({ address: addr, port } = dev);
       const o = await this.peerRequest(addr, port, 'POST', '/api/offer', { files: items.map((i) => ({ name: i.file.name, size: i.file.size })) }, dev.token);
@@ -1101,14 +1109,14 @@ class Engine extends EventEmitter {
       }
       if (status !== 'accepted') return failAll(status === 'denied' ? 'The other device declined the files' : 'No response from the other device');
       for (const it of items) {
-        if (it.t.status !== 'waiting') continue;
+        if (it.run !== run || it.t.status !== 'waiting') continue;
         await this.uploadOne(addr, port, dev, offerId, it);
       }
     } catch (e) {
       failAll(e.code === 'ECONNREFUSED' || e.code === 'EHOSTUNREACH' || e.code === 'ETIMEDOUT' ? 'Cannot reach the other device' : e.message);
     } finally {
       // Canceled here: the other computer stops asking, and drops the half that it has
-      if (offerId && items.some((i) => i.t.status === 'canceled')) this.peerRequest(addr, port, 'POST', '/api/offer/cancel', { id: offerId }, dev.token).catch(() => {});
+      if (offerId && items.some((i) => i.run !== run || i.t.status === 'canceled')) this.peerRequest(addr, port, 'POST', '/api/offer/cancel', { id: offerId }, dev.token).catch(() => {});
     }
   }
 
