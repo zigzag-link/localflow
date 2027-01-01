@@ -173,6 +173,7 @@ private struct ScreenGallery: View {
         case "send-leftover": p.phase = .finished; p.total = 597; p.needsReselect = 388; p.canceled = 3; p.sent = 209; p.prepared = 209
         case "send-done", "send-part": p.phase = .finished; p.sent = 1000; p.bytesSent = 6_800_000_000
         case "send-cloud": p.phase = .sending; p.sent = 850; p.prepared = 862; p.late = 138; p.bytesSent = 6_100_000_000
+        case "send-files": p.phase = .sending; p.total = 48; p.prepared = 48; p.sent = 31; p.bytesSent = 214_000_000; p.bytesTotal = 386_000_000
         case "send-failed": p.phase = .finished; p.total = 214; p.failed = 2
         default: p.phase = .sending
         }
@@ -224,6 +225,15 @@ private struct ScreenGallery: View {
         var s = ReceiveState()
         guard !["receive-empty", "receive-offline"].contains(screen) else { return s }
         s.items = Self.received
+        if isStore { // what it looks like when all goes well
+            s.items = [("IMG_2041.jpg", 3_400_000), ("IMG_2040.MOV", 184_000_000), ("Report 2026.pdf", 2_400_000), ("Interview.mp3", 48_000_000), ("Budget.xlsx", 320_000)].enumerated().map {
+                let target = Kinds.target(for: $1.0)
+                return ReceivedItem(name: $1.0, size: $1.1, time: Date() - Double($0 * $0 * 1500 + 60), target: target, fileName: target == .files ? $1.0 : nil, detour: nil)
+            }
+            s.current = [Incoming(id: "1", name: "IMG_2043.MOV", size: 1_240_000_000, received: 540_000_000), Incoming(id: "2", name: "IMG_2042.jpg", size: 3_100_000, received: 2_600_000)]
+            s.waiting = 12
+            return s
+        }
         if screen == "receive" {
             s.current = [Incoming(id: "1", name: "Aswan trip.mp4", size: 1_240_000_000, received: 540_000_000), Incoming(id: "2", name: "IMG_2042.jpg", size: 3_100_000, received: 2_600_000)]
             s.waiting = 12
@@ -234,7 +244,14 @@ private struct ScreenGallery: View {
     private func item(_ name: String, _ size: Int64, _ sample: Int = 0) -> SendItem { SendItem(batch: UUID(), assetID: Self.samples.indices.contains(sample) ? Self.samples[sample] : nil, name: name, size: size) }
     private var failed: [SendItem] { ["send-failed", "transfers"].contains(screen) ? [item("IMG_0098.MOV", 0), item("IMG_0099.HEIC", 0)] : [] }
     private var current: [Upload] {
-        guard ["send-running", "transfers"].contains(screen) else { return [] }
+        guard ["send-running", "send-files", "transfers"].contains(screen) else { return [] }
+        if screen == "send-files" {
+            return [("Report 2026.pdf", 2_400_000, 1_900_000), ("Budget.xlsx", 320_000, 120_000), ("Interview.mp3", 48_000_000, 21_000_000)].map {
+                var file = item($0.0, $0.1)
+                file.pick = Pick(root: UUID(), path: "")
+                return Upload(item: file, sent: $0.2)
+            }
+        }
         var report = item("Report 2026.pdf", 2_400_000)
         report.pick = Pick(root: UUID(), path: "")
         return [Upload(item: screen == "transfers" ? report : item("IMG_0412.HEIC", 2_400_000), sent: 1_900_000), Upload(item: item("IMG_0413.HEIC", 1_900_000, 1), sent: 400_000), Upload(item: item("IMG_0414.MOV", 184_000_000, 2), sent: 96_000_000)]

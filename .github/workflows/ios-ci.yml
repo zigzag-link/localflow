@@ -122,7 +122,7 @@ jobs:
           xcrun simctl launch "$udid" com.zigzag.localflow -lfScreen home >/dev/null; sleep 15 # the first start is slow
           if [ "${{ matrix.text }}" = store ]; then
             while IFS=';' read -r -u 3 language locale albums; do # not stdin: simctl reads that
-              shoot "$language" "$language" "$locale" "home-choose send-running send-done pick-albums settings" -lfStore YES -lfAlbums "$albums"
+              shoot "$language" "$language" "$locale" "home-choose send-running send-files receive send-done pick-albums settings" -lfStore YES -lfAlbums "$albums"
               shoot "$language-blue-dark" "$language" "$locale" home-choose -lfStore YES -look.color blue -look.appearance dark
             done 3<<'LANGUAGES'
           en;en_US;Favorites|Videos|Screenshots|Family|Summer trip|Work
