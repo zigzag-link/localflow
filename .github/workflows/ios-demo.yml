@@ -161,7 +161,7 @@ jobs:
           cat /tmp/lf-demo/pc.log
           cd /tmp/lf-demo/downloads/LocalFlow && find . -type f | sort
           ok=0
-          diff -r /tmp/lf-demo/want ./LocalFlow || ok=1 # the folder
+          diff -r /tmp/lf-demo/want ./Documents || ok=1 # the folder: this is what the app's own one is called on the disk
           cmp /tmp/lf-demo/want/report.pdf report.pdf || ok=1 # the shared files
           cmp /tmp/lf-demo/want/notes.lfx notes.lfx || ok=1
           [ "$(find . -type f | wc -l)" -eq 7 ] || ok=1

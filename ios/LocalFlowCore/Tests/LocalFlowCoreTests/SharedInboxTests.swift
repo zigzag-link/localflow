@@ -51,13 +51,11 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: files.folder.appending(path: "Trip/1.txt").path)) // the person's own
     }
 
-    /// A slash typed into a name is a colon on the disk, and the computer gets a dash.
+    /// The name in the list is not always letter for letter that on the disk.
     @Test func aFolderWithAnotherNameOnTheDiskIsDeletedToo() throws {
-        _ = try files.make("1:2/a.txt", bytes: 5)
-        try share(files.folder.appending(path: "1:2"), name: "1:2", isTemporary: false)
-        let item = try #require(items().first)
-        #expect(!item.place.contains(":") && item.place.hasSuffix("/a.txt"))
-        inbox.remove(item)
+        _ = try files.make("cafe\u{301} 1:2/a.txt", bytes: 5)
+        try share(files.folder.appending(path: "cafe\u{301} 1:2"), name: "cafe\u{301} 1:2", isTemporary: false)
+        inbox.remove(try #require(items().first))
         #expect(names.isEmpty)
     }
 

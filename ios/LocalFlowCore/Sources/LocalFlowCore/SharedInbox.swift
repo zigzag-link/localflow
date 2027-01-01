@@ -54,7 +54,7 @@ public struct SharedInbox: Sendable {
     public func remove(_ item: SendItem) {
         guard let id = item.shared, let pick = item.pick else { return }
         let entry = folder.appending(path: id)
-        // by its name on the disk: the computer may get another one
+        // by its name on the disk: the computer gets the composed one
         guard let root = (try? FileManager.default.contentsOfDirectory(atPath: entry.path))?.first(where: { !$0.hasPrefix(".") }) else { return discard(id) }
         try? FileManager.default.removeItem(at: entry.appending(path: pick.path.isEmpty ? root : root + "/" + pick.path))
         let rest = FileManager.default.enumerator(at: entry, includingPropertiesForKeys: [.isRegularFileKey], options: .skipsHiddenFiles)?.contains { found in

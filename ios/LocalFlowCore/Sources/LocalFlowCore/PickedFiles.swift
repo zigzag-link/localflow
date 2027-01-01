@@ -69,9 +69,8 @@ public final class PickedFiles: ItemSource, @unchecked Sendable { // everything 
                     if about?.isDirectory == true { walk(path, name, in: place) } else { add(path, name, in: place, about?.fileSize.map { Int64($0) }) }
                 }
             }
-            let about = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .localizedNameKey])
-            // The folder of an app is "Documents" on the disk, and has the app's name in Files.
-            if about?.isDirectory == true { walk("", (about?.localizedName ?? url.lastPathComponent).replacingOccurrences(of: "/", with: "-"), in: nil) } else { add("", url.lastPathComponent, in: nil, about?.fileSize.map { Int64($0) }) }
+            let about = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+            if about?.isDirectory == true { walk("", url.lastPathComponent, in: nil) } else { add("", url.lastPathComponent, in: nil, about?.fileSize.map { Int64($0) }) }
             return items
         }
     }
