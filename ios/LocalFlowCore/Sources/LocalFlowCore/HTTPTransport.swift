@@ -21,10 +21,27 @@ public struct URLSessionTransport: HTTPTransport {
         let (data, response) = if let bodyFile {
             try await session.upload(for: request, fromFile: bodyFile, delegate: progress.map(SentBytes.init))
         } else {
-            try await session.data(for: request)
+            try await answer(to: request)
         }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http)
+    }
+
+    /// Far more than the longest one, the list of the files that wait for this phone.
+    private static let longestAnswer = 16_000_000
+
+    /// Someone else at the computer's address could send without end.
+    private func answer(to request: URLRequest) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await session.bytes(for: request)
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < Self.longestAnswer else {
+                bytes.task.cancel()
+                throw URLError(.dataLengthExceedsMaximum)
+            }
+            data.append(byte)
+        }
+        return (data, response)
     }
 
     public func download(_ request: URLRequest, to file: URL, check: @escaping @Sendable (HTTPURLResponse) throws -> Int64, progress: (@Sendable (Int64) -> Void)?) async throws -> HTTPURLResponse {

@@ -42,6 +42,8 @@ function list(dir, base = '') {
   });
 }
 
+const listen = (handler) => new Promise((r) => { const s = http.createServer(handler); s.unref(); s.listen(0, '127.0.0.1', () => r(s.address().port)); });
+
 const commands = {
   pairs: ({ answer }) => { policy.pair = answer ?? null; settle(); },
   offers: ({ answer }) => { policy.offer = answer ?? null; settle(); },
@@ -54,11 +56,18 @@ const commands = {
   list: () => ({ files: list(downloads) }),
   // Someone at the computer's address who sends the phone elsewhere, and what arrives there.
   redirect: async () => {
-    const listen = (handler) => new Promise((r) => { const s = http.createServer(handler); s.unref(); s.listen(0, '127.0.0.1', () => r(s.address().port)); });
     const port = await listen((req, res) => { elsewhere++; res.end('{"name":"x"}'); });
     return { port: await listen((req, res) => { req.resume(); res.writeHead(307, { Location: `http://127.0.0.1:${port}/` }); res.end(); }) };
   },
   elsewhere: () => ({ count: elsewhere }),
+  // Someone at the computer's address whose answer never ends.
+  endless: async () => ({
+    port: await listen((req, res) => {
+      const more = () => { while (!res.destroyed && res.write(Buffer.alloc(65536, 32))); };
+      res.on('drain', more);
+      more();
+    }),
+  }),
   prompts: () => ({ count: offersSeen }),
 };
 

@@ -134,6 +134,13 @@ import Testing
         #expect(try await pc.command("elsewhere").count == 0)
     }
 
+    @Test(.timeLimit(.minutes(1))) func anEndlessAnswerIsCutOff() async throws {
+        let pc = try await PC.start()
+        let port = try #require(try await pc.command("endless").port)
+        let client = PCClient(address: PCAddress(host: "127.0.0.1", port: port), token: nil, transport: URLSessionTransport())
+        await #expect(throws: PCError.self) { try await client.hello() }
+    }
+
     @Test(.timeLimit(.minutes(1))) func closedPortIsUnreachable() async throws {
         let nobody = PCClient(address: PCAddress(host: "127.0.0.1", port: 9), token: nil, transport: URLSessionTransport())
         await #expect(throws: PCError.unreachable) { try await nobody.hello() }
