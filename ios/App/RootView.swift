@@ -2,7 +2,7 @@ import LocalFlowCore
 import SwiftUI
 
 struct RootView: View {
-    @State private var app = AppModel()
+    let app: AppModel
     @AppStorage(Look.key) private var look = Look.wine
     @AppStorage(Appearance.key) private var appearance = Appearance.system
 
