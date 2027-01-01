@@ -266,7 +266,7 @@ const test = async (name, fn) => {
     assert.strictEqual(questions, 1);
     answer(true);
     const three = [...A.transfers.values()].slice(-3);
-    await until(() => three.every((t) => t.status !== 'waiting' && t.status !== 'queued'), 'all three');
+    await until(() => three.every((t) => ['done', 'error'].includes(t.status)), 'all three');
     assert.ok(three.every((t) => t.error !== 'Cannot reach the other device'), three.map((t) => t.error).join());
     Object.assign(dev, { address: '127.0.0.1', port: 9 }); answer = null; keys.length = 0;
     await A.sendToPeer(id, [photo]);
@@ -393,17 +393,61 @@ const test = async (name, fn) => {
     P.close();
   });
 
-  await test('a nearby computer that comes back on another port is known there', async () => {
-    const file = require.resolve('bonjour-service');
-    require(file);
-    const before = require.cache[file].exports, browser = new EventEmitter();
-    require.cache[file].exports = { Bonjour: class { publish() {} find() { return browser; } } };
-    const E = await computer('E');
+  // The discovery library itself, on a network that is only in memory. Gives an engine that looks there, and what B announces.
+  async function onNetwork(name, B) {
+    const file = require.resolve('bonjour-service'), { Browser } = require(file);
+    const net = Object.assign(new EventEmitter(), { searches: 0, query() { net.searches++; if (B.on) setImmediate(net.say); } });
+    net.say = () => {
+      const type = '_localflow._tcp.local', fqdn = `LocalFlow-${B.id}.${type}`, ttl = 120;
+      net.emit('response', { answers: [{ type: 'PTR', name: type, ttl, data: fqdn }], additionals: [
+        { type: 'SRV', name: fqdn, ttl, data: { port: B.port, target: 'b' } },
+        { type: 'TXT', name: fqdn, ttl, data: [Buffer.from(`id=${B.id}`), Buffer.from('name=B')] },
+        { type: 'A', name: 'b', ttl, data: B.says }] }, { address: B.from, port: 5353 });
+    };
+    const before = require.cache[file].exports;
+    require.cache[file].exports = { Bonjour: class { publish() {} find(o) { return new Browser(net, o); } } };
+    const E = await computer(name);
     try { E.startDiscovery(); } finally { require.cache[file].exports = before; }
-    const svc = (port) => ({ txt: { id: 'bbbbbbbbbbbb', name: 'B' }, addresses: ['127.0.0.1'], port });
-    browser.emit('up', svc(1111));
-    browser.emit('srv-update', svc(2222), svc(1111));
-    assert.strictEqual(E.peers.get('bbbbbbbbbbbb').port, 2222);
+    await sleep(20);
+    return { E, net };
+  }
+
+  await test('a nearby computer that comes back on another port is known there', async () => {
+    const B = { on: true, id: 'bbbbbbbbbbbb', port: 1111, says: '127.0.0.1', from: '127.0.0.1' };
+    const { E, net } = await onNetwork('E', B);
+    assert.strictEqual(E.peers.get(B.id).port, 1111);
+    B.port = 2222; net.say();
+    assert.strictEqual(E.peers.get(B.id).port, 2222);
+    await E.stop();
+  });
+
+  await test('a paired computer that came back at another address is found, and used after the user agrees', async () => {
+    const id = 'cccccccccccc', keys = [];
+    const moved = http.createServer((q, r) => { if (q.headers['x-lf-token']) keys.push(q.url); q.resume(); r.end(JSON.stringify({ app: 'localflow', id, name: 'B', offerId: 'o', status: 'accepted' })); });
+    const port = await listen(moved, '127.0.0.2');
+    const B = { on: true, id, port, says: '127.0.0.1', from: '127.0.0.1' }; // where nobody answers any more
+    const { E } = await onNetwork('F', B);
+    const dev = { id, name: 'B', kind: 'desktop', role: 'peer', token: 'key', address: '127.0.0.1', port };
+    E.devices.push(dev);
+    const send = async () => { await E.sendToPeer(id, [src('m.bin', 'm')]); return ended([...E.transfers.values()].at(-1)); };
+    const asked = [];
+    E.confirmMove = async (d, address) => { asked.push(address); return false; };
+
+    B.says = B.from = '127.0.0.2'; // no goodbye, and the same port: the library says nothing
+    assert.strictEqual((await send()).status, 'error');
+    assert.deepStrictEqual([asked, keys], [['127.0.0.2'], []], 'asked, and nothing sent after No');
+
+    E.peers.clear();
+    B.says = '127.0.0.1'; // LocalFlow was open there all the time: it still announces the address it started with
+    E.confirmMove = async (d, address) => { asked.push(address); return true; };
+    assert.strictEqual((await send()).status, 'done');
+    assert.deepStrictEqual([asked[1], dev.address, E.peers.get(id).address], ['127.0.0.2', '127.0.0.2', '127.0.0.2']);
+
+    dev.address = '127.0.0.1'; E.peers.clear(); B.on = false; keys.length = 0;
+    assert.strictEqual((await send()).error, 'Cannot reach the other device');
+    assert.deepStrictEqual(keys, []);
+    assert.strictEqual(E.bonjour && E.browser.mdns.listenerCount('response'), 1, 'no search is left open');
+    moved.closeAllConnections(); moved.close();
     await E.stop();
   });
 
