@@ -1063,6 +1063,12 @@ class Engine extends EventEmitter {
     return items.length;
   }
 
+  // After a lost connection another machine may have the address. Asks without the key; fails when nobody answers.
+  async isStill(dev, address, port) {
+    const r = await this.peerRequest(address, port, 'GET', '/api/hello');
+    return r.status === 200 && r.body.app === 'localflow' && r.body.id === dev.id;
+  }
+
   // Where a paired computer is now. Its key and the files go only to a machine that says it is that computer.
   // That alone is no proof: the id is public. So an address that was only announced is used after the user agrees.
   // Everything that waits for the same computer shares one search, and so one question.
@@ -1138,6 +1144,7 @@ class Engine extends EventEmitter {
       while (status === 'pending' && Date.now() < deadline && live().length) {
         await new Promise((x) => setTimeout(x, 700));
         try {
+          if (lost && !(await this.isStill(dev, addr, port))) return failAll('Cannot reach the other device');
           status = (await this.peerRequest(addr, port, 'GET', `/api/offer/status?id=${offerId}`, null, dev.token)).body.status;
           lost = 0;
         } catch (e) { if (++lost === 5) throw e; } // the Wi-Fi may be back in a moment
@@ -1146,13 +1153,16 @@ class Engine extends EventEmitter {
       if (status !== 'accepted') return failAll(status === 'denied' ? 'The other device declined the files' : 'No response from the other device');
       for (const it of items) {
         if (it.run !== run || it.t.status !== 'waiting') continue;
+        if (items.some((i) => i.t.status === 'error') && !(await this.isStill(dev, addr, port).catch(() => true))) return failAll('Cannot reach the other device');
         await this.uploadOne(addr, port, dev, offerId, it, run);
       }
     } catch (e) {
       failAll(e.code === 'ECONNREFUSED' || e.code === 'EHOSTUNREACH' || e.code === 'ETIMEDOUT' ? 'Cannot reach the other device' : e.message);
     } finally {
       // Canceled or given up here: the other computer stops asking, and drops the half that it has
-      if (offerId && (!answered || items.some((i) => i.run !== run || i.t.status === 'canceled'))) this.peerRequest(addr, port, 'POST', '/api/offer/cancel', { id: offerId }, dev.token).catch(() => {});
+      if (offerId && (!answered || items.some((i) => i.run !== run || i.t.status === 'canceled'))) {
+        this.isStill(dev, addr, port).then((same) => same && this.peerRequest(addr, port, 'POST', '/api/offer/cancel', { id: offerId }, dev.token)).catch(() => {});
+      }
     }
   }
 
@@ -1198,6 +1208,9 @@ class Engine extends EventEmitter {
       if (r.status && r.status !== 500) return this.finish(t, 'error', r.body.canceled ? 'Canceled on the other device' : `Rejected (${r.status})`);
       await sleep(1500);
       try {
+        const same = await this.isStill(dev, addr, port);
+        if (over()) return;
+        if (!same) return this.finish(t, 'error', 'Cannot reach the other device');
         const s = await this.peerRequest(addr, port, 'GET', `/api/upload/status?offer=${encodeURIComponent(offerId)}&name=${encodeURIComponent(file.name)}`, null, dev.token);
         if (over()) return;
         if (s.body.canceled) return this.finish(t, 'error', 'Canceled on the other device');

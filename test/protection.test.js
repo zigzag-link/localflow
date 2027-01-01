@@ -284,12 +284,13 @@ const test = async (name, fn) => {
     const server = http.createServer((q, r) => {
       q.resume();
       if (q.headers['x-lf-token']) { asked.push(q.url); if (answer?.(q, r)) return; }
-      setTimeout(() => r.end(JSON.stringify({ app: 'localflow', id: says, name, offerId: 'o', status: 'denied' })), q.headers['x-lf-token'] ? 0 : wait);
+      setTimeout(() => r.end(JSON.stringify({ app: 'localflow', id: P.says, name, offerId: 'o', status: 'denied' })), q.headers['x-lf-token'] ? 0 : wait);
     });
     const port = await listen(server);
     const dev = { id, name, kind: 'desktop', role: 'peer', token: 'key', address: '127.0.0.1', port };
     A.devices.push(dev);
-    return { dev, asked, server, close: () => { A.devices.splice(A.devices.indexOf(dev), 1); server.closeAllConnections(); server.close(); } };
+    const P = { dev, asked, says, close: () => { A.devices.splice(A.devices.indexOf(dev), 1); server.closeAllConnections(); server.close(); } };
+    return P;
   }
   const ended = (t) => until(() => ['done', 'error', 'canceled'].includes(t.status) && t, 'the end');
 
@@ -391,6 +392,24 @@ const test = async (name, fn) => {
     assert.strictEqual((await ended([...A.transfers.values()].at(-1))).error, 'No response from the other device');
     await until(() => P.asked.includes('/api/offer/cancel'), 'the withdrawal');
     P.close();
+  });
+
+  await test('after a lost connection another machine at the address gets no key and no file', async () => {
+    for (const lostAt of ['/api/offer/status', '/api/upload?']) {
+      const P = await paired('P', { answer: (q, r) => {
+        if (!q.url.startsWith(lostAt)) { r.end(JSON.stringify({ offerId: 'o', status: q.url === '/api/offer' && lostAt !== '/api/upload?' ? 'pending' : 'accepted' })); return true; }
+        q.socket.destroy();
+        P.says = 'aaaaaaaaaaaa';
+        return true;
+      } });
+      await A.sendToPeer(P.dev.id, [src('p.bin', 'p'), src('p2.bin', 'p')]);
+      await until(() => P.says !== P.dev.id, 'the loss');
+      const before = P.asked.length;
+      for (const t of [...A.transfers.values()].slice(-2)) assert.strictEqual((await ended(t)).error, 'Cannot reach the other device', lostAt);
+      await sleep(300);
+      assert.deepStrictEqual(P.asked.slice(before), [], lostAt);
+      P.close();
+    }
   });
 
   // The discovery library itself, on a network that is only in memory. Gives an engine that looks there, and what B announces.
