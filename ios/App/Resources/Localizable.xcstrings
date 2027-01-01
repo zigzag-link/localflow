@@ -13645,54 +13645,54 @@
         }
       }
     },
-    "Your files. Your devices. No internet.": {
+    "Your files. Your devices. Your network.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Files. Your Devices. No Internet."
+            "value": "Your Files. Your Devices. Your Network."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ملفاتك. أجهزتك. بدون إنترنت."
+            "value": "ملفاتك. أجهزتك. شبكتك."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus archivos. Tus dispositivos. Sin Internet."
+            "value": "Tus archivos. Tus dispositivos. Tu red."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vos fichiers. Vos appareils. Sans Internet."
+            "value": "Vos fichiers. Vos appareils. Votre réseau."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Dateien. Deine Geräte. Ohne Internet."
+            "value": "Deine Dateien. Deine Geräte. Dein Netzwerk."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I tuoi file. I tuoi dispositivi. Senza Internet."
+            "value": "I tuoi file. I tuoi dispositivi. La tua rete."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "あなたのファイルを、あなたのデバイスへ。インターネット不要。"
+            "value": "あなたのファイル。あなたのデバイス。あなたのネットワーク。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내 파일을 내 기기로. 인터넷 없이."
+            "value": "내 파일. 내 기기. 내 네트워크."
           }
         }
       }

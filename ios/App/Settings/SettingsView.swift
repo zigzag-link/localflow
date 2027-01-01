@@ -81,7 +81,7 @@ struct SettingsContent: View {
             }
             Card("About") {
                 BrandName()
-                Text("Your files. Your devices. No internet.").font(.subheadline).foregroundStyle(Color(.muted))
+                Text("Your files. Your devices. Your network.").font(.subheadline).foregroundStyle(Color(.muted))
                 Text("Version \(Self.info("CFBundleShortVersionString")) (\(Self.info("CFBundleVersion")))").font(.footnote).foregroundStyle(Color(.muted))
                 if let newer { UpdateRow(version: newer) } else {
                     SecondaryButton("Check for an update", systemImage: "arrow.triangle.2.circlepath", action: checkForUpdate).disabled(updates == .asking)
