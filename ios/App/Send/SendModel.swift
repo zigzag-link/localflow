@@ -37,6 +37,9 @@ import SwiftUI
     /// Files that were shared with LocalFlow, but are more than what is still free: the person decides.
     private(set) var shared: [SendItem] = []
     private var takesShared = false
+    /// More was shared while this send was open. It goes when the send is over.
+    private(set) var sharedWaits = false
+    private var isClosing = false
     /// The names and sizes of what was chosen are being read: a large folder takes a moment.
     private(set) var isListing = false
     /// There was no file in the chosen folders.
@@ -120,8 +123,7 @@ import SwiftUI
         Task {
             let items = await Self.list(places, in: picked)
             isListing = false
-            foundNothing = items.isEmpty
-            sendFiles(items)
+            if items.isEmpty { foundNothing = true } else { sendFiles(items) }
         }
     }
 
@@ -137,24 +139,39 @@ import SwiftUI
     @concurrent nonisolated private static func list(_ places: [URL], in picked: PickedFiles) async -> [SendItem] { picked.add(places) }
 
     @concurrent nonisolated private static func list(_ inbox: SharedInbox, in picked: PickedFiles) async -> [SendItem] {
-        inbox.entries().flatMap { entry in
-            let items = picked.add([entry.file])
+        let entries = inbox.entries()
+        return zip(entries, picked.each(entries.map(\.file))).flatMap { entry, items in
             if items.isEmpty { inbox.discard(entry.id) } // an empty folder
             return items.map { var item = $0; item.shared = entry.id; return item }
         }
     }
 
     /// Sends what other apps shared with LocalFlow, once nothing else is being sent. To share it was to ask for it, so
-    /// it is only asked again when it is more than what is free.
+    /// it is only asked again when it is more than what is free. The page of a send that is complete gives way: it would
+    /// look as if these had arrived too.
     func takeShared() async {
-        guard let engine, !takesShared, waiting == nil, !isListing, await engine.snapshot().phase == .idle else { return }
+        guard let engine, !takesShared, !isClosing, waiting == nil, !isListing else { return }
         takesShared = true
         defer { takesShared = false }
-        shared = await Self.list(inbox, in: picked)
-        guard !shared.isEmpty, shop.isPaid || shop.free.count(shared) <= shop.free.left, await engine.snapshot().phase == .idle else { return }
-        let items = shared
+        let old = await engine.items(), own = Set(old.compactMap(\.shared))
+        let isMore = inbox.entries().contains { !own.contains($0.id) }
+        if isMore, leftOut == 0, await engine.snapshot().isComplete {
+            for _ in 0..<40 where progress.phase != .finished { try? await Task.sleep(for: .milliseconds(50)) } // its line in the history comes first
+            guard progress.phase == .finished, !isClosing else { return }
+            await engine.clear()
+            forget(old)
+        }
+        let isIdle = await engine.snapshot().phase == .idle
+        sharedWaits = isMore && !isIdle
+        guard isIdle, !isListing else { return }
+        picked.forget(shared)
         shared = []
-        begin()
+        guard isMore else { return }
+        isListing = true
+        let items = await Self.list(inbox, in: picked)
+        isListing = false
+        guard !items.isEmpty, shop.isPaid || shop.free.count(items) <= shop.free.left, await engine.snapshot().phase == .idle else { return shared = items }
+        begin(isNew: true)
         await engine.start(items, source: nil)
     }
 
@@ -162,14 +179,16 @@ import SwiftUI
 
     func deleteShared() {
         for id in Set(shared.compactMap(\.shared)) { inbox.discard(id) }
+        picked.forget(shared)
         shared = []
     }
 
     /// Names the send that starts now. The name outlives the app, so that a send tried again after a relaunch
     /// stays one line in the history.
-    private func begin() {
+    private func begin(isNew: Bool? = nil) {
         look?.cancel()
-        if progress.phase == .idle {
+        foundNothing = false
+        if isNew ?? (progress.phase == .idle) { // `progress` lags a little behind
             UserDefaults.standard.set(UUID().uuidString, forKey: "sendID")
             leftOut = 0
         }
@@ -227,12 +246,12 @@ import SwiftUI
     func retry() { Task { await engine?.retryFailed() } }
     func save() { Task { await engine?.save() } }
 
-    /// This computer is let go of. Nothing looks at this model any more, so it cleans up by itself.
+    /// This computer is let go of. Nothing looks at this model any more, so it cleans up by itself. The rest of the send
+    /// stays, with its files: it goes on when the same computer is connected again.
     func leave() {
         Task {
             await engine?.stop()
             if let end = await engine?.snapshot(), end.hasRest { remember(end, .canceled) }
-            await forget(engine?.items() ?? []) // not for the next computer
             Awake.keep(false, for: "send")
         }
     }
@@ -247,6 +266,7 @@ import SwiftUI
     /// Counts the chosen photos, and which of them the computer does not have yet. nil: back to the choices.
     func choose(_ new: PhotoChoice?) {
         choice = new
+        foundNothing = false
         lookAgain()
     }
 
@@ -312,12 +332,20 @@ import SwiftUI
 
     /// Back to the start after a send.
     func close() {
-        if progress.phase != .finished, progress.total > 0 { remember(progress, .done) } // stopped, with nothing left to send
+        if !isClosing, progress.phase != .finished, progress.total > 0 { remember(progress, .done) } // stopped, with nothing left to send
+        finish { await $0.clear() }
+    }
+
+    /// Once at a time: a second tap would hit the send of the shared files, which starts right after.
+    private func finish(_ clear: @escaping @MainActor (SendEngine) async -> Void) {
+        guard let engine, !isClosing else { return }
+        isClosing = true
         photos = .looking(0) // the last look was before this send
         Task {
-            let items = await engine?.items() ?? []
-            await engine?.clear()
+            let items = await engine.items()
+            await clear(engine)
             forget(items)
+            isClosing = false
             lookAgain()
             await takeShared() // more may have come in the meantime
         }
@@ -331,14 +359,9 @@ import SwiftUI
 
     /// Gives up the rest of a stopped send. What did not arrive counts as not sent, and can be sent another time.
     func cancelSend() {
-        photos = .looking(0)
-        Task {
-            let items = await engine?.items() ?? []
-            guard let end = await engine?.cancelRest() else { return }
-            if end.total > 0 { remember(end, .canceled) }
-            forget(items)
-            lookAgain()
-            await takeShared()
+        finish { [weak self] in
+            let end = await $0.cancelRest()
+            if end.total > 0 { self?.remember(end, .canceled) }
         }
     }
 
@@ -357,6 +380,7 @@ import SwiftUI
         secondsLeft = progress.bytesTotal.flatMap { rate.secondsLeft(of: $0 - lost) }
         self.progress = progress
         keepAwake()
+        if sharedWaits, progress.phase == .finished { Task { await takeShared() } }
     }
 
     nonisolated static func freeSpace() -> Int64 {

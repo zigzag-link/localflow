@@ -65,6 +65,30 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: copies().path).isEmpty)
     }
 
+    @Test func eachChoiceHasItsOwnFilesAndCanBeForgotten() async throws {
+        for name in ["Trip/a.txt", "Trip/b.txt", "c.txt"] { _ = try files.make(name, bytes: 5) }
+        try FileManager.default.createDirectory(at: files.folder.appending(path: "empty"), withIntermediateDirectories: true)
+        let picked = PickedFiles(file: store)
+        let each = picked.each(["Trip", "empty", "c.txt"].map { files.folder.appending(path: $0) })
+        #expect(each.map { $0.map(\.place) } == [["Trip/a.txt", "Trip/b.txt"], [], ["c.txt"]])
+        picked.forget(each[0])
+        for source in [picked, PickedFiles(file: store)] {
+            await #expect(throws: PickedFiles.Failure.gone) { try await source.prepare(each[0][0], into: copies(), mayDownload: true) }
+            _ = try await source.prepare(each[2][0], into: copies(), mayDownload: true)
+        }
+    }
+
+    /// A copy goes on after a stop, so two of them can run for one file.
+    @Test func copiesOfOneFileDoNotDisturbEachOther() async throws {
+        let original = try files.make("film.mov", bytes: 3_000_000), picked = PickedFiles(file: store), folder = try copies()
+        let item = try #require(picked.add([original]).first)
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<6 { group.addTask { _ = try? await picked.prepare(item, into: folder, mayDownload: true) } }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [item.id.uuidString])
+        #expect(try TestFiles.sha(folder.appending(path: item.id.uuidString)) == TestFiles.sha(original))
+    }
+
     /// The ledger of an earlier version knows nothing of these.
     @Test func anOlderLedgerIsRead() throws {
         let old = #"[{"id":"6F1C5B0A-0B0A-4F7B-9D55-0A5B7C1D2E3F","batch":"6F1C5B0A-0B0A-4F7B-9D55-0A5B7C1D2E3F","assetID":"a","part":1,"name":"a.jpg","isLate":false,"state":"picked","attempts":0,"rounds":0}]"#

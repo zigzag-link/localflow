@@ -13,6 +13,7 @@ import SwiftUI
 
     init(store: PairingStore = PairingStore(folder: SharedPaths.container)) {
         self.store = store
+        try? Data((Bundle.main.preferredLocalizations.first ?? "").utf8).write(to: SharedPaths.language)
         // A pairing without its key (a restored phone) is no use: connect again.
         pairing = Keychain.token() == nil ? nil : store.load()
         if let pairing, let token = Keychain.token() { remember(pairing, token: token) } // paired before the app kept these

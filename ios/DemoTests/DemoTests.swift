@@ -73,31 +73,33 @@ final class DemoTests: XCTestCase {
         press(app.buttons["Open"].firstMatch)
         let isSent = app.buttons["Done"].waitForExistence(timeout: 90)
         keep(app, "files-sent")
-        XCTAssert(isSent, app.debugDescription)
-        press(app.buttons["Done"])
+        XCTAssert(isSent, app.debugDescription) // and nobody taps Done
 
         let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
         files.launch()
         Thread.sleep(forTimeInterval: 5)
         keep(files, "files-app")
-        openOwnFolder(files)
-        let report = words(files, "report")
-        XCTAssert(report.waitForExistence(timeout: 20), files.debugDescription)
-        report.press(forDuration: 1.5)
-        press(files.buttons["Share"].firstMatch, after: 2)
-        Thread.sleep(forTimeInterval: 5)
-        keep(files, "share-sheet")
-        let own = files.cells["LocalFlow"].firstMatch
-        XCTAssert(own.waitForExistence(timeout: 20), files.debugDescription)
-        own.tap()
-        let isReady = words(files, "1 file is ready").waitForExistence(timeout: 30)
-        keep(files, "shared")
-        XCTAssert(isReady, files.debugDescription)
-        press(files.buttons["Done"].firstMatch)
-        app.activate() // it is sent by itself
-        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 90), app.debugDescription)
+        func share(_ name: String, ready: String, done: String) {
+            let file = words(files, name)
+            if !file.waitForExistence(timeout: 5) { openOwnFolder(files) }
+            XCTAssert(file.waitForExistence(timeout: 20), files.debugDescription)
+            file.press(forDuration: 1.5)
+            press(files.buttons["Share"].firstMatch, after: 2)
+            Thread.sleep(forTimeInterval: 5)
+            keep(files, "share-sheet-\(name)")
+            let own = files.cells["LocalFlow"].firstMatch
+            XCTAssert(own.waitForExistence(timeout: 20), files.debugDescription)
+            own.tap()
+            let isReady = words(files, ready).waitForExistence(timeout: 30)
+            keep(files, "shared-\(name)")
+            XCTAssert(isReady, files.debugDescription)
+            press(files.buttons[done].firstMatch)
+        }
+        share("report", ready: "1 file is ready", done: "Done")
+        app.activate() // it is sent by itself, and the page of the folder gives way
+        let isThere = words(app, "The file is on the computer").waitForExistence(timeout: 90)
         keep(app, "shared-sent")
-        press(app.buttons["Done"])
+        XCTAssert(isThere, app.debugDescription)
 
         app.terminate()
         app.launchArguments = []
@@ -114,6 +116,13 @@ final class DemoTests: XCTestCase {
         XCTAssert(app.tabBars.buttons["الإعدادات"].waitForExistence(timeout: 20), app.debugDescription)
         Thread.sleep(forTimeInterval: 4)
         keep(app, "language")
+
+        // the share sheet follows, a kind of file nobody knows goes too, and so it does after a relaunch
+        files.activate()
+        share("notes", ready: "ملف واحد جاهز", done: "تم")
+        app.activate()
+        Thread.sleep(forTimeInterval: 15) // the page says the same for both files: whether it came is checked on the computer
+        keep(app, "shared-sent-ar")
     }
 
     private func openOwnFolder(_ app: XCUIApplication) {

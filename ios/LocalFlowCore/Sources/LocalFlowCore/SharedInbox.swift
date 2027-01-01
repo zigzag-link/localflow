@@ -1,7 +1,7 @@
 import Foundation
 
 /// What other apps shared with LocalFlow, until it is on the computer. The share sheet fills it and the app empties it,
-/// each in a process of its own, so a copy only shows once it is whole.
+/// each in a process of its own, so nothing shows before all of it is whole: what was canceled must not be sent.
 public struct SharedInbox: Sendable {
     private let folder: URL
 
@@ -13,8 +13,8 @@ public struct SharedInbox: Sendable {
         public let file: URL
     }
 
-    /// `isTemporary`: iOS deletes the file anyway, so it is moved.
-    public func add(_ file: URL, name: String, isTemporary: Bool) throws {
+    /// Keeps a copy that nobody sees before `show`. `isTemporary`: iOS deletes the file anyway, so it is moved.
+    public func add(_ file: URL, name: String, isTemporary: Bool) throws -> String {
         let id = String(format: "%017.0f-", Date().timeIntervalSince1970 * 1_000_000) + UUID().uuidString // in the order they came
         let half = folder.appending(path: "." + id), place = half.appending(path: (name as NSString).lastPathComponent)
         try FileManager.default.createDirectory(at: half, withIntermediateDirectories: true)
@@ -23,14 +23,18 @@ public struct SharedInbox: Sendable {
             #if os(iOS)
             try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: place.path)
             #endif
-            try FileManager.default.moveItem(at: half, to: folder.appending(path: id))
+            return id
         } catch {
             try? FileManager.default.removeItem(at: half)
             throw error
         }
     }
 
-    /// Oldest first. Halves that are more than a day old were left by a share sheet that died.
+    public func show(_ ids: [String]) {
+        for id in ids { try? FileManager.default.moveItem(at: folder.appending(path: "." + id), to: folder.appending(path: id)) }
+    }
+
+    /// Oldest first. Hidden ones that are more than a day old were left by a share sheet that died.
     public func entries(now: Date = Date()) -> [Entry] {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
         for half in names where half.hasPrefix(".") {
@@ -58,5 +62,7 @@ public struct SharedInbox: Sendable {
     }
 
     /// Deletes everything that was shared at once with it.
-    public func discard(_ id: String) { try? FileManager.default.removeItem(at: folder.appending(path: id)) }
+    public func discard(_ id: String) {
+        for name in [id, "." + id] { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
+    }
 }

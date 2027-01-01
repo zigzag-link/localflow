@@ -2030,7 +2030,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "月ごとのフォルダ"
+            "value": "月ごとのフォルダー"
           }
         },
         "ko": {
@@ -3032,7 +3032,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "どのファイルでも、フォルダごとでも"
+            "value": "どのファイルでも、フォルダーごとでも"
           }
         },
         "ko": {
@@ -6012,7 +6012,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لغة هذا iPhone"
+            "value": "لغة هذا الآيفون"
           }
         },
         "es": {
@@ -6042,7 +6042,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このiPhoneの言語"
+            "value": "この iPhone の言語"
           }
         },
         "ko": {
@@ -6250,7 +6250,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlowは1日に1回、新しいバージョンがあるかApp Storeに確認します。ファイルは自分のネットワークの外に出ません。"
+            "value": "LocalFlow は 1 日に 1 回、新しいバージョンがあるか App Store に確認します。ファイルは自分のネットワークの外に出ません。"
           }
         },
         "ko": {
@@ -6417,54 +6417,54 @@
         }
       }
     },
-    "LocalFlow may not see your photos, so you can only choose by hand. For the other ways, allow access in Settings.": {
+    "LocalFlow may not see your photos, so you can only choose them by hand. For all photos, albums or a number of photos, allow access in Settings.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow may not see your photos, so you can only choose by hand. For the other ways, allow access in Settings."
+            "value": "LocalFlow may not see your photos, so you can only choose them by hand. For all photos, albums or a number of photos, allow access in Settings."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يستطيع LocalFlow رؤية صورك، لذلك يمكنك الاختيار اليدوي فقط. لبقية الطرق، اسمح بالوصول من الإعدادات."
+            "value": "لا يستطيع LocalFlow رؤية صورك، لذلك يمكنك اختيار الصور يدويًا فقط. لإرسال كل الصور أو ألبومات أو عدد من الصور، اسمح بالوصول من الإعدادات."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow no tiene permiso para ver tus fotos, así que solo puedes elegirlas a mano. Para las otras opciones, permite el acceso en los ajustes del iPhone."
+            "value": "LocalFlow no tiene permiso para ver tus fotos, así que solo puedes elegirlas a mano. Para enviar todas las fotos, álbumes o un número de fotos, permite el acceso en los ajustes del iPhone."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow n’est pas autorisé à voir vos photos : vous pouvez seulement les choisir à la main. Pour les autres méthodes, autorisez l’accès dans Réglages."
+            "value": "LocalFlow n’est pas autorisé à voir vos photos : vous pouvez seulement les choisir à la main. Pour toutes les photos, des albums ou un nombre de photos, autorisez l’accès dans Réglages."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow darf deine Fotos nicht sehen. Deshalb kannst du sie nur selbst auswählen. Für die anderen Möglichkeiten erlaube den Zugriff in den Einstellungen."
+            "value": "LocalFlow darf deine Fotos nicht sehen. Deshalb kannst du sie nur selbst auswählen. Für alle Fotos, Alben oder eine Anzahl von Fotos erlaube den Zugriff in den Einstellungen."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow non può vedere le tue foto, quindi puoi sceglierle solo manualmente. Per usare le altre opzioni, consenti l’accesso in Impostazioni."
+            "value": "LocalFlow non può vedere le tue foto, quindi puoi sceglierle solo manualmente. Per tutte le foto, gli album o un numero di foto, consenti l’accesso in Impostazioni."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow に写真へのアクセスが許可されていないため、使えるのは「自分で選ぶ」だけです。ほかの方法を使うには、「設定」でアクセスを許可してください。"
+            "value": "LocalFlow に写真へのアクセスが許可されていないため、写真は「自分で選ぶ」でのみ送れます。すべての写真、アルバム、枚数を指定して送るには、「設定」でアクセスを許可してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow에 사진 접근이 허용되지 않아 직접 선택만 할 수 있습니다. 다른 방법을 사용하려면 설정에서 접근을 허용하세요."
+            "value": "LocalFlow에 사진 접근이 허용되지 않아 사진은 직접 선택만 할 수 있습니다. 모든 사진, 앨범 또는 사진 수를 선택하려면 설정에서 접근을 허용하세요."
           }
         }
       }
@@ -8029,54 +8029,54 @@
         }
       }
     },
-    "On the computer, photos go into folders such as 2026/12, by the day they were taken. Photos you choose by hand go there only if LocalFlow may see your library.": {
+    "On the computer, photos go into folders such as 2026/12, by the day they were taken. Photos you choose by hand go there only if LocalFlow may see your library. Photos shared from another app or chosen under Files do not.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On the computer, photos go into folders such as 2026/12, by the day they were taken. Photos you choose by hand go there only if LocalFlow may see your library."
+            "value": "On the computer, photos go into folders such as 2026/12, by the day they were taken. Photos you choose by hand go there only if LocalFlow may see your library. Photos shared from another app or chosen under Files do not."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "على الكمبيوتر توضع الصور في مجلدات مثل 2026/12 حسب تاريخ التقاطها. الصور التي تختارها يدويًا توضع فيها فقط إذا كان مسموحًا لـ LocalFlow برؤية مكتبتك."
+            "value": "على الكمبيوتر توضع الصور في مجلدات مثل 2026/12 حسب تاريخ التقاطها. الصور التي تختارها يدويًا توضع فيها فقط إذا كان مسموحًا لـ LocalFlow برؤية مكتبتك. أما الصور التي تشاركها من تطبيق آخر أو تختارها من «الملفات» فلا توضع فيها."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En el ordenador, las fotos van a carpetas como 2026/12 según el día en que se hicieron. Las que eliges a mano van ahí solo si LocalFlow puede ver tu fototeca."
+            "value": "En la computadora, las fotos van a carpetas como 2026/12 según el día en que se hicieron. Las que eliges a mano van ahí solo si LocalFlow puede ver tu fototeca. Las que compartes desde otra app o eliges en Archivos no van ahí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sur l’ordinateur, les photos vont dans des dossiers comme 2026/12, selon le jour où elles ont été prises. Celles que vous choisissez à la main y vont seulement si LocalFlow peut voir votre photothèque."
+            "value": "Sur l’ordinateur, les photos vont dans des dossiers comme 2026/12, selon le jour où elles ont été prises. Celles que vous choisissez à la main y vont seulement si LocalFlow peut voir votre photothèque. Celles partagées depuis une autre app ou choisies dans Fichiers n’y vont pas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf dem Computer kommen Fotos in Ordner wie 2026/12, nach dem Tag der Aufnahme. Von Hand gewählte Fotos nur, wenn LocalFlow deine Mediathek sehen darf."
+            "value": "Auf dem Computer kommen Fotos in Ordner wie 2026/12, nach dem Tag der Aufnahme. Fotos, die du selbst auswählst, kommen nur dorthin, wenn LocalFlow deine Mediathek sehen darf. Aus anderen Apps geteilte oder unter „Dateien“ gewählte Fotos kommen nicht dorthin."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sul computer le foto vanno in cartelle come 2026/12, in base al giorno in cui sono state scattate. Quelle scelte a mano ci vanno solo se LocalFlow può vedere la tua libreria."
+            "value": "Sul computer le foto vanno in cartelle come 2026/12, in base al giorno in cui sono state scattate. Quelle scelte a mano ci vanno solo se LocalFlow può vedere la tua libreria. Quelle condivise da un’altra app o scelte in File non ci vanno."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "パソコンでは、写真は撮影日に応じて2026/12のようなフォルダに入ります。手で選んだ写真は、LocalFlowがライブラリを見られる場合だけそこに入ります。"
+            "value": "PC では、写真は撮影日に応じて 2026/12 のようなフォルダーに入ります。「自分で選ぶ」で選んだ写真は、LocalFlow がライブラリを見られる場合だけそこに入ります。ほかのアプリから共有した写真や「ファイル」で選んだ写真は入りません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "컴퓨터에서 사진은 촬영한 날짜에 따라 2026/12 같은 폴더에 들어갑니다. 직접 선택한 사진은 LocalFlow가 보관함을 볼 수 있을 때만 그 폴더에 들어갑니다."
+            "value": "컴퓨터에서 사진은 촬영한 날짜에 따라 2026/12 같은 폴더에 들어갑니다. 직접 선택한 사진은 LocalFlow가 보관함을 볼 수 있을 때만 그 폴더에 들어갑니다. 다른 앱에서 공유했거나 파일에서 선택한 사진은 들어가지 않습니다."
           }
         }
       }
@@ -8237,106 +8237,106 @@
         }
       }
     },
-    "Open LocalFlow and connect it to your computer. Then they are sent.": {
+    "Open LocalFlow and connect it to your computer. Sending starts then.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open LocalFlow and connect it to your computer. Then they are sent."
+            "value": "Open LocalFlow and connect it to your computer. Sending starts then."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "افتح LocalFlow واربطه بالكمبيوتر، وبعدها تُرسل."
+            "value": "افتح LocalFlow واربطه بالكمبيوتر، وبعدها يبدأ الإرسال."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre LocalFlow y conéctalo a tu ordenador. Después se envían."
+            "value": "Abre LocalFlow y conéctalo a tu computadora. Después empieza el envío."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez LocalFlow et connectez-le à votre ordinateur. Ils sont ensuite envoyés."
+            "value": "Ouvrez LocalFlow et connectez-le à votre ordinateur. L’envoi commence ensuite."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne LocalFlow und verbinde es mit deinem Computer. Dann werden sie gesendet."
+            "value": "Öffne LocalFlow und verbinde es mit deinem Computer. Danach startet das Senden."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri LocalFlow e collegalo al computer. Poi vengono inviati."
+            "value": "Apri LocalFlow e collegalo al computer. Poi inizia l’invio."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlowを開いてパソコンに接続してください。その後に送信されます。"
+            "value": "LocalFlow を開いて PC に接続すると、送信が始まります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow를 열고 컴퓨터에 연결하세요. 그런 다음 보냅니다."
+            "value": "LocalFlow를 열고 컴퓨터에 연결하면 보내기가 시작됩니다."
           }
         }
       }
     },
-    "Open LocalFlow to send them to the computer.": {
+    "Open LocalFlow to start sending to the computer.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open LocalFlow to send them to the computer."
+            "value": "Open LocalFlow to start sending to the computer."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "افتح LocalFlow لإرسالها إلى الكمبيوتر."
+            "value": "افتح LocalFlow ليبدأ الإرسال إلى الكمبيوتر."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre LocalFlow para enviarlos al ordenador."
+            "value": "Abre LocalFlow para empezar el envío a la computadora."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez LocalFlow pour les envoyer à l’ordinateur."
+            "value": "Ouvrez LocalFlow pour commencer l’envoi vers l’ordinateur."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne LocalFlow, um sie an den Computer zu senden."
+            "value": "Öffne LocalFlow, um das Senden an den Computer zu starten."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri LocalFlow per inviarli al computer."
+            "value": "Apri LocalFlow per iniziare l’invio al computer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlowを開くとパソコンに送信します。"
+            "value": "LocalFlow を開くと PC への送信が始まります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlow를 열면 컴퓨터로 보냅니다."
+            "value": "LocalFlow를 열면 컴퓨터로 보내기 시작합니다."
           }
         }
       }
@@ -10286,7 +10286,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalFlowに共有されたもの"
+            "value": "LocalFlow に共有されたもの"
           }
         },
         "ko": {
@@ -11399,6 +11399,58 @@
         }
       }
     },
+    "The files you shared with LocalFlow are sent after this.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The files you shared with LocalFlow are sent after this."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملفات التي شاركتها مع LocalFlow تُرسل بعد هذا الإرسال."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los archivos que compartiste con LocalFlow se envían después de este envío."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers partagés avec LocalFlow seront envoyés après cet envoi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die mit LocalFlow geteilten Dateien werden danach gesendet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I file condivisi con LocalFlow vengono inviati dopo questo invio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow に共有したファイルは、この送信のあとに送られます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LocalFlow에 공유한 파일은 이 전송이 끝난 뒤에 보내집니다."
+          }
+        }
+      }
+    },
     "The first %lld photos and videos are free. After that you choose a plan.": {
       "localizations": {
         "en": {
@@ -12034,7 +12086,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選んだフォルダにファイルがありません。"
+            "value": "選んだフォルダーにファイルがありません。"
           }
         },
         "ko": {
@@ -12600,7 +12652,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "新しい言語にするには、アプリスイッチャーでLocalFlowを終了し、もう一度開いてください。"
+            "value": "新しい言語にするには、アプリスイッチャーで LocalFlow を終了し、もう一度開いてください。"
           }
         },
         "ko": {
@@ -13114,7 +13166,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "バージョン %@ がApp Storeにあります"
+            "value": "バージョン %@ が App Store にあります"
           }
         },
         "ko": {

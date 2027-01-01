@@ -36,14 +36,7 @@
 		<key>NSExtensionAttributes</key>
 		<dict>
 			<key>NSExtensionActivationRule</key>
-			<dict>
-				<key>NSExtensionActivationSupportsFileWithMaxCount</key>
-				<integer>1000</integer>
-				<key>NSExtensionActivationSupportsImageWithMaxCount</key>
-				<integer>1000</integer>
-				<key>NSExtensionActivationSupportsMovieWithMaxCount</key>
-				<integer>1000</integer>
-			</dict>
+			<string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $file, ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url" || ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image" || ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.movie" || ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio" || ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" || ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "org.openxmlformats.openxml" || ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.archive").@count &gt; 0).@count &gt; 0</string>
 		</dict>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.share-services</string>

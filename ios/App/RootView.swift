@@ -144,7 +144,7 @@ private struct ScreenGallery: View {
             MainTabs(page: $page, live: current.count, new: screen == "home-choose" ? 3 : 0) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: !["home-offline", "send-lost"].contains(screen), failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
                                     speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, goesOnByItself: screen == "send-lost", isListing: screen == "home-files", foundNothing: screen == "home-nothing",
-                                    shared: screen == "home-shared" ? [item("Contract.pdf", 1_400_000), item("IMG_2041.HEIC", 2_300_000)] : [], newer: screen == "home-shared" ? StoreVersion(version: "1.2", appID: 1) : nil, asksToSendAll: screen == "home-again"))
+                                    shared: screen == "home-shared" ? [item("Contract.pdf", 1_400_000), item("IMG_2041.HEIC", 2_300_000)] : [], sharedWaits: screen == "send-failed", newer: screen == "home-shared" ? StoreVersion(version: "1.2", appID: 1) : nil, asksToSendAll: screen == "home-again"))
             } receive: {
                 AnyView(ReceiveContent(state: received, isOnline: screen != "receive-offline", playing: screen == "receive-playing" ? .init(id: Self.received[2].id, name: Self.received[2].name, isPlaying: true, time: 754, duration: 3120) : nil))
             } transfers: {

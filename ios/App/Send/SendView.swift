@@ -24,7 +24,7 @@ struct SendScreen: View {
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
                     speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left, scanProblem: scanProblem, goesOnByItself: model.goesOnByItself,
-                    isListing: model.isListing, foundNothing: model.foundNothing, shared: model.shared, newer: app.updates.newer,
+                    isListing: model.isListing, foundNothing: model.foundNothing, shared: model.shared, sharedWaits: model.sharedWaits, newer: app.updates.newer,
                     actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: showPlans,
                                    openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
                                    stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers,
@@ -137,6 +137,8 @@ struct HomeContent: View {
     var foundNothing = false
     /// Came through the share sheet, and waits for the person.
     var shared: [SendItem] = []
+    /// More came through the share sheet during this send.
+    var sharedWaits = false
     var newer: StoreVersion?
     var actions = Actions()
     @State var asksToSendAll = false
@@ -290,7 +292,7 @@ struct HomeContent: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("What do you want to send?").font(.headline).foregroundStyle(Color(.ink)).accessibilityAddTraits(.isHeader)
             if isRefused {
-                Note("LocalFlow may not see your photos, so you can only choose by hand. For the other ways, allow access in Settings.", .warning)
+                Note("LocalFlow may not see your photos, so you can only choose them by hand. For all photos, albums or a number of photos, allow access in Settings.", .warning)
                 SecondaryButton("Open Settings", systemImage: "gearshape", action: actions.openSettings)
             }
             if isLimited { limited }
@@ -345,6 +347,7 @@ struct HomeContent: View {
     // MARK: - a send
 
     @ViewBuilder private var sending: some View {
+        if sharedWaits { Note("The files you shared with LocalFlow are sent after this.") }
         if leftOut > 0 { Note("\(leftOut) of the photos you chose are not part of this send.", .warning) }
         if let detail = SendText.detail(progress, pc: pcName.unbroken) { Note(detail, isTrouble ? .warning : .info) }
         if progress.isActive { Note("Keep LocalFlow open until it finishes.") }

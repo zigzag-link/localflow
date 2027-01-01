@@ -59,19 +59,18 @@ struct SettingsContent: View {
                 }
             }
             Card("Language") {
-                Picker("Language", selection: $language) {
+                Picker("Language", selection: Binding(get: { language }, set: { AppLanguage.chosen = $0; language = $0 })) { // written first: the note below reads it
                     Text("Language of this iPhone").tag("")
                     ForEach(AppLanguage.all, id: \.code) { Text(verbatim: $0.name).tag($0.code) }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .frame(minHeight: 44)
-                .onChange(of: language) { AppLanguage.chosen = language }
                 if AppLanguage.waitsForStart { Note("To see the new language, close LocalFlow in the app switcher and open it again.") }
             }
             Card("Photos and videos") {
                 Toggle("A folder for each month", isOn: $isByMonth).tint(look.color(.fill)).foregroundStyle(Color(.ink))
-                Text("On the computer, photos go into folders such as 2026/12, by the day they were taken. Photos you choose by hand go there only if LocalFlow may see your library.").font(.footnote).foregroundStyle(Color(.muted))
+                Text("On the computer, photos go into folders such as 2026/12, by the day they were taken. Photos you choose by hand go there only if LocalFlow may see your library. Photos shared from another app or chosen under Files do not.").font(.footnote).foregroundStyle(Color(.muted))
                 Divider().overlay(Color(.line))
                 Toggle("Most compatible format", isOn: $isMostCompatible).tint(look.color(.fill)).foregroundStyle(Color(.ink))
                 Text("For photos you choose by hand. On: they are sent as JPEG and H.264, which takes longer to prepare, and without the video of a Live Photo or the original of an edited photo. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. The other ways always send them as they are stored.")

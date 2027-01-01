@@ -152,6 +152,7 @@ jobs:
           echo plan > "$own/Trip/خطة.txt"
           : > "$own/Trip/empty.txt"
           echo report > "$own/report.pdf"
+          echo notes > "$own/notes.lfx"
           cp -R "$own/" /tmp/lf-demo/want/
           set +e
           xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme Demo -destination "id=$udid" \
@@ -161,8 +162,9 @@ jobs:
           cd /tmp/lf-demo/downloads/LocalFlow && find . -type f | sort
           ok=0
           diff -r /tmp/lf-demo/want ./LocalFlow || ok=1 # the folder
-          cmp /tmp/lf-demo/want/report.pdf report.pdf || ok=1 # the shared file
-          [ "$(find . -type f | wc -l)" -eq 5 ] || ok=1
+          cmp /tmp/lf-demo/want/report.pdf report.pdf || ok=1 # the shared files
+          cmp /tmp/lf-demo/want/notes.lfx notes.lfx || ok=1
+          [ "$(find . -type f | wc -l)" -eq 7 ] || ok=1
           rm -rf /tmp/lf-demo/frames /tmp/lf-demo/data /tmp/lf-demo/want /tmp/lf-demo/downloads
           [ $result -eq 0 ] && [ $ok -eq 0 ]
       - uses: actions/upload-artifact@v4
