@@ -6,12 +6,15 @@ struct ReceiveScreen: View {
     let model: ReceiveModel
     let isOnline: Bool?
     @State private var opened: URL?
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
+        let _ = model.looks
         ReceiveContent(state: model.state, isOnline: isOnline, playing: model.player.playing, url: model.url,
-                       actions: .init(open: { opened = model.url(of: $0) }, play: model.play, retry: model.retry, clear: model.clearHistory,
+                       actions: .init(open: { opened = model.url(of: $0); if opened == nil { model.look() } }, play: model.play, retry: model.retry, clear: model.clearHistory,
                                       toggle: model.player.toggle, seek: model.player.seek, stop: model.player.stop))
             .quickLookPreview($opened)
+            .onChange(of: phase) { if phase == .active { model.look() } }
     }
 }
 
@@ -52,7 +55,7 @@ struct ReceiveContent: View {
                     SecondaryButton("Try again", systemImage: "arrow.clockwise", action: actions.retry)
                 }
             }
-            Card("From the computer", action: state.items.isEmpty ? nil : CardAction("Clear list") { asksToClear = true }) {
+            if !state.items.isEmpty || (!state.isActive && state.failed.isEmpty && isOnline != false) { Card("From the computer", action: state.items.isEmpty ? nil : CardAction("Clear list") { asksToClear = true }) {
                 if state.items.isEmpty { EmptyRow("Nothing yet. On the computer, open Send and choose this iPhone.", systemImage: "arrow.down.to.line") } else {
                     Rows(items: state.items) { item in
                         ReceivedRow(item: item, url: item.target == .files ? url(item) : nil, isPlaying: playing?.isPlaying == true && playing?.id == item.id,
@@ -62,7 +65,7 @@ struct ReceiveContent: View {
             }
             .confirmationDialog("The files on this iPhone stay. Only this list is cleared.", isPresented: $asksToClear, titleVisibility: .visible) {
                 Button("Clear list", role: .destructive, action: actions.clear)
-            }
+            } }
             Text("Files come while LocalFlow is open. Photos and videos go to Photos, and everything else to the Files app, in the folder LocalFlow.")
                 .font(.footnote).foregroundStyle(Color(.muted)).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -126,7 +129,7 @@ private struct ReceivedRow: View {
         Beside {
             if let url {
                 if Kinds.isAudio(item.name) {
-                    IconButton(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill", isFilled: true, action: play)
+                    IconButton(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill", isFilled: true, action: play).accessibilityValue(Text(verbatim: item.name))
                     words
                 } else {
                     Button(action: open) { HStack(spacing: 12) { Avatar(systemImage: FileIcon.name(for: item.name)); words }.contentShape(.rect) }

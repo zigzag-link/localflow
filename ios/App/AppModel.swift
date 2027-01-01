@@ -41,7 +41,7 @@ import SwiftUI
         let place = PCPlace(pairing.address)
         send = SendModel(pairing: pairing, place: place, token: token, shop: shop) { [weak self] in self?.disconnect() }
         receive?.leave()
-        receive = ReceiveModel(place: place, token: token)
+        receive = ReceiveModel(place: place, token: token, pcID: pairing.pcID)
     }
 
     /// Takes the address out of a QR code, when it is that of the paired computer. nil: it is. The key is not

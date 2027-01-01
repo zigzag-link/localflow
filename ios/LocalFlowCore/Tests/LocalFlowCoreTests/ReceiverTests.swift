@@ -10,12 +10,14 @@ private final class QueuePC: PCLink, @unchecked Sendable { // everything goes th
     private var bytes: [String: Data] = [:]
     private var trouble: [String: [Trouble]] = [:]
     private var isAway = false, ackFails = false
+    private var slow: [String: Duration] = [:]
     private var asked: [String] = [], acks: [String] = [], offsets: [Int] = [], atOnce = 0, most = 0
 
     func add(_ id: String, _ name: String, _ data: Data = Data("hello".utf8), _ trouble: [Trouble] = []) {
         lock.withLock { files.append(OutboxFile(id: id, name: name, size: Int64(data.count))); bytes[id] = data; self.trouble[id] = trouble }
     }
     func set(isAway: Bool? = nil, ackFails: Bool? = nil) { lock.withLock { self.isAway = isAway ?? self.isAway; self.ackFails = ackFails ?? self.ackFails } }
+    func makeSlow(_ id: String, _ time: Duration) { lock.withLock { slow[id] = time } }
     func takeOffTheList(_ id: String) { lock.withLock { files.removeAll { $0.id == id } } }
     var downloads: [String] { lock.withLock { asked } }
     var acked: [String] { lock.withLock { acks } }
@@ -32,7 +34,7 @@ private final class QueuePC: PCLink, @unchecked Sendable { // everything goes th
             return (bytes[item.id]!, trouble[item.id]!.isEmpty ? nil : trouble[item.id]!.removeFirst())
         }
         defer { lock.withLock { atOnce -= 1 } }
-        try await Task.sleep(for: .milliseconds(10))
+        try await Task.sleep(for: lock.withLock { slow[item.id] } ?? .milliseconds(10))
         switch problem {
         case .lost(let after): try data.prefix(max(after, have.count)).write(to: file); throw PCError.unreachable
         case .notFound: throw PCError.notFound
@@ -67,7 +69,7 @@ private struct FolderSaver: FileSaver {
     private var documents: URL { test.folder.appending(path: "Documents") }
 
     private func receiver(saveFails: Bool = false, freeSpace: @escaping @Sendable () -> Int64 = { .max }) -> Receiver {
-        Receiver(link: pc, saver: FolderSaver(files: ReceivedFiles(folder: documents), fails: saveFails), folder: test.folder.appending(path: "receive"), freeSpace: freeSpace)
+        Receiver(link: pc, saver: FolderSaver(files: ReceivedFiles(folder: documents), fails: saveFails), folder: test.folder.appending(path: "receive"), every: .milliseconds(50), freeSpace: freeSpace)
     }
 
     private func read(_ name: String) -> Data? { try? Data(contentsOf: documents.appending(path: name)) }
@@ -167,6 +169,62 @@ private struct FolderSaver: FileSaver {
         await other.pollOnce()
         #expect(await other.state.failed.map(\.reason) == [.phoneFull])
         #expect(pc.downloads.count == 2) // not even asked for
+    }
+
+    @Test func whatIsAddedDuringALongDownloadComesToo() async throws {
+        pc.add("film", "film.mov"); pc.makeSlow("film", .seconds(2))
+        let receiver = receiver()
+        async let all: Void = receiver.pollOnce()
+        try await Task.sleep(for: .milliseconds(200))
+        pc.add("b", "b.txt")
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(pc.acked == ["b"]) // the film is still on its way
+        await all
+        #expect(pc.acked == ["b", "film"] && pc.downloads.count == 2)
+    }
+
+    @Test func tryAgainDuringALongDownloadWorks() async throws {
+        pc.add("film", "film.mov"); pc.makeSlow("film", .seconds(2))
+        pc.add("b", "b.txt", Data("b".utf8), [.full])
+        let receiver = receiver()
+        async let all: Void = receiver.pollOnce()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await receiver.state.failed.map(\.name) == ["b.txt"])
+        await receiver.retryFailed()
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(pc.acked == ["b"])
+        await all
+    }
+
+    /// Each fits alone, both do not.
+    @Test func theRoomOfTheOtherDownloadIsNotGivenAway() async throws {
+        let size = 60_000
+        pc.add("a", "a.mov", Data(count: size)); pc.makeSlow("a", .milliseconds(300))
+        pc.add("b", "b.mov", Data(count: size)); pc.makeSlow("b", .milliseconds(300))
+        let receiver = receiver(freeSpace: { Receiver.reserve + 100_000 })
+        await receiver.pollOnce()
+        #expect(await receiver.state.items.count == 1)
+        #expect(await receiver.state.failed.map(\.reason) == [.phoneFull])
+    }
+
+    @Test func aPartNobodyNeedsIsDeleted() async throws {
+        pc.add("a", "big.bin", Data("0123456789".utf8), [.lost(after: 4)])
+        let receiver = receiver()
+        let bytes = { try FileManager.default.subpathsOfDirectory(atPath: test.folder.appending(path: "receive").path).filter { $0.hasSuffix(".bin") }.count }
+        await receiver.pollOnce()
+        #expect(try bytes() == 1)
+        pc.takeOffTheList("a")
+        await receiver.pollOnce()
+        #expect(try bytes() == 0)
+    }
+
+    @Test func aSecondFileOfTheSameNameShowsItsOwnName() async throws {
+        pc.add("a", "a.txt")
+        let receiver = receiver()
+        await receiver.pollOnce()
+        pc.add("b", "a.txt")
+        await receiver.pollOnce()
+        #expect(await receiver.state.items.map(\.name) == ["a (1).txt", "a.txt"])
     }
 
     @Test func theComputerAwayIsNotAFailure() async throws {

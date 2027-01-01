@@ -69,10 +69,14 @@ public actor Receiver {
     private let saver: any FileSaver
     private let parts: URL
     private let freeSpace: @Sendable () -> Int64
+    private let every: Duration
     private var store: ReceivedStore
     private var isBusy = false
     private var current: [OutboxFile] = []
-    private var waiting = 0
+    /// Their turn did not come yet.
+    private var queue: [OutboxFile] = []
+    /// Started, or already here, since `pollOnce` began.
+    private var seen: Set<String> = []
     private var troubles: [String: (file: OutboxFile, tries: Int, reason: NotReceived.Reason)] = [:]
     private let meter = Meter()
     /// Something to show has changed.
@@ -80,10 +84,11 @@ public actor Receiver {
     private nonisolated let changed: AsyncStream<Void>.Continuation
 
     /// `folder` is the receiver's own. Parts of an earlier run are deleted: the file may have been changed since.
-    public init(link: any PCLink, saver: any FileSaver, folder: URL, freeSpace: @escaping @Sendable () -> Int64 = { .max }) {
+    public init(link: any PCLink, saver: any FileSaver, folder: URL, every: Duration = .seconds(3), freeSpace: @escaping @Sendable () -> Int64 = { .max }) {
         self.link = link
         self.saver = saver
         self.freeSpace = freeSpace
+        self.every = every
         let all = folder.appending(path: "parts")
         try? FileManager.default.removeItem(at: all)
         parts = all.appending(path: UUID().uuidString) // an earlier receiver may still be deleting its own
@@ -96,33 +101,68 @@ public actor Receiver {
     public var state: ReceiveState {
         var s = ReceiveState()
         s.current = current.map { Incoming(id: $0.id, name: $0.name, size: $0.size, received: meter[$0.id]) }
-        s.waiting = waiting
+        s.waiting = queue.count
         s.failed = troubles.values.filter { isOver($0.tries) }.map { NotReceived(id: $0.file.id, name: $0.file.name, reason: $0.reason) }.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
         s.items = store.items
         return s
     }
 
-    /// Asks the computer once, and takes everything it has.
+    /// Takes everything the computer has. While that goes on it is asked again and again: a long video must not hide
+    /// what was added after it.
     public func pollOnce() async {
         guard !isBusy else { return }
         isBusy = true
-        defer { isBusy = false; waiting = 0; changed.yield() }
+        defer { isBusy = false; queue = []; seen = []; changed.yield() }
         guard let listed = try? await link.outbox() else { return }
-        let ids = Set(listed.map(\.id))
-        for id in store.unconfirmed { if ids.contains(id) { await confirm(id) } else { store.confirmed(id) } }
-        for id in troubles.keys where !ids.contains(id) { drop(id) }
-        var rest = listed.filter { !store.unconfirmed.contains($0.id) && !isOver(troubles[$0.id]?.tries ?? 0) }[...]
-        waiting = rest.count
-        await withTaskGroup(of: Bool.self) { group in
-            func next() {
-                guard let file = rest.popFirst() else { return }
-                group.addTask { await self.receive(file) }
+        let ids = Set(listed.map(\.id)), saved = store.unconfirmed
+        seen = Set(saved) // these are here: also one confirmed just now is still on this list
+        for id in saved { if ids.contains(id) { await confirm(id) } else { store.confirmed(id) } }
+        let wanted = Set(listed.map { part(of: $0).lastPathComponent })
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: parts.path)) ?? [] where !wanted.contains(name) {
+            try? FileManager.default.removeItem(at: parts.appending(path: name))
+        }
+        take(listed)
+        await withTaskGroup(of: Step.self) { group in
+            var running = 0, isLost = false
+            func start() {
+                while running < Self.atOnce, !queue.isEmpty {
+                    let file = queue.removeFirst()
+                    seen.insert(file.id)
+                    running += 1
+                    group.addTask { .ended(goesOn: await self.receive(file)) }
+                }
             }
-            for _ in 0..<Self.atOnce { next() }
-            for await goesOn in group {
-                if goesOn, !Task.isCancelled { next() } else { rest = [] }
+            func askLater() {
+                group.addTask { [link, every] in
+                    try? await Task.sleep(for: every)
+                    return .listed(Task.isCancelled ? nil : try? await link.outbox())
+                }
+            }
+            start()
+            if running > 0 { askLater() }
+            while let step = await group.next() {
+                switch step {
+                case .ended(let goesOn):
+                    running -= 1
+                    if !goesOn || Task.isCancelled { isLost = true; queue = [] }
+                case .listed(let new):
+                    if let new, !isLost, running > 0 { take(new) }
+                    if running > 0 { askLater() }
+                }
+                start()
+                if running == 0 { group.cancelAll() } // only the question is left
             }
         }
+    }
+
+    private enum Step: Sendable { case ended(goesOn: Bool), listed([OutboxFile]?) }
+
+    /// What is on the computer's list and not here, on its way, or given up.
+    private func take(_ listed: [OutboxFile]) {
+        let ids = Set(listed.map(\.id))
+        for id in troubles.keys where !ids.contains(id) { troubles[id] = nil }
+        queue = listed.filter { !seen.contains($0.id) && !isOver(troubles[$0.id]?.tries ?? 0) }
+        changed.yield()
     }
 
     public func retryFailed() {
@@ -141,7 +181,6 @@ public actor Receiver {
 
     /// False when the computer does not answer: the others need not try.
     private func receive(_ file: OutboxFile) async -> Bool {
-        waiting = max(waiting - 1, 0)
         current.append(file)
         let part = part(of: file), before = Self.size(of: part)
         meter[file.id] = before
@@ -152,7 +191,9 @@ public actor Receiver {
             changed.yield()
         }
         do {
-            guard freeSpace() - Self.reserve > file.size - before else { throw CocoaError(.fileWriteOutOfSpace) }
+            // The other one on its way still needs its room.
+            let others = current.reduce(Int64(0)) { $1.id == file.id ? $0 : $0 + max($1.size - meter[$1.id], 0) }
+            guard freeSpace() - Self.reserve - others > file.size - before else { throw CocoaError(.fileWriteOutOfSpace) }
             try await link.download(file, to: part) { [meter, changed] received in
                 meter[file.id] = received
                 changed.yield()
@@ -174,7 +215,7 @@ public actor Receiver {
         }
         try? FileManager.default.removeItem(at: part)
         troubles[file.id] = nil
-        store.add(ReceivedItem(name: (file.name as NSString).lastPathComponent, size: file.size, target: saved.target, fileName: saved.fileName, detour: saved.detour), waitingFor: file.id)
+        store.add(ReceivedItem(name: ((saved.fileName ?? file.name) as NSString).lastPathComponent, size: file.size, target: saved.target, fileName: saved.fileName, detour: saved.detour), waitingFor: file.id)
         await confirm(file.id)
         return true
     }
@@ -188,14 +229,10 @@ public actor Receiver {
     private func failed(_ file: OutboxFile, _ reason: NotReceived.Reason) {
         let tries = reason == .phoneFull ? Self.maxTries : (troubles[file.id]?.tries ?? 0) + 1 // a full phone does not change by itself
         troubles[file.id] = (file, tries, reason)
+        seen.remove(file.id)
     }
 
     private func isOver(_ tries: Int) -> Bool { tries >= Self.maxTries }
-
-    private func drop(_ id: String) {
-        guard let file = troubles.removeValue(forKey: id)?.file else { return }
-        try? FileManager.default.removeItem(at: part(of: file))
-    }
 
     /// Photos wants to see what kind of file it is.
     private func part(of file: OutboxFile) -> URL {
