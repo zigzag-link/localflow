@@ -412,6 +412,43 @@ const test = async (name, fn) => {
     }
   });
 
+  await test('a file canceled while the address is checked after a failed one is not sent', async () => {
+    const P = await paired('P', { wait: 400, answer: (q, r) => { r.statusCode = q.url.startsWith('/api/upload?') ? 400 : 200; r.end(JSON.stringify({ offerId: 'o', status: 'accepted' })); return true; } });
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p'), src('p2.bin', 'p')]);
+    const [first, second] = [...A.transfers.values()].slice(-2);
+    await until(() => first.status === 'error', 'the first to fail');
+    await sleep(100);
+    A.cancel(second.id);
+    await sleep(700);
+    assert.strictEqual(second.status, 'canceled');
+    assert.strictEqual(P.asked.filter((u) => u.startsWith('/api/upload?')).length, 1);
+    P.close();
+  });
+
+  await test('a computer that is paired again is not held up by the search for its old place', async () => {
+    const P = await paired('P');
+    const now = { ...P.dev };
+    P.dev.port = 9;
+    A.bonjour = { find: () => Object.assign(new EventEmitter(), { update() {}, stop() {} }) }; // nobody answers
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]);
+    await sleep(200);
+    A.devices.splice(A.devices.indexOf(P.dev), 1, now);
+    await A.sendToPeer(now.id, [src('p2.bin', 'p')]);
+    const [old, fresh] = [...A.transfers.values()].slice(-2);
+    assert.strictEqual((await ended(fresh)).error, 'The other device declined the files');
+    await ended(old);
+    A.bonjour = null;
+    A.devices.splice(A.devices.indexOf(now), 1, P.dev); P.close();
+  });
+
+  await test('a machine that does not speak HTTP is not the paired computer', async () => {
+    const tls = net.createServer((c) => { c.on('error', () => {}); c.end(Buffer.from([21, 3, 1, 0, 2, 2, 22])); });
+    const port = await listen(tls);
+    assert.strictEqual(await A.isStill({ id: 'aaaaaaaaaaaa' }, '127.0.0.1', port), false);
+    tls.close();
+    await assert.rejects(A.isStill({ id: 'aaaaaaaaaaaa' }, '127.0.0.1', port));
+  });
+
   // The discovery library itself, on a network that is only in memory. Gives an engine that looks there, and what B announces.
   async function onNetwork(name, B) {
     const file = require.resolve('bonjour-service'), { Browser } = require(file);
