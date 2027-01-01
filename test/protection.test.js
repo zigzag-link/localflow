@@ -41,7 +41,7 @@ async function pair(e, name) {
   e.resolvePair(body.requestId, true);
   return (await req(e.port, 'GET', `/api/pair/status?id=${body.requestId}`)).body;
 }
-const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
+const listen = (server, host = '127.0.0.1') => new Promise((r) => server.listen(0, host, () => r(server.address().port)));
 const src = (name, data) => { const f = path.join(tmp, name); fs.writeFileSync(f, data); return f; };
 
 // An error nobody catches ends the real app: here it fails the test that caused it.
@@ -162,14 +162,14 @@ const test = async (name, fn) => {
       const dev = await pair(A, 'sender2');
       const zone = (name) => { try { return fs.readFileSync(path.join(A.settings.downloadDir, name) + ':Zone.Identifier', 'utf8'); } catch { return null; } };
       A.settings.autoAcceptTrusted = true;
-      for (const name of ['tool.exe', 'script.PS1', 'console.msc', 'sheet.xll', 'photo.jpg']) {
+      for (const name of ['tool.exe', 'script.PS1', 'console.msc', 'sheet.xll', 'patch.msp', 'macros.xlsb', 'old.doc', 'list.xlsx', 'photo.jpg']) {
         const { offerId } = (await req(A.port, 'POST', '/api/offer', { token: dev.token, json: { files: [{ name, size: 3 }] } })).body;
         assert.strictEqual((await req(A.port, 'POST', `/api/upload?offer=${offerId}&name=${name}`, { token: dev.token, body: Buffer.from('abc') })).status, 200);
       }
       A.settings.autoAcceptTrusted = false;
       assert.match(String(zone('tool.exe')), /ZoneId=3/);
-      for (const name of ['script.PS1', 'console.msc', 'sheet.xll']) assert.match(String(zone(name)), /ZoneId=3/, name);
-      assert.strictEqual(zone('photo.jpg'), null);
+      for (const name of ['script.PS1', 'console.msc', 'sheet.xll', 'patch.msp', 'macros.xlsb', 'old.doc']) assert.match(String(zone(name)), /ZoneId=3/, name);
+      for (const name of ['list.xlsx', 'photo.jpg']) assert.strictEqual(zone(name), null, name);
       assert.strictEqual(fs.readFileSync(path.join(A.settings.downloadDir, 'tool.exe'), 'utf8'), 'abc');
     });
   }
@@ -227,8 +227,8 @@ const test = async (name, fn) => {
     const keys = [];
     // gives B's public id, like the real one
     const fake = http.createServer((q, r) => { if (q.headers['x-lf-token']) keys.push(q.url); q.resume(); r.end(JSON.stringify({ app: 'localflow', id, name: 'B', offerId: 'o', status: 'accepted' })); });
-    const port = await listen(fake);
-    const near = () => A.foundNearby({ txt: { id, name: 'B' }, addresses: ['127.0.0.1'], port });
+    const port = await listen(fake, '127.0.0.2');
+    const near = () => A.foundNearby({ txt: { id, name: 'B' }, addresses: ['127.0.0.2'], port });
     const last = () => [...A.transfers.values()].at(-1);
     const end = () => until(() => ['done', 'error', 'canceled'].includes(last().status) && last(), 'the end');
 
@@ -243,7 +243,7 @@ const test = async (name, fn) => {
     A.confirmMove = async (dev, address) => { asked.push([dev.name, address]); return false; };
     await A.sendToPeer(id, [photo]);
     assert.strictEqual((await end()).status, 'error');
-    assert.deepStrictEqual([asked, keys], [[['B', '127.0.0.1']], []], 'asked, and nothing sent after No');
+    assert.deepStrictEqual([asked, keys], [[['B', '127.0.0.2']], []], 'asked, and nothing sent after No');
     A.confirmMove = null;
     await A.sendToPeer(id, [photo]);
     assert.strictEqual((await end()).status, 'error');
@@ -252,11 +252,11 @@ const test = async (name, fn) => {
     await A.sendToPeer(id, [photo]);
     await end();
     assert.ok(keys.length > 0, 'sent after Yes');
-    assert.strictEqual(A.devices.find((d) => d.id === id).port, port, 'and remembered');
+    const dev = A.devices.find((d) => d.id === id);
+    assert.deepStrictEqual([dev.address, dev.port], ['127.0.0.2', port], 'and remembered');
 
     // one question for everything that waits for the same computer, and no key for one that was removed meanwhile
-    const dev = A.devices.find((d) => d.id === id);
-    dev.port = 9;
+    Object.assign(dev, { address: '127.0.0.1', port: 9 });
     let answer, questions = 0;
     const ask = () => { A.confirmMove = () => { questions++; return new Promise((yes) => { answer = yes; }); }; };
     ask();
@@ -268,7 +268,7 @@ const test = async (name, fn) => {
     const three = [...A.transfers.values()].slice(-3);
     await until(() => three.every((t) => t.status !== 'waiting' && t.status !== 'queued'), 'all three');
     assert.ok(three.every((t) => t.error !== 'Cannot reach the other device'), three.map((t) => t.error).join());
-    dev.port = 9; answer = null; keys.length = 0;
+    Object.assign(dev, { address: '127.0.0.1', port: 9 }); answer = null; keys.length = 0;
     await A.sendToPeer(id, [photo]);
     await until(() => answer, 'the question');
     A.removeDevice(id);
@@ -276,6 +276,83 @@ const test = async (name, fn) => {
     assert.strictEqual((await end()).status, 'error');
     assert.deepStrictEqual(keys, [], 'removed during the question');
     fake.closeAllConnections(); fake.close();
+  });
+
+  // A computer that A is paired with: it answers hello after a while, and keeps what else it is asked.
+  async function paired(name, { id = crypto.randomBytes(6).toString('hex'), says = id, wait = 0 } = {}) {
+    const asked = [];
+    const server = http.createServer((q, r) => {
+      q.resume();
+      if (q.headers['x-lf-token']) asked.push(q.url);
+      setTimeout(() => r.end(JSON.stringify({ app: 'localflow', id: says, name, offerId: 'o', status: 'denied' })), q.headers['x-lf-token'] ? 0 : wait);
+    });
+    const port = await listen(server);
+    const dev = { id, name, kind: 'desktop', role: 'peer', token: 'key', address: '127.0.0.1', port };
+    A.devices.push(dev);
+    return { dev, asked, server, close: () => { A.devices.splice(A.devices.indexOf(dev), 1); server.closeAllConnections(); server.close(); } };
+  }
+  const ended = (t) => until(() => ['done', 'error', 'canceled'].includes(t.status) && t, 'the end');
+
+  await test('another LocalFlow at the address of a paired computer: pair again, and no key for it', async () => {
+    const P = await paired('P', { says: 'aaaaaaaaaaaa' });
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]);
+    assert.strictEqual((await ended([...A.transfers.values()].at(-1))).error, 'This device no longer trusts you. Pair again.');
+    assert.deepStrictEqual(P.asked, []);
+    P.close();
+  });
+
+  await test('a paired computer whose port changed is used without a question', async () => {
+    const P = await paired('P');
+    A.foundNearby({ txt: { id: P.dev.id, name: 'P' }, addresses: ['127.0.0.1'], port: P.dev.port });
+    const now = P.dev.port;
+    P.dev.port = 9;
+    let questions = 0;
+    A.confirmMove = async () => { questions++; return false; };
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]);
+    assert.strictEqual((await ended([...A.transfers.values()].at(-1))).error, 'The other device declined the files');
+    assert.deepStrictEqual([questions, P.dev.port], [0, now]);
+    P.close();
+  });
+
+  await test('cancel and then retry ask the other computer once', async () => {
+    const P = await paired('P', { wait: 500 });
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]);
+    const t = [...A.transfers.values()].at(-1);
+    await sleep(100);
+    A.cancel(t.id);
+    await sleep(100);
+    A.retry(t.id); // the search of the first try is still going on
+    await ended(t);
+    await sleep(200);
+    assert.deepStrictEqual(P.asked, ['/api/offer']);
+    P.close();
+
+    const Q = await computer('Q');
+    const pairing = A.pairWithPeer('127.0.0.1', Q.port, Q.code);
+    Q.resolvePair((await until(() => Q.snapshot().pairRequests[0], 'the request')).id, true);
+    await pairing;
+    await A.sendToPeer(Q.settings.deviceId, [src('q.bin', 'q')]);
+    const q = [...A.transfers.values()].at(-1);
+    const first = (await until(() => Q.snapshot().offers[0], 'the question')).id;
+    A.cancel(q.id);
+    A.retry(q.id);
+    await until(() => { const o = Q.snapshot().offers; return o.length === 1 && o[0].id !== first; }, 'only the new question');
+    await Q.stop();
+  });
+
+  await test('an update that is already here is not announced as a download', async () => {
+    const au = Object.assign(new EventEmitter(), { setFeedURL() {} });
+    const u = new Updater({ version: '1.0.0', getSettings: () => ({}), autoUpdater: au, isPackaged: true });
+    const said = [];
+    for (const ev of ['available', 'downloaded']) u.on(ev, (i) => said.push(`${ev} ${i.version}`));
+    au.emit('update-available', { version: '1.1.0' });
+    au.emit('update-downloaded', { version: '1.1.0' });
+    assert.deepStrictEqual(said, ['downloaded 1.1.0']);
+    said.length = 0;
+    au.emit('update-available', { version: '1.2.0' });
+    for (const percent of [10, 100]) au.emit('download-progress', { percent });
+    au.emit('update-downloaded', { version: '1.2.0' });
+    assert.deepStrictEqual(said, ['available 1.2.0', 'downloaded 1.2.0']);
   });
 
   await test('an update is only installed when the person asks for it', async () => {

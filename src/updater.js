@@ -49,10 +49,14 @@ class Updater extends EventEmitter {
     if (process.env.LF_UPDATE_TEST === '1') this.au.forceDevUpdateConfig = true;
     this.state = { status: 'idle', version: null, percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, error: null, checkedAt: 0 };
     this.url = '';
+    let found = null; // told when its download begins: one that is already on the disk only becomes ready
     this.au.on('checking-for-update', () => this.set({ status: 'checking', error: null }));
-    this.au.on('update-available', (i) => { this.set({ status: 'downloading', version: i.version, percent: 0 }); this.emit('available', i); });
+    this.au.on('update-available', (i) => { this.set({ status: 'downloading', version: i.version, percent: 0 }); found = i; });
     this.au.on('update-not-available', () => this.set({ status: 'uptodate', checkedAt: Date.now(), version: null }));
-    this.au.on('download-progress', (p) => this.set({ status: 'downloading', percent: p.percent, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond }));
+    this.au.on('download-progress', (p) => {
+      this.set({ status: 'downloading', percent: p.percent, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond });
+      if (found) { this.emit('available', found); found = null; }
+    });
     this.au.on('update-downloaded', (i) => { this.set({ status: 'downloaded', version: i.version, percent: 100, checkedAt: Date.now() }); this.emit('downloaded', i); });
     this.au.on('error', (e) => this.set({ status: 'error', error: String(e && e.message ? e.message : e).split('\n')[0].slice(0, 200) }));
   }
