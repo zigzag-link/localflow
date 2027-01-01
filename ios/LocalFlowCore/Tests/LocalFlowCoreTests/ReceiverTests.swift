@@ -72,6 +72,11 @@ private struct FolderSaver: FileSaver {
         Receiver(link: pc, saver: FolderSaver(files: ReceivedFiles(folder: documents), fails: saveFails), folder: test.folder.appending(path: "receive"), every: .milliseconds(50), freeSpace: freeSpace)
     }
 
+    /// Waits for it, up to 10 seconds: a busy machine can take its time.
+    private func until(_ isSo: () async -> Bool) async throws {
+        for _ in 0..<500 { if await isSo() { return }; try await Task.sleep(for: .milliseconds(20)) }
+    }
+
     private func read(_ name: String) -> Data? { try? Data(contentsOf: documents.appending(path: name)) }
 
     @Test func aFileIsSavedAndTakenOffTheList() async throws {
@@ -172,27 +177,27 @@ private struct FolderSaver: FileSaver {
     }
 
     @Test func whatIsAddedDuringALongDownloadComesToo() async throws {
-        pc.add("film", "film.mov"); pc.makeSlow("film", .seconds(2))
+        pc.add("film", "film.mov"); pc.makeSlow("film", .seconds(4))
         let receiver = receiver()
         async let all: Void = receiver.pollOnce()
-        try await Task.sleep(for: .milliseconds(200))
+        try await until { pc.downloads == ["film"] }
         pc.add("b", "b.txt")
-        try await Task.sleep(for: .milliseconds(800))
+        try await until { !pc.acked.isEmpty }
         #expect(pc.acked == ["b"]) // the film is still on its way
         await all
         #expect(pc.acked == ["b", "film"] && pc.downloads.count == 2)
     }
 
     @Test func tryAgainDuringALongDownloadWorks() async throws {
-        pc.add("film", "film.mov"); pc.makeSlow("film", .seconds(2))
+        pc.add("film", "film.mov"); pc.makeSlow("film", .seconds(4))
         pc.add("b", "b.txt", Data("b".utf8), [.full])
         let receiver = receiver()
         async let all: Void = receiver.pollOnce()
-        try await Task.sleep(for: .milliseconds(300))
+        try await until { await !receiver.state.failed.isEmpty }
         #expect(await receiver.state.failed.map(\.name) == ["b.txt"])
         await receiver.retryFailed()
-        try await Task.sleep(for: .milliseconds(700))
-        #expect(pc.acked == ["b"])
+        try await until { !pc.acked.isEmpty }
+        #expect(pc.acked == ["b"]) // the film is still on its way
         await all
     }
 
