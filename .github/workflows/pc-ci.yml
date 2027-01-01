@@ -23,5 +23,5 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      # known holes in what is shipped to people; the build tools are not
+      # Known holes in the libraries inside the app. Electron and the build tools count as dev: look at them before a release.
       - run: npm audit --omit=dev --audit-level=high
