@@ -90,7 +90,7 @@ actor FakePC: PCLink {
     let files = TestFiles()
 
     /// `patient`: as in the app, one offer when everything will be ready within seconds.
-    private func engine(_ link: any PCLink, patient: Bool = true, ahead: Int64 = 1_500_000_000, library: (any ItemSource)? = nil, record: SentRecord? = nil, arrived: @escaping @Sendable (SendItem) -> Void = { _ in }, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
+    private func engine(_ link: any PCLink, patient: Bool = true, save: Double = 0.02, ahead: Int64 = 1_500_000_000, library: (any ItemSource)? = nil, record: SentRecord? = nil, arrived: @escaping @Sendable (SendItem) -> Void = { _ in }, freeSpace: @escaping @Sendable () -> Int64 = { .max }) throws -> SendEngine {
         var timing = SendEngine.Timing()
         timing.second = 0.01
         timing.tick = 0.01
@@ -98,7 +98,7 @@ actor FakePC: PCLink {
         timing.slowAfter = 0.15
         timing.stuckAfter = 0.4
         timing.stopLimit = 0.5
-        timing.save = 0.02
+        timing.save = save
         timing.aheadLimit = ahead
         var planner = OfferPlanner()
         if !patient { planner.waitForAllBelow = 0 }
@@ -644,6 +644,17 @@ actor FakePC: PCLink {
         let end = try await until(e) { $0.phase == .finished }
         #expect(end.sent == 3 && end.failed == 1)
         #expect(await e.items().last?.problem != nil)
+    }
+
+    /// Nobody waits before closing the app when everything is there.
+    @Test func aFinishedSendIsStillFinishedWhenTheAppDiesAtOnce() async throws {
+        let first = try engine(FakePC(), save: 30)
+        let (ids, source) = try source(3)
+        await first.start(ids, assetIDs: ids.map { _ in nil }, source: source)
+        _ = try await until(first) { $0.phase == .finished }
+
+        let end = await (try engine(FakePC())).snapshot()
+        #expect(end.phase == .finished && end.sent == 3)
     }
 
     @Test func relaunchGoesOnAndNamesWhatIsMissing() async throws {
