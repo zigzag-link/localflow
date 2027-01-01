@@ -226,9 +226,10 @@ private struct ScreenGallery: View {
         guard !["receive-empty", "receive-offline"].contains(screen) else { return s }
         s.items = Self.received
         if isStore { // what it looks like when all goes well
-            s.items = [("IMG_2041.jpg", 3_400_000), ("IMG_2040.MOV", 184_000_000), ("Report 2026.pdf", 2_400_000), ("Interview.mp3", 48_000_000), ("Budget.xlsx", 320_000)].enumerated().map {
-                let target = Kinds.target(for: $1.0)
-                return ReceivedItem(name: $1.0, size: $1.1, time: Date() - Double($0 * $0 * 1500 + 60), target: target, fileName: target == .files ? $1.0 : nil, detour: nil)
+            let came: [(name: String, size: Int64)] = [("IMG_2041.jpg", 3_400_000), ("IMG_2040.MOV", 184_000_000), ("Report 2026.pdf", 2_400_000), ("Interview.mp3", 48_000_000), ("Budget.xlsx", 320_000)]
+            s.items = came.enumerated().map { place, file in
+                let target = Kinds.target(for: file.name)
+                return ReceivedItem(name: file.name, size: file.size, time: Date() - Double(place * place * 1500 + 60), target: target, fileName: target == .files ? file.name : nil)
             }
             s.current = [Incoming(id: "1", name: "IMG_2043.MOV", size: 1_240_000_000, received: 540_000_000), Incoming(id: "2", name: "IMG_2042.jpg", size: 3_100_000, received: 2_600_000)]
             s.waiting = 12
@@ -246,10 +247,11 @@ private struct ScreenGallery: View {
     private var current: [Upload] {
         guard ["send-running", "send-files", "transfers"].contains(screen) else { return [] }
         if screen == "send-files" {
-            return [("Report 2026.pdf", 2_400_000, 1_900_000), ("Budget.xlsx", 320_000, 120_000), ("Interview.mp3", 48_000_000, 21_000_000)].map {
-                var file = item($0.0, $0.1)
+            let files: [(name: String, size: Int64, sent: Int64)] = [("Report 2026.pdf", 2_400_000, 1_900_000), ("Budget.xlsx", 320_000, 120_000), ("Interview.mp3", 48_000_000, 21_000_000)]
+            return files.map {
+                var file = item($0.name, $0.size)
                 file.pick = Pick(root: UUID(), path: "")
-                return Upload(item: file, sent: $0.2)
+                return Upload(item: file, sent: $0.sent)
             }
         }
         var report = item("Report 2026.pdf", 2_400_000)
