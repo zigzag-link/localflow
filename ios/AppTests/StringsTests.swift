@@ -32,9 +32,9 @@ func everyKeyIsInEveryLanguage(_ name: String) throws {
 
 /// Text written in the views must be in the catalog, or phones in the other languages show it in English.
 @Test func everyTextInTheViewsIsInTheCatalog() throws {
-    let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "App")
+    let ios = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     let known = Set(try StringCatalog.load("Localizable").strings.keys)
-    let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+    let files = try ["App", "Share"].map { try #require(FileManager.default.enumerator(at: ios.appending(path: $0), includingPropertiesForKeys: nil)) }.joined()
     let text = #/(?:Text|Button|Label|PrimaryButton|Section|TextField|ShareLink|NavigationLink|ContentUnavailableView|navigationTitle|confirmationDialog|show|LabeledContent|Toggle|LocalizedStringResource|Card|CardAction|HeroButton|SecondaryButton|Chip|Note|EmptyRow|Tab|WayTile|Picker|Link|IconButton)\("([^"\\]+)"/#
     var missing: [String] = []
     for case let file as URL in files where file.pathExtension == "swift" {

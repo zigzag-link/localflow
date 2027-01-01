@@ -36,6 +36,9 @@ public final class FreePhotos: @unchecked Sendable { // everything goes through 
         if let now { keep(now) }
     }
 
+    /// How many files of these are free whatever is left.
+    public func others(_ items: [SendItem]) -> Int { items.count { !Self.counts($0) } }
+
     private static func counts(_ item: SendItem) -> Bool { item.pick == nil || Kinds.target(for: item.name ?? "") == .photos }
 
     private static func photo(of item: SendItem) -> String {

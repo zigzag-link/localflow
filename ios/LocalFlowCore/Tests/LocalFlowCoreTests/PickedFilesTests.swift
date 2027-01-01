@@ -89,7 +89,8 @@ import Testing
         // two files of one name from different places, and two folders
         await engine.start(picked.add(["Trip", "Work", "a.txt", "other/a.txt"].map { files.folder.appending(path: $0) }), source: nil)
         for _ in 0..<1200 where await engine.snapshot().phase != .finished { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(await engine.snapshot().sent == 8 && engine.snapshot().failed == 0)
+        let end = await engine.snapshot()
+        #expect(end.sent == 8 && end.failed == 0)
         let saved = Dictionary(uniqueKeysWithValues: (try await pc.command("list").files ?? []).map { ($0.name, $0.sha256) })
         for name in names.prefix(7) {
             let onPC = name.replacing("?", with: "_") // Windows allows no question mark

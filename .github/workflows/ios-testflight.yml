@@ -42,8 +42,9 @@ jobs:
           xcodebuild archive -project ios/LocalFlow.xcodeproj -scheme LocalFlow \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/LocalFlow.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" | xcbeautify
-          codesign --force --sign - --entitlements ios/App/LocalFlow.entitlements \
-            "$RUNNER_TEMP/LocalFlow.xcarchive/Products/Applications/LocalFlow.app"
+          app="$RUNNER_TEMP/LocalFlow.xcarchive/Products/Applications/LocalFlow.app"
+          codesign --force --sign - --entitlements ios/Share/LocalFlowShare.entitlements "$app/PlugIns/LocalFlowShare.appex" # what is inside comes first
+          codesign --force --sign - --entitlements ios/App/LocalFlow.entitlements "$app"
           plutil -insert teamID -string "$APPLE_TEAM_ID" ios/ExportOptions.plist
       - name: Sign for the App Store and check
         run: |
@@ -54,8 +55,10 @@ jobs:
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           unzip -q "$RUNNER_TEMP/check/"*.ipa -d "$RUNNER_TEMP/ipa"
-          codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa/Payload/LocalFlow.app" | plutil -convert xml1 -o - - | tee "$RUNNER_TEMP/signed.plist"
-          grep -q group.app.localflow.ios "$RUNNER_TEMP/signed.plist"
+          for signed in LocalFlow.app LocalFlow.app/PlugIns/LocalFlowShare.appex; do
+            codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa/Payload/$signed" | plutil -convert xml1 -o - - | tee "$RUNNER_TEMP/signed.plist"
+            grep -q group.app.localflow.ios "$RUNNER_TEMP/signed.plist"
+          done
       - name: Upload
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/LocalFlow.xcarchive" \

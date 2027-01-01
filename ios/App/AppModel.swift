@@ -9,6 +9,7 @@ import SwiftUI
     var showsAcceptHint = false
     private let store: PairingStore
     let shop = Shop()
+    let updates = Updates()
 
     init(store: PairingStore = PairingStore(folder: SharedPaths.container)) {
         self.store = store
@@ -39,7 +40,7 @@ import SwiftUI
     private func connect() {
         guard let pairing, let token = Keychain.token() else { return }
         let place = PCPlace(pairing.address)
-        send = SendModel(pairing: pairing, place: place, token: token, shop: shop) { [weak self] in self?.disconnect() }
+        send = SendModel(pairing: pairing, place: place, token: token, shop: shop, findComputer: { [weak self] in await self?.findComputer() }) { [weak self] in self?.disconnect() }
         receive?.leave()
         receive = ReceiveModel(place: place, token: token, pcID: pairing.pcID)
     }
@@ -57,6 +58,12 @@ import SwiftUI
         pairing = new
         send?.move(to: address)
         return nil
+    }
+
+    /// The router may have given the computer another address.
+    private func findComputer() async {
+        guard let pairing, let address = await AddressFinder().find(pairing.pcID, before: pairing.address), self.pairing == pairing else { return }
+        _ = await move(to: address)
     }
 
     func disconnect() {

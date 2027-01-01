@@ -1,3 +1,4 @@
+import LocalFlowCore
 import SwiftUI
 
 enum WebPage {
@@ -10,9 +11,14 @@ struct SettingsContent: View {
     let pcName: String
     let phoneName: String
     let isOnline: Bool?
+    var newer: StoreVersion?
+    var updates = Updates.State.notAsked
+    var checkForUpdate: () -> Void = {}
     let disconnect: () -> Void
     @State private var asksToDisconnect = false
     @AppStorage(SendModel.mostCompatibleKey) private var isMostCompatible = false
+    @AppStorage(SendModel.byMonthKey) private var isByMonth = false
+    @State private var language = AppLanguage.chosen
     @AppStorage(Look.key) private var look = Look.wine
     @AppStorage(Appearance.key) private var appearance = Appearance.system
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -52,7 +58,21 @@ struct SettingsContent: View {
                     ForEach(Look.allCases, content: swatch)
                 }
             }
+            Card("Language") {
+                Picker("Language", selection: $language) {
+                    Text("Language of this iPhone").tag("")
+                    ForEach(AppLanguage.all, id: \.code) { Text(verbatim: $0.name).tag($0.code) }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .frame(minHeight: 44)
+                .onChange(of: language) { AppLanguage.chosen = language }
+                if AppLanguage.waitsForStart { Note("To see the new language, close LocalFlow in the app switcher and open it again.") }
+            }
             Card("Photos and videos") {
+                Toggle("A folder for each month", isOn: $isByMonth).tint(look.color(.fill)).foregroundStyle(Color(.ink))
+                Text("On the computer, photos go into folders such as 2026/12, by the day they were taken. Photos you choose by hand go there only if LocalFlow may see your library.").font(.footnote).foregroundStyle(Color(.muted))
+                Divider().overlay(Color(.line))
                 Toggle("Most compatible format", isOn: $isMostCompatible).tint(look.color(.fill)).foregroundStyle(Color(.ink))
                 Text("For photos you choose by hand. On: they are sent as JPEG and H.264, which takes longer to prepare, and without the video of a Live Photo or the original of an edited photo. Off: as they are stored; some Windows PCs need an add-on to open HEIC photos and HEVC videos. The other ways always send them as they are stored.")
                     .font(.footnote).foregroundStyle(Color(.muted))
@@ -64,6 +84,16 @@ struct SettingsContent: View {
                 BrandName()
                 Text("Your files. Your devices. No internet.").font(.subheadline).foregroundStyle(Color(.muted))
                 Text("Version \(Self.info("CFBundleShortVersionString")) (\(Self.info("CFBundleVersion")))").font(.footnote).foregroundStyle(Color(.muted))
+                if let newer { UpdateRow(version: newer) } else {
+                    SecondaryButton("Check for an update", systemImage: "arrow.triangle.2.circlepath", action: checkForUpdate).disabled(updates == .asking)
+                    switch updates {
+                    case .notAsked: EmptyView()
+                    case .asking: ProgressView()
+                    case .newest: Label("You have the newest version.", systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(Color(.muted))
+                    case .noAnswer: Note("The App Store could not be reached. Check the internet connection.", .warning)
+                    }
+                }
+                Text("LocalFlow asks the App Store once a day whether there is a newer version. Your files stay in your own network.").font(.footnote).foregroundStyle(Color(.muted))
                 VStack(alignment: .leading, spacing: 0) {
                     Link("Help and contact", destination: WebPage.help).frame(minHeight: 44)
                     Link("Privacy policy", destination: WebPage.privacy).frame(minHeight: 44)

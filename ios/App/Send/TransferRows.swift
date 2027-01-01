@@ -7,7 +7,7 @@ struct UploadRow: View {
 
     var body: some View {
         Beside {
-            PhotoThumb(assetID: upload.item.assetID).frame(width: 42, height: 42)
+            if upload.item.pick == nil { PhotoThumb(assetID: upload.item.assetID).frame(width: 42, height: 42) } else { Avatar(systemImage: "doc") }
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: upload.item.name ?? "–").font(.subheadline.weight(.semibold)).foregroundStyle(Color(.ink)).lineLimit(1).truncationMode(.middle)
                 if let size = upload.item.size, size > 0 {

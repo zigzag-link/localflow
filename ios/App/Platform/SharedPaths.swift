@@ -4,6 +4,9 @@ import Foundation
 enum SharedPaths {
     static let group = "group.app.localflow.ios"
 
+    /// What was shared with LocalFlow and is not on the computer yet.
+    static var inbox: URL { container.appending(path: "inbox") }
+
     static var container: URL {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) ?? URL.applicationSupportDirectory
     }

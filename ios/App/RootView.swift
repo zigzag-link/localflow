@@ -93,7 +93,7 @@ struct HomeView: View {
         } plans: {
             Paywall(shop: app.shop, freeLeft: app.shop.free.left)
         } settings: {
-            SettingsContent(pcName: pairing.pcName, phoneName: pairing.phoneName, isOnline: send.isOnline, disconnect: app.disconnect)
+            SettingsContent(pcName: pairing.pcName, phoneName: pairing.phoneName, isOnline: send.isOnline, newer: app.updates.newer, updates: app.updates.state, checkForUpdate: { Task { await app.updates.check() } }, disconnect: app.disconnect)
         }
         .onChange(of: page, initial: true) { receive.isShown = page == .receive }
         .sensoryFeedback(.success, trigger: receive.batches)
@@ -108,6 +108,8 @@ struct HomeView: View {
         .task(id: phase) {
             guard phase == .active else { return }
             if send.progress.phase == .idle { send.lookAgain() }
+            await send.takeShared()
+            await app.updates.checkDaily()
         }
         .task(id: phase) { if phase == .active { await send.watchTheComputer() } }
     }
@@ -135,12 +137,14 @@ private struct ScreenGallery: View {
         case "pick-albums": AlbumsSheet(albums: (UserDefaults.standard.string(forKey: "lfAlbums")?.components(separatedBy: "|") ?? ["Favorites", "Videos", "Screenshots", "Family", "رحلة أسوان", "Work"]).enumerated().map { .init(id: "\($0)", name: $1, count: [96, 1204, 3310, 412, 87, 1][$0], cover: "1") }, chosen: ["1", "4"]) { _ in }
         case "pick-albums-none": AlbumsSheet(albums: []) { _ in }
         case "plans": NavigationStack { PaywallContent(offers: offers, freeLeft: 640, limit: 1000, chosen: 1240, close: {}) }
+        case "plans-files": NavigationStack { PaywallContent(offers: offers, freeLeft: 0, limit: 1000, chosen: 12, others: 5, close: {}) }
         case "plans-none": NavigationStack { PaywallContent(offers: [], freeLeft: 0, limit: 1000, close: {}) }
         case "pick-number": NumberSheet { _ in }
         default:
             MainTabs(page: $page, live: current.count, new: screen == "home-choose" ? 3 : 0) {
                 AnyView(HomeContent(progress: progress, photos: photos, isOnline: !["home-offline", "send-lost"].contains(screen), failed: failed, current: current, history: history, pcName: "DESKTOP-ONE",
-                                    speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, goesOnByItself: screen == "send-lost", asksToSendAll: screen == "home-again"))
+                                    speed: speed, secondsLeft: secondsLeft, leftOut: screen == "send-part" ? 600 : 0, freeLeft: screen == "home" ? nil : screen == "home-albums-done" ? 0 : 640, goesOnByItself: screen == "send-lost", isListing: screen == "home-files", foundNothing: screen == "home-nothing",
+                                    shared: screen == "home-shared" ? [item("Contract.pdf", 1_400_000), item("IMG_2041.HEIC", 2_300_000)] : [], newer: screen == "home-shared" ? StoreVersion(version: "1.2", appID: 1) : nil, asksToSendAll: screen == "home-again"))
             } receive: {
                 AnyView(ReceiveContent(state: received, isOnline: screen != "receive-offline", playing: screen == "receive-playing" ? .init(id: Self.received[2].id, name: Self.received[2].name, isPlaying: true, time: 754, duration: 3120) : nil))
             } transfers: {
@@ -148,7 +152,7 @@ private struct ScreenGallery: View {
             } plans: {
                 AnyView(PaywallContent(offers: offers, freeLeft: 640, limit: 1000, isPaid: screen != "tab-plans", plans: screen == "tab-plans-paid" ? [.year] : screen == "tab-plans-both" ? [.year, .lifetime] : []))
             } settings: {
-                AnyView(SettingsContent(pcName: "DESKTOP-ONE", phoneName: "iPhone", isOnline: true, disconnect: {}))
+                AnyView(SettingsContent(pcName: "DESKTOP-ONE", phoneName: "iPhone", isOnline: true, newer: screen == "settings-update" ? StoreVersion(version: "1.2", appID: 1) : nil, updates: screen == "settings-update" ? .noAnswer : .newest, disconnect: {}))
             }
             .defaultScrollAnchor(isScrolled ? .bottom : nil)
         }
@@ -180,7 +184,7 @@ private struct ScreenGallery: View {
         case "home-first": .notAsked
         case "home-refused": .refused
         case "home-looking": .looking(3200)
-        case "home-choose": .ready(isLimited: false)
+        case "home-choose", "home-files", "home-nothing", "home-shared": .ready(isLimited: false)
         case "home-next": .known({ var s = scan(.newest(1000)); s.photosNotSent = 1000; return s }())
         case "home-albums-done": .known({ var s = scan(.albums(["1"])); s.notSent = []; s.photosNotSent = 0; s.newest = []; s.photos = 312; return s }())
         case "home-done": .known({ var s = scan(); s.notSent = []; s.photosNotSent = 0; s.newest = []; return s }())
@@ -231,7 +235,9 @@ private struct ScreenGallery: View {
     private var failed: [SendItem] { ["send-failed", "transfers"].contains(screen) ? [item("IMG_0098.MOV", 0), item("IMG_0099.HEIC", 0)] : [] }
     private var current: [Upload] {
         guard ["send-running", "transfers"].contains(screen) else { return [] }
-        return [Upload(item: item("IMG_0412.HEIC", 2_400_000), sent: 1_900_000), Upload(item: item("IMG_0413.HEIC", 1_900_000, 1), sent: 400_000), Upload(item: item("IMG_0414.MOV", 184_000_000, 2), sent: 96_000_000)]
+        var report = item("Report 2026.pdf", 2_400_000)
+        report.pick = Pick(root: UUID(), path: "")
+        return [Upload(item: screen == "transfers" ? report : item("IMG_0412.HEIC", 2_400_000), sent: 1_900_000), Upload(item: item("IMG_0413.HEIC", 1_900_000, 1), sent: 400_000), Upload(item: item("IMG_0414.MOV", 184_000_000, 2), sent: 96_000_000)]
     }
 }
 #endif

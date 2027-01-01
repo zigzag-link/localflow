@@ -62,7 +62,11 @@ struct PhotoLibrary: ItemSource {
                         let id = asset.localIdentifier
                         guard !isAlbums || seen.insert(id).inserted else { continue }
                         let files = kept.files(of: id, changed: asset.modificationDate) { items(of: asset, batch: batch) }
-                        scan.add(files.map { SendItem(batch: batch, assetID: id, part: $0.part, key: $0.key, name: $0.name, size: $0.size) }, of: id, record: record)
+                        scan.add(files.map {
+                            var item = SendItem(batch: batch, assetID: id, part: $0.part, key: $0.key, name: $0.name, size: $0.size)
+                            item.folder = month(of: asset)
+                            return item
+                        }, of: id, record: record)
                     }
                 }
                 if scan.photos % 200 == 0 { progress(scan.photos) }
@@ -128,9 +132,22 @@ struct PhotoLibrary: ItemSource {
                 let ext = (name as NSString).pathExtension
                 name = (original as NSString).deletingPathExtension + "-edited" + (ext.isEmpty ? "" : ".\(ext)")
             }
-            return SendItem(batch: batch, assetID: asset.localIdentifier, part: part,
-                            key: "\(asset.localIdentifier)#\(part)" + (isEdit ? "#\(changed)" : ""), name: name, size: size(of: resource))
+            var item = SendItem(batch: batch, assetID: asset.localIdentifier, part: part,
+                                key: "\(asset.localIdentifier)#\(part)" + (isEdit ? "#\(changed)" : ""), name: name, size: size(of: resource))
+            item.folder = month(of: asset)
+            return item
         }
+    }
+
+    /// The same for every file of a photo.
+    private static func month(of asset: PHAsset) -> String? { asset.creationDate.map { Names.month(of: $0) } }
+
+    /// For photos the picker hands over itself.
+    @concurrent static func months(ofPhotos ids: [String]) async -> [String: String] {
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options(named: true))
+        var months: [String: String] = [:]
+        assets.enumerateObjects { asset, _, _ in months[asset.localIdentifier] = month(of: asset) }
+        return months
     }
 
     /// The wanted files, each with a number that finds it again: its type, and which one of that type.

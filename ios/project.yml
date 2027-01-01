@@ -31,6 +31,25 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
       - package: LocalFlowCore
+      - target: LocalFlowShare
+  LocalFlowShare: # LocalFlow in the share sheet of other apps
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+        excludes: [Info.plist, LocalFlowShare.entitlements]
+      - path: App/Platform/SharedPaths.swift
+      - path: App/Resources/Localizable.xcstrings
+      - path: App/Resources/PrivacyInfo.xcprivacy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zigzag.localflow.share
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_FILE: Share/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Share/LocalFlowShare.entitlements
+    dependencies:
+      - package: LocalFlowCore
   LocalFlowTests:
     type: bundle.unit-test
     platform: iOS

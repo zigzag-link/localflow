@@ -25,7 +25,7 @@ struct Paywall: View {
     @Environment(\.purchase) private var purchase
 
     var body: some View {
-        PaywallContent(offers: shop.offers, freeLeft: freeLeft, limit: shop.free.limit, chosen: waiting?.photos, isPaid: shop.isPaid, plans: shop.plans, renews: shop.renews, isBusy: isBusy, problem: problem,
+        PaywallContent(offers: shop.offers, freeLeft: freeLeft, limit: shop.free.limit, chosen: waiting?.photos, others: waiting?.others ?? 0, isPaid: shop.isPaid, plans: shop.plans, renews: shop.renews, isBusy: isBusy, problem: problem,
                        buy: buy, sendFree: { waiting?.sendFree(); close?() }, restore: restore, refresh: { Task { await shop.refresh() } }, load: { Task { await shop.loadOffers() } }, close: close)
             .task { if shop.offers?.isEmpty != false { await shop.loadOffers() } } // the page is opened again and again
             .interactiveDismissDisabled(isBusy)
@@ -78,6 +78,8 @@ struct Paywall: View {
 struct WaitingSend: Identifiable {
     let id = UUID()
     let photos: Int
+    /// Files among them that are free whatever is left.
+    var others = 0
     let sendAll: () -> Void
     let sendFree: () -> Void
 }
@@ -87,6 +89,7 @@ struct PaywallContent: View {
     let freeLeft: Int
     let limit: Int
     var chosen: Int?
+    var others = 0
     var isPaid = false
     /// What was bought. Empty for a moment after the start, until the App Store answered.
     var plans: Set<Plan> = []
@@ -111,7 +114,10 @@ struct PaywallContent: View {
                     if isPaid { Text("Send as many photos and videos as you like.") } else if let chosen { Text("Free photos needed: \(chosen). Left: \(freeLeft).") } else { Text("\(freeLeft) of \(limit) free photos left") }
                 }
                 .foregroundStyle(.white.opacity(0.85))
-                if !isPaid, chosen != nil, freeLeft > 0 { HeroButton("Send the first \(freeLeft) free", systemImage: "paperplane", action: sendFree).padding(.top, 6) }
+                if !isPaid, chosen != nil {
+                    if others > 0 { HeroButton("Send only what is free", systemImage: "paperplane", action: sendFree).padding(.top, 6) }
+                    else if freeLeft > 0 { HeroButton("Send the first \(freeLeft) free", systemImage: "paperplane", action: sendFree).padding(.top, 6) }
+                }
             }
             if let problem { Note(problem, .warning) }
             if isPaid {

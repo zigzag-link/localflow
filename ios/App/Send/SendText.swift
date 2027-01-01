@@ -20,7 +20,7 @@ enum SendText {
         case .preparing, .sending:
             if p.isPhoneFull { "This iPhone is almost full. Free some space to go on." }
             else if p.late > 0, p.prepared + p.failed + p.late >= p.total { "Some files are taking longer. They may be downloading from iCloud." }
-            else if p.phase == .preparing { "Getting photos ready" }
+            else if p.phase == .preparing { "Getting the files ready" }
             else { nil }
         case .stopped(.declined): "The computer declined the files."
         case .stopped(.noAnswer): "No answer from the computer. To be asked less: on the computer, open Settings and turn on “Accept files automatically from trusted devices”."

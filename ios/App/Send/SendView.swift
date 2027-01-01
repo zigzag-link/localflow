@@ -9,30 +9,41 @@ struct SendScreen: View {
     let showPlans: () -> Void
     @State private var sheet: Sheet?
     @AppStorage(SendModel.mostCompatibleKey) private var isMostCompatible = false
+    /// Chosen in the Files app, and sent once its sheet is gone: the plans may come after it.
+    @State private var files: [URL] = []
     /// Why the scanned address was not taken.
     @State private var scanProblem: LocalizedStringResource?
     @Environment(\.openURL) private var openURL
     @Environment(AppModel.self) private var app
 
     private enum Sheet: Identifiable {
-        case picker([String]), albums, number, scan, pay(WaitingSend)
-        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2; case .pay: 3; case .scan: 4 } }
+        case picker([String]), albums, number, files, scan, pay(WaitingSend)
+        var id: Int { switch self { case .picker: 0; case .albums: 1; case .number: 2; case .pay: 3; case .scan: 4; case .files: 5 } }
     }
 
     var body: some View {
         HomeContent(progress: model.progress, photos: model.photos, isOnline: model.isOnline, failed: model.failed, current: model.current, history: model.history.sends, pcName: pcName,
                     speed: model.speed, secondsLeft: model.secondsLeft, isMostCompatible: isMostCompatible, leftOut: model.leftOut, freeLeft: shop.isPaid ? nil : shop.free.left, scanProblem: scanProblem, goesOnByItself: model.goesOnByItself,
+                    isListing: model.isListing, foundNothing: model.foundNothing, shared: model.shared, newer: app.updates.newer,
                     actions: .init(send: model.send, choose: choose, chooseOther: { model.choose(nil) }, chooseAgain: { sheet = .picker(model.toReselect) }, showPlans: showPlans,
                                    openSettings: { openURL(URL(string: UIApplication.openSettingsURLString)!) },
                                    stop: model.stop, resume: model.resume, retry: model.retry, close: model.close, cancel: model.cancelSend, showTransfers: showTransfers,
-                                   scanAgain: { scanProblem = nil; sheet = .scan }))
+                                   scanAgain: { scanProblem = nil; sheet = .scan }, sendShared: model.sendShared, deleteShared: model.deleteShared))
             .onChange(of: model.isOnline) { if model.isOnline == true { scanProblem = nil } }
-            .sheet(item: shown) { which in
+            .sheet(item: shown, onDismiss: sendFiles) { which in
                 switch which {
                 case .picker(let ticked):
                     PhotoPicker(preselected: ticked, isMostCompatible: isMostCompatible) { results in
                         sheet = nil
                         model.pickedPhotos(results)
+                    }
+                    .ignoresSafeArea()
+                case .files:
+                    FilePicker { chosen in
+                        let isGone = sheet == nil // it may close by itself first
+                        files = chosen
+                        sheet = nil
+                        if isGone { sendFiles() }
                     }
                     .ignoresSafeArea()
                 case .albums: AlbumsSheet { model.choose(.albums($0)) }
@@ -47,6 +58,12 @@ struct SendScreen: View {
             }
     }
 
+    private func sendFiles() {
+        let chosen = files
+        files = []
+        model.pickedFiles(chosen)
+    }
+
     /// One sheet for everything: the plans can follow the picker right away, and two sheets would get in each other's way.
     private var shown: Binding<Sheet?> {
         Binding { model.waiting.map(Sheet.pay) ?? sheet } set: { new in
@@ -56,20 +73,21 @@ struct SendScreen: View {
     }
 
     private func choose(_ way: WayToChoose) {
-        guard way != .byHand else { sheet = .picker([]); return }
+        if way == .byHand { sheet = .picker([]); return }
+        if way == .files { sheet = .files; return }
         Task {
             guard await model.mayReadPhotos() else { return }
             switch way {
             case .all: model.choose(.all)
             case .albums: sheet = .albums
             case .number: sheet = .number
-            case .byHand: break
+            case .byHand, .files: break
             }
         }
     }
 }
 
-enum WayToChoose { case all, albums, number, byHand }
+enum WayToChoose { case all, albums, number, byHand, files }
 
 /// What the app knows of the photos on this phone.
 enum PhotoCounts {
@@ -94,6 +112,8 @@ struct HomeContent: View {
         var cancel: () -> Void = {}
         var showTransfers: () -> Void = {}
         var scanAgain: () -> Void = {}
+        var sendShared: () -> Void = {}
+        var deleteShared: () -> Void = {}
     }
 
     let progress: SendProgress
@@ -113,6 +133,11 @@ struct HomeContent: View {
     var scanProblem: LocalizedStringResource?
     /// The computer is away, and the send waits for it.
     var goesOnByItself = false
+    var isListing = false
+    var foundNothing = false
+    /// Came through the share sheet, and waits for the person.
+    var shared: [SendItem] = []
+    var newer: StoreVersion?
     var actions = Actions()
     @State var asksToSendAll = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -121,11 +146,16 @@ struct HomeContent: View {
         BridgePage { sky } content: {
             mainButton
             if progress.phase == .idle {
+                if let newer { Card { UpdateRow(version: newer) } }
                 if isOnline == false {
                     Note("Cannot reach the computer. Open LocalFlow on it, wake it if it is asleep, and check that both are on the same Wi-Fi.", .warning)
                     scanAgain
                 }
-                choices
+                if !shared.isEmpty { fromOtherApps }
+                if isListing { listing } else {
+                    if foundNothing { Note("There are no files in the folder you chose.", .warning) }
+                    choices
+                }
                 if let freeLeft { FreeCard(left: freeLeft, showPlans: actions.showPlans) }
             } else { sending }
             Card("Recent transfers", action: history.isEmpty ? nil : CardAction("View all", run: actions.showTransfers)) {
@@ -197,6 +227,23 @@ struct HomeContent: View {
 
     // MARK: - nothing is being sent
 
+    private var listing: some View {
+        Card("Files") {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Looking through the files…")
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var fromOtherApps: some View {
+        Card("Shared with LocalFlow", action: CardAction("Delete", run: actions.deleteShared)) {
+            Text(verbatim: PhotoText.amount(shared)).font(.subheadline).foregroundStyle(Color(.muted))
+            SecondaryButton("Send", systemImage: "paperplane", action: actions.sendShared)
+        }
+    }
+
     @ViewBuilder private var choices: some View {
         switch photos {
         case .notAsked: ways(note: true)
@@ -260,6 +307,7 @@ struct HomeContent: View {
         let albums = WayTile("Albums", "One or more", systemImage: "rectangle.stack") { actions.choose(.albums) }
         let number = WayTile("A number of photos", "The newest first", systemImage: "number") { actions.choose(.number) }
         let byHand = WayTile("By hand", "Tick the photos yourself", systemImage: "hand.tap") { actions.choose(.byHand) }
+        let files = WayTile("Files", "Any file, or a whole folder", systemImage: "folder") { actions.choose(.files) }
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(GridLayout(horizontalSpacing: 12, verticalSpacing: 12))
         layout {
             GridRow {
@@ -270,6 +318,7 @@ struct HomeContent: View {
                 number.disabled(isRefused).opacity(isRefused ? 0.45 : 1)
                 byHand
             }
+            GridRow { files.gridCellColumns(2) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }

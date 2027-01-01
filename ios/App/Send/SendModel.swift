@@ -30,16 +30,29 @@ import SwiftUI
     let record: SentRecord
     private var watching: Task<Void, Never>?
     private let signedOut: () -> Void
+    private let findComputer: () async -> Void
     private let shop: Shop
+    private let picked: PickedFiles
+    private let inbox = SharedInbox(folder: SharedPaths.inbox)
+    /// Files that were shared with LocalFlow, but are more than what is still free: the person decides.
+    private(set) var shared: [SendItem] = []
+    private var takesShared = false
+    /// The names and sizes of what was chosen are being read: a large folder takes a moment.
+    private(set) var isListing = false
+    /// There was no file in the chosen folders.
+    private(set) var foundNothing = false
     /// Larger than what is still free: the person decides.
     var waiting: WaitingSend?
     /// Ticked by hand, but more than the free ones: nothing else would tell that they are not on the computer.
     private(set) var leftOut = UserDefaults.standard.integer(forKey: "leftOut") { didSet { UserDefaults.standard.set(leftOut, forKey: "leftOut") } }
 
     static let mostCompatibleKey = "mostCompatible"
+    /// Photos go into a folder for each month.
+    static let byMonthKey = "byMonth"
 
-    init(pairing: Pairing, place: PCPlace, token: String, shop: Shop, signedOut: @escaping () -> Void) {
+    init(pairing: Pairing, place: PCPlace, token: String, shop: Shop, findComputer: @escaping () async -> Void, signedOut: @escaping () -> Void) {
         self.shop = shop
+        self.findComputer = findComputer
         self.signedOut = signedOut
         pcName = pairing.pcName
         let configuration = URLSessionConfiguration.ephemeral
@@ -50,7 +63,8 @@ import SwiftUI
         let folder = SharedPaths.container.appending(path: "send")
         let own = Self.folder(for: pairing.pcID, in: folder)
         record = SentRecord(file: folder.appending(path: "sent-\(pairing.pcID).txt"))
-        engine = try? SendEngine(link: client, folder: own, library: PhotoLibrary(), record: record, arrived: { [free = shop.free] in free.arrived($0) }, freeSpace: Self.freeSpace)
+        picked = PickedFiles(file: own.appending(path: "picked.json"))
+        engine = try? SendEngine(link: client, folder: own, library: PhoneFiles(picked: picked), record: record, arrived: { [free = shop.free, inbox] in free.arrived($0); inbox.remove($0) }, freeSpace: Self.freeSpace)
         history = SendHistory(file: folder.appending(path: "history.json"))
         guard let engine else { return }
         watching = Task { [weak self] in
@@ -83,13 +97,72 @@ import SwiftUI
     private func mayPay(for items: [SendItem], _ go: @escaping ([SendItem]) -> Void) {
         let photos = shop.free.count(items)
         guard !shop.isPaid, photos > shop.free.left else { return go(items) }
-        waiting = WaitingSend(photos: photos, sendAll: { go(items) }, sendFree: { [free = shop.free] in go(free.part(of: items)) })
+        waiting = WaitingSend(photos: photos, others: shop.free.others(items), sendAll: { go(items) }, sendFree: { [free = shop.free] in go(free.part(of: items)) })
     }
 
     private func start(_ items: [SendItem]) {
         guard !items.isEmpty, let engine else { return }
         begin()
-        Task { await engine.start(items, source: nil) }
+        Task { await engine.start(Self.inFolders(items), source: nil) }
+    }
+
+    /// The photos come with the folder of their month, whether it is wanted or not. A file keeps its own folder.
+    private static func inFolders(_ items: [SendItem]) -> [SendItem] {
+        if UserDefaults.standard.bool(forKey: byMonthKey) { return items }
+        return items.map { var item = $0; if item.pick == nil { item.folder = nil }; return item }
+    }
+
+    /// Files and folders of the Files app.
+    func pickedFiles(_ places: [URL]) {
+        guard !places.isEmpty, !isListing else { return }
+        isListing = true
+        foundNothing = false
+        Task {
+            let items = await Self.list(places, in: picked)
+            isListing = false
+            foundNothing = items.isEmpty
+            sendFiles(items)
+        }
+    }
+
+    private func sendFiles(_ items: [SendItem]) {
+        mayPay(for: items) { [weak self] part in
+            guard let self else { return }
+            shared = []
+            start(part)
+            leftOut = items.count - part.count
+        }
+    }
+
+    @concurrent nonisolated private static func list(_ places: [URL], in picked: PickedFiles) async -> [SendItem] { picked.add(places) }
+
+    @concurrent nonisolated private static func list(_ inbox: SharedInbox, in picked: PickedFiles) async -> [SendItem] {
+        inbox.entries().flatMap { entry in
+            let items = picked.add([entry.file])
+            if items.isEmpty { inbox.discard(entry.id) } // an empty folder
+            return items.map { var item = $0; item.shared = entry.id; return item }
+        }
+    }
+
+    /// Sends what other apps shared with LocalFlow, once nothing else is being sent. To share it was to ask for it, so
+    /// it is only asked again when it is more than what is free.
+    func takeShared() async {
+        guard let engine, !takesShared, waiting == nil, !isListing, await engine.snapshot().phase == .idle else { return }
+        takesShared = true
+        defer { takesShared = false }
+        shared = await Self.list(inbox, in: picked)
+        guard !shared.isEmpty, shop.isPaid || shop.free.count(shared) <= shop.free.left, await engine.snapshot().phase == .idle else { return }
+        let items = shared
+        shared = []
+        begin()
+        await engine.start(items, source: nil)
+    }
+
+    func sendShared() { sendFiles(shared) }
+
+    func deleteShared() {
+        for id in Set(shared.compactMap(\.shared)) { inbox.discard(id) }
+        shared = []
     }
 
     /// Names the send that starts now. The name outlives the app, so that a send tried again after a relaunch
@@ -129,7 +202,7 @@ import SwiftUI
         if PhotoLibrary.hasAccess(), !UserDefaults.standard.bool(forKey: Self.mostCompatibleKey), names.count == results.count {
             Task {
                 let files = await PhotoLibrary.files(ofPhotos: names)
-                if !files.isEmpty { await engine.start(files, source: nil) }
+                if !files.isEmpty { await engine.start(Self.inFolders(files), source: nil) }
                 let seen = Set(files.compactMap(\.assetID))
                 let rest = results.filter { $0.assetIdentifier.map(seen.contains) != true } // not open to us, or without a file we know
                 if !rest.isEmpty { await sendFromPicker(rest, to: engine) }
@@ -140,7 +213,13 @@ import SwiftUI
     private func sendFromPicker(_ results: [PHPickerResult], to engine: SendEngine) async {
         let ids = results.map { _ in UUID() }
         let source = PhotoPickerLoader(Dictionary(uniqueKeysWithValues: zip(ids, results.map(\.itemProvider))))
-        await engine.start(zip(ids, results).map { SendItem(id: $0, batch: UUID(), assetID: $1.assetIdentifier) }, source: source)
+        let months = PhotoLibrary.hasAccess() ? await PhotoLibrary.months(ofPhotos: results.compactMap(\.assetIdentifier)) : [:]
+        let items = zip(ids, results).map { id, result in
+            var item = SendItem(id: id, batch: UUID(), assetID: result.assetIdentifier)
+            item.folder = result.assetIdentifier.flatMap { months[$0] }
+            return item
+        }
+        await engine.start(Self.inFolders(items), source: source)
     }
 
     func stop() { Task { await engine?.stop() } }
@@ -153,6 +232,7 @@ import SwiftUI
         Task {
             await engine?.stop()
             if let end = await engine?.snapshot(), end.hasRest { remember(end, .canceled) }
+            await forget(engine?.items() ?? []) // not for the next computer
             Awake.keep(false, for: "send")
         }
     }
@@ -195,6 +275,7 @@ import SwiftUI
 
     /// Runs while the app is in front. It also makes this phone show as connected on the computer.
     func watchTheComputer() async {
+        var missed = 0, pause: TimeInterval = 30, searchAt = Date.now
         while !Task.isCancelled {
             let asked = place.address
             var isThere = true, isKnown = true
@@ -205,6 +286,12 @@ import SwiftUI
             isOnline = isThere
             if back.goesOn(isOnline: isThere, progress) { Task { await engine?.comeBack() } }
             keepAwake()
+            if isThere { missed = 0; pause = 30 } else { missed += 1 }
+            if missed > 1, Date.now >= searchAt { // less and less often: the computer may just be off
+                searchAt = .now + pause
+                pause = min(pause * 2, 300)
+                Task { await findComputer() }
+            }
             try? await Task.sleep(for: .seconds(4))
         }
     }
@@ -227,16 +314,31 @@ import SwiftUI
     func close() {
         if progress.phase != .finished, progress.total > 0 { remember(progress, .done) } // stopped, with nothing left to send
         photos = .looking(0) // the last look was before this send
-        Task { await engine?.clear(); lookAgain() }
+        Task {
+            let items = await engine?.items() ?? []
+            await engine?.clear()
+            forget(items)
+            lookAgain()
+            await takeShared() // more may have come in the meantime
+        }
+    }
+
+    /// Nothing goes on with these any more.
+    private func forget(_ items: [SendItem]) {
+        for item in items { inbox.remove(item) }
+        picked.clear()
     }
 
     /// Gives up the rest of a stopped send. What did not arrive counts as not sent, and can be sent another time.
     func cancelSend() {
         photos = .looking(0)
         Task {
+            let items = await engine?.items() ?? []
             guard let end = await engine?.cancelRest() else { return }
             if end.total > 0 { remember(end, .canceled) }
+            forget(items)
             lookAgain()
+            await takeShared()
         }
     }
 

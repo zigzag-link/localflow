@@ -33,8 +33,8 @@ public struct SendItem: Codable, Identifiable, Sendable, Equatable {
     public var part: Int?
     /// A file that was not chosen in the photo library. It can be prepared again as well.
     public var pick: Pick?
-    /// The copy another app shared, to be deleted once it has arrived.
-    public var shared: UUID?
+    /// Where `SharedInbox` has the copy, when another app shared it.
+    public var shared: String?
     /// The folder it goes to on the PC.
     public var folder: String?
     /// What "already sent" is remembered by.

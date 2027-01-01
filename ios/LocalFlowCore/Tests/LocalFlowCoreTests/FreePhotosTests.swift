@@ -54,7 +54,7 @@ import Testing
         free.arrived(file("IMG_1.HEIC")); free.arrived(file("IMG_1.HEIC")) // chosen twice
         #expect(free.left == 1)
         let chosen = [file("a.pdf"), file("b.jpg"), file("c.MOV"), file("IMG_1.HEIC"), file("d.txt")]
-        #expect(free.count(chosen) == 2)
+        #expect(free.count(chosen) == 2 && free.others(chosen) == 2)
         #expect(free.part(of: chosen).map(\.name) == ["a.pdf", "b.jpg", "IMG_1.HEIC", "d.txt"])
         #expect(free.count([file("a.pdf")]) == 0)
     }
