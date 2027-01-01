@@ -96,6 +96,21 @@ const test = async (name, fn) => {
     A.attempts.clear();
   });
 
+  await test('a code works once and for a short time, and the key of a removed device no longer does', async () => {
+    const ask = async (code) => (await req(A.port, 'POST', '/api/pair/request', { json: { code, name: 'late' } })).status;
+    const used = A.code, dev = await pair(A, 'first');
+    assert.strictEqual(await ask(used), A.code === used ? 200 : 403, 'used');
+    const until = A.codeExpires;
+    A.codeExpires = Date.now() - 1;
+    assert.strictEqual(await ask(A.code), 403, 'expired');
+    A.codeExpires = until;
+    assert.strictEqual(await ask(A.code), 200, 'the same code in time');
+    assert.strictEqual((await req(A.port, 'GET', '/api/me', { token: dev.token })).status, 200);
+    A.removeDevice(dev.deviceId);
+    assert.strictEqual((await req(A.port, 'GET', '/api/me', { token: dev.token })).status, 401);
+    A.attempts.clear();
+  });
+
   await test('approving one device turns away the others that came with the same code', async () => {
     const ask = async (name) => (await req(A.port, 'POST', '/api/pair/request', { json: { code: A.code, name } })).body.requestId;
     const mine = await ask('iPhone'), other = await ask('iPhone');
