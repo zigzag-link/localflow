@@ -3,6 +3,7 @@ name: iOS demo video
 # Records the iPhone app in the simulator, sending to the real computer app, for App Review: [demo] in the commit message.
 # [plans] takes the picture of the plans that App Review wants with each of them. The prices are not public before the launch:
 # they come from a secret, and the picture leaves here encrypted.
+# [receive] sends files from the real computer app to the iPhone app and looks at where they end up.
 on:
   push:
     branches: ['ios/dev']
@@ -48,7 +49,7 @@ jobs:
           while xcrun simctl io "$udid" screenshot --type=jpeg "/tmp/lf-demo/phone/$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000').jpg" 2>/dev/null; do :; done & video=$!
           set +e
           xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme Demo -destination "id=$udid" \
-            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO | tee /tmp/lf-demo/test.log | xcbeautify
+            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO -only-testing:DemoTests/DemoTests/testPairAndSend | tee /tmp/lf-demo/test.log | xcbeautify
           result=${PIPESTATUS[0]}
           kill $video
           pkill -f ios/demo/pc.js
@@ -60,6 +61,61 @@ jobs:
         if: always()
         with:
           name: demo
+          path: /tmp/lf-demo
+
+  receive:
+    if: contains(github.event.head_commit.message, '[receive]')
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen ffmpeg
+      - run: npm ci
+      - name: Start the computer app with files for the phone
+        run: |
+          q=/tmp/lf-demo/queue; mkdir -p $q/Trip
+          ffmpeg -loglevel error -f lavfi -i "testsrc2=s=4032x3024" -frames:v 1 $q/photo.jpg
+          ffmpeg -loglevel error -f lavfi -i "testsrc2=s=1280x720:r=30" -t 5 -c:v libx264 -pix_fmt yuv420p $q/film.mp4
+          ffmpeg -loglevel error -f lavfi -i "sine=f=440" -t 60 $q/lecture.mp3
+          sips -s format pdf $q/photo.jpg --out $q/letter.pdf
+          echo "not a photo" > $q/broken.jpg
+          : > $q/empty.txt
+          echo plan > $q/Trip/plan.txt
+          LF_QUEUE=$q LF_IP=$(ipconfig getifaddr en0) nohup npx electron ios/demo/pc.js /tmp/lf-demo > /tmp/lf-demo/pc.log 2>&1 &
+          for i in $(seq 60); do [ -f /tmp/lf-demo/pc.json ] && exit 0; sleep 1; done
+          tail -20 /tmp/lf-demo/pc.log
+          exit 1
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/LocalFlow.xcodeproj -scheme Demo \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
+      - name: Receive
+        run: |
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid')
+          xcrun simctl bootstatus "$udid" -b
+          set +e
+          xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme Demo -destination "id=$udid" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO -only-testing:DemoTests/DemoTests/testReceive | tee /tmp/lf-demo/test.log | xcbeautify
+          result=${PIPESTATUS[0]}
+          cat /tmp/lf-demo/pc.log
+          cd "$(xcrun simctl get_app_container "$udid" com.zigzag.localflow data)/Documents" && find . -type f | sort
+          ok=0
+          for f in lecture.mp3 letter.pdf broken.jpg empty.txt Trip/plan.txt; do cmp "$f" "/tmp/lf-demo/queue/$f" || ok=1; done
+          [ "$(find . -type f | wc -l)" -eq 5 ] || ok=1
+          for f in photo.jpg film.mp4; do # the same bytes, in Photos
+            want=$(shasum < /tmp/lf-demo/queue/$f)
+            find ~/Library/Developer/CoreSimulator/Devices/"$udid"/data/Media/DCIM -type f -exec sh -c 'shasum < "$1"' _ {} \; | grep -qF "$want" && echo "$f is in Photos" || { echo "$f is not in Photos"; ok=1; }
+          done
+          [ "$(cat /tmp/lf-demo/left.json)" = "[]" ] || { cat /tmp/lf-demo/left.json; ok=1; }
+          rm -rf /tmp/lf-demo/frames /tmp/lf-demo/data /tmp/lf-demo/queue
+          [ $result -eq 0 ] && [ $ok -eq 0 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: receive
           path: /tmp/lf-demo
 
   plans:

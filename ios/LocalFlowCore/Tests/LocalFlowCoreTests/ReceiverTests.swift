@@ -3,7 +3,7 @@ import Testing
 @testable import LocalFlowCore
 
 /// A computer with files for this phone.
-private final class FakePC: PCLink, @unchecked Sendable { // everything goes through `lock`
+private final class QueuePC: PCLink, @unchecked Sendable { // everything goes through `lock`
     enum Trouble { case lost(after: Int), notFound, full }
     private let lock = NSLock()
     private var files: [OutboxFile] = []
@@ -63,7 +63,7 @@ private struct FolderSaver: FileSaver {
 
 @Suite struct ReceiverTests {
     private let test = TestFiles()
-    private let pc = FakePC()
+    private let pc = QueuePC()
     private var documents: URL { test.folder.appending(path: "Documents") }
 
     private func receiver(saveFails: Bool = false, freeSpace: @escaping @Sendable () -> Int64 = { .max }) -> Receiver {

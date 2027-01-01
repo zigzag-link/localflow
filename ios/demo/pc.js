@@ -42,6 +42,11 @@ const press = async (act) => {
     }
   })();
   while (!await press('pair-yes')) await sleep(200);
+  if (process.env.LF_QUEUE) { // the other way round: everything in this folder goes to the phone
+    while (!fs.existsSync(path.join(out, 'go'))) await sleep(200); // the test is on the page
+    await engine.queueFiles(engine.devices[0].id, fs.readdirSync(process.env.LF_QUEUE).map((f) => path.join(process.env.LF_QUEUE, f)));
+    for (;;) { fs.writeFileSync(path.join(out, 'left.json'), JSON.stringify(engine.outbox)); await sleep(500); }
+  }
   while (!await press('offer-yes')) await sleep(200);
   await sleep(1000);
   await page(`document.querySelector('[data-act="nav"][data-view="transfers"]').click()`);

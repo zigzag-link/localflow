@@ -6,7 +6,7 @@ import XCTest
 final class DemoTests: XCTestCase {
     private struct Computer: Decodable { let address, code: String }
 
-    func testPairAndSend() throws {
+    private func pair() throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -24,12 +24,42 @@ final class DemoTests: XCTestCase {
         press(app.buttons["Connect"].firstMatch)
 
         press(app.buttons["Continue"], after: 3) // the computer approved
+        return app
+    }
+
+    func testPairAndSend() throws {
+        let app = try pair()
         press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All photos and videos'")).firstMatch, after: 3)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
         if allow.waitForExistence(timeout: 10) { press(allow, after: 2) }
         press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send ' AND label ENDSWITH 'photos and videos'")).firstMatch, after: 3)
         XCTAssert(app.buttons["Done"].waitForExistence(timeout: 240))
         Thread.sleep(forTimeInterval: 10)
+    }
+
+    /// Not for the recording: files from the real computer app, through the real Photos. The workflow looks at where they are.
+    func testReceive() throws {
+        let app = try pair()
+        press(app.tabBars.buttons["Receive"])
+        try Data().write(to: URL(filePath: "/tmp/lf-demo/go"))
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch
+        press(allow)
+        let words = { (text: String) in app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)) }
+        XCTAssert(words("because Photos could not take it").firstMatch.waitForExistence(timeout: 60))
+        press(app.buttons["Play"].firstMatch)
+        XCTAssert(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssert(app.sliders.firstMatch.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 3)
+        keep(app, "received")
+        press(app.buttons["Close"].firstMatch)
+        press(words("letter.pdf").firstMatch)
+        Thread.sleep(forTimeInterval: 4)
+        keep(app, "opened")
+    }
+
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        try? app.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/lf-demo/\(name).png"))
     }
 
     private func press(_ element: XCUIElement, after seconds: TimeInterval = 1) {
