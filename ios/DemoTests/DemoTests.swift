@@ -84,10 +84,11 @@ final class DemoTests: XCTestCase {
             if !file.waitForExistence(timeout: 5) { openOwnFolder(files) }
             XCTAssert(file.waitForExistence(timeout: 20), files.debugDescription)
             file.press(forDuration: 1.5)
-            press(files.buttons["Share"].firstMatch, after: 2)
+            let menu = files.buttons["Share"].firstMatch, own = files.cells["LocalFlow"].firstMatch
+            press(menu, after: 2)
+            if !own.waitForExistence(timeout: 15), menu.isHittable { menu.tap() } // the menu was still opening, and did not take the tap
             Thread.sleep(forTimeInterval: 5)
             keep(files, "share-sheet-\(name)")
-            let own = files.cells["LocalFlow"].firstMatch
             XCTAssert(own.waitForExistence(timeout: 20), files.debugDescription)
             own.tap()
             let isReady = words(files, ready).waitForExistence(timeout: 30)
