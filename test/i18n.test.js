@@ -48,6 +48,12 @@ const opened = (code, language) => JSON.parse(JSON.stringify(vm.runInNewContext(
 
 // the window, the tray menu and the notifications
 complete('renderer/i18n.js', require('../renderer/i18n'));
+// a key written twice: the second text would silently take the place of the first
+for (const block of fs.readFileSync(path.join(root, 'renderer', 'i18n.js'), 'utf8').split(/^  (?=\w\w: \{$)/m).slice(1)) {
+  const keys = [...block.matchAll(/(?:^ +|, )'([\w.]+)': ?['"`]/gm)].map((m) => m[1]);
+  assert.ok(keys.length > 200, `${keys.length} keys found`);
+  assert.deepStrictEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], `written twice in ${block.slice(0, 2)}`);
+}
 
 // the page on the phone
 const phone = fs.readFileSync(path.join(root, 'phone', 'phone.html'), 'utf8');
