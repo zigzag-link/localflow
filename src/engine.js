@@ -71,7 +71,9 @@ function safeRel(name) {
 }
 
 function uniquePath(dir, parts) {
-  const folder = path.join(dir, ...parts.slice(0, -1));
+  // A link to a folder somewhere else is not followed: what another device sends stays in the receive folder.
+  const leaves = parts.slice(0, -1).some((_, i) => fs.lstatSync(path.join(dir, ...parts.slice(0, i + 1)), { throwIfNoEntry: false })?.isSymbolicLink());
+  const folder = leaves ? dir : path.join(dir, ...parts.slice(0, -1));
   fs.mkdirSync(folder, { recursive: true });
   const last = parts[parts.length - 1];
   const ext = path.extname(last);

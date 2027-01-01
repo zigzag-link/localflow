@@ -174,6 +174,21 @@ const test = async (name, fn) => {
     });
   }
 
+  await test('a folder link inside the receive folder does not lead files out of it', async () => {
+    const dev = await pair(A, 'linked'), dl = A.settings.downloadDir, out = path.join(tmp, 'outside');
+    fs.mkdirSync(out); fs.mkdirSync(dl, { recursive: true });
+    fs.symlinkSync(out, path.join(dl, 'Trip'), 'junction');
+    A.settings.autoAcceptTrusted = true;
+    for (const name of ['Trip/a.txt', 'Trip/new/b.txt', 'Other/c.txt']) {
+      const { offerId } = (await req(A.port, 'POST', '/api/offer', { token: dev.token, json: { files: [{ name, size: 3 }] } })).body;
+      assert.strictEqual((await req(A.port, 'POST', `/api/upload?offer=${offerId}&name=${encodeURIComponent(name)}`, { token: dev.token, body: Buffer.from('abc') })).status, 200, name);
+    }
+    A.settings.autoAcceptTrusted = false;
+    assert.deepStrictEqual(fs.readdirSync(out), []);
+    for (const f of ['a.txt', 'b.txt', 'Other/c.txt']) assert.strictEqual(fs.readFileSync(path.join(dl, f), 'utf8'), 'abc', f);
+    fs.unlinkSync(path.join(dl, 'Trip'));
+  });
+
   await test('a nearby computer with an id that is not one is not listed', async () => {
     const svc = (id) => ({ txt: { id, name: 'x' }, addresses: ['192.0.2.7'], port: 53318 });
     for (const id of ['"><img src=file://192.0.2.7/a/b.png>', '0123456789AB', '0123456789abc', '', undefined, { a: 1 }]) A.foundNearby(svc(id));
