@@ -252,8 +252,8 @@ public actor SendEngine {
             settleMore()
             if isUnanswered, !acceptedFilesGoOn { halt = .stopped(.noAnswer) }
         }
+        if hasWork { saveSoon() } else { try? ledger.save() } // the end is on disk before anybody sees it: the app may be closed at once
         publish()
-        saveSoon()
         if halt == nil, hasWork, heartbeat == nil {
             heartbeat = Task {
                 while halt == nil, hasWork {
