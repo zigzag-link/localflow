@@ -285,7 +285,7 @@ app.whenReady().then(async () => {
   engine.on('change', push);
   engine.confirmMove = async (dev, address) => {
     if (!win) createWindow();
-    const r = await dialog.showMessageBox(win, { type: 'question', title: 'LocalFlow', message: t('main.moved', { name: dev.name, address }), buttons: [t('modal.deny'), t('modal.approve')], defaultId: 0, cancelId: 0, noLink: true });
+    const r = await dialog.showMessageBox(win, { type: 'question', title: 'LocalFlow', message: t('main.newAddress', { name: dev.name, address }), buttons: [t('modal.deny'), t('modal.approve')], defaultId: 0, cancelId: 0, noLink: true });
     return r.response === 1;
   };
   if (!STORE) {
