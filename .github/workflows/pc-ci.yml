@@ -1,0 +1,27 @@
+name: PC CI
+
+on:
+  push:
+    paths: [src/**, renderer/**, phone/**, test/**, package.json, package-lock.json, .github/workflows/pc-ci.yml]
+  pull_request:
+    paths: [src/**, renderer/**, phone/**, test/**, package.json, package-lock.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      # known holes in what is shipped to people; the build tools are not
+      - run: npm audit --omit=dev --audit-level=high

@@ -2,3 +2,11 @@ node_modules/
 dist/
 share/LocalFlow-*
 PLAN-*.md
+
+# keys, certificates and settings with secrets never belong here
+*.p8
+*.p12
+*.pem
+*.pfx
+*.mobileprovision
+.env*
