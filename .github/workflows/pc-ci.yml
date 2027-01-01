@@ -48,6 +48,18 @@ jobs:
           rm store/resources/elevate.exe store/resources/app-update.yml
           npx electron-builder --win appx --x64 --config.toolsets.winCodeSign=1.1.0 --prepackaged store --publish never
           cd dist && sha256sum *.exe *.msix latest.yml | tee SHA256.txt
+      # the packed app starts and answers, and what is inside both files
+      - shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version")
+          dist/win-unpacked/LocalFlow.exe &
+          for i in $(seq 1 30); do A=$(curl -s -m 2 http://127.0.0.1:53318/api/hello || true); [ -n "$A" ] && break; sleep 1; done
+          echo "$A"; [[ "$A" == *'"app":"localflow"'* ]]
+          sleep 5; tasklist //FI "IMAGENAME eq LocalFlow.exe" | grep LocalFlow
+          taskkill //F //IM LocalFlow.exe //T > /dev/null || true
+          (cd dist/win-unpacked && find . -type f -printf '%s %p\n' | sort -k2) > dist/files.txt
+          npx asar list dist/win-unpacked/resources/app.asar > dist/asar.txt
+          npx asar extract-file dist/win-unpacked/resources/app.asar package.json && grep "\"version\": \"$V\"" package.json
       - uses: actions/upload-artifact@v4
         with:
           name: LocalFlow
@@ -57,4 +69,6 @@ jobs:
             dist/*.msix
             dist/latest.yml
             dist/SHA256.txt
+            dist/files.txt
+            dist/asar.txt
           retention-days: 14

@@ -279,11 +279,11 @@ const test = async (name, fn) => {
   });
 
   // A computer that A is paired with: it answers hello after a while, and keeps what else it is asked.
-  async function paired(name, { id = crypto.randomBytes(6).toString('hex'), says = id, wait = 0 } = {}) {
+  async function paired(name, { id = crypto.randomBytes(6).toString('hex'), says = id, wait = 0, answer = null } = {}) {
     const asked = [];
     const server = http.createServer((q, r) => {
       q.resume();
-      if (q.headers['x-lf-token']) asked.push(q.url);
+      if (q.headers['x-lf-token']) { asked.push(q.url); if (answer?.(q, r)) return; }
       setTimeout(() => r.end(JSON.stringify({ app: 'localflow', id: says, name, offerId: 'o', status: 'denied' })), q.headers['x-lf-token'] ? 0 : wait);
     });
     const port = await listen(server);
@@ -338,6 +338,73 @@ const test = async (name, fn) => {
     A.retry(q.id);
     await until(() => { const o = Q.snapshot().offers; return o.length === 1 && o[0].id !== first; }, 'only the new question');
     await Q.stop();
+  });
+
+  await test('retry uses the key of the new pairing, and none for a removed computer', async () => {
+    const keys = [];
+    const P = await paired('P', { answer: (q) => { keys.push(q.headers['x-lf-token']); } });
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]);
+    const t = await ended([...A.transfers.values()].at(-1));
+    A.devices.splice(A.devices.indexOf(P.dev), 1, { ...P.dev, token: 'new key' });
+    A.retry(t.id);
+    await ended(t);
+    assert.deepStrictEqual(keys, ['key', 'new key']);
+    A.devices.splice(A.devices.findIndex((d) => d.id === P.dev.id), 1);
+    A.retry(t.id);
+    assert.strictEqual((await ended(t)).error, 'Device is not paired');
+    assert.strictEqual(keys.length, 2);
+    A.devices.push(P.dev); P.close();
+  });
+
+  await test('cancel and retry after a lost connection do not send the file twice', async () => {
+    let offers = 0;
+    const json = (r, o) => r.end(JSON.stringify(o));
+    const P = await paired('P', { answer: (q, r) => {
+      if (q.url === '/api/offer') json(r, { offerId: 'o' + ++offers, status: 'accepted' });
+      else if (q.url.startsWith('/api/upload?offer=o1')) q.socket.destroy();
+      else if (q.url.startsWith('/api/upload?offer=o2')) setTimeout(() => json(r, {}), 2500);
+      else json(r, { received: 0 });
+      return true;
+    } });
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]);
+    const t = [...A.transfers.values()].at(-1);
+    await until(() => P.asked.some((u) => u.startsWith('/api/upload?')), 'the upload');
+    await sleep(100);
+    A.cancel(t.id);
+    A.retry(t.id);
+    assert.strictEqual((await ended(t)).status, 'done');
+    assert.strictEqual(P.asked.filter((u) => u.startsWith('/api/upload?offer=o1')).length, 1);
+    P.close();
+  });
+
+  await test('one lost answer does not end the question, and a question nobody waits for is withdrawn', async () => {
+    let polls = 0;
+    const P = await paired('P', { answer: (q, r) => {
+      if (q.url.startsWith('/api/offer/status') && ++polls === 1) { q.socket.destroy(); return true; }
+      r.end(JSON.stringify({ offerId: 'o', status: q.url === '/api/offer' ? 'pending' : polls === 2 ? 'accepted' : undefined }));
+      return true;
+    } });
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]);
+    assert.strictEqual((await ended([...A.transfers.values()].at(-1))).status, 'done');
+    assert.ok(!P.asked.includes('/api/offer/cancel'));
+    await A.sendToPeer(P.dev.id, [src('p.bin', 'p')]); // from now on no answer that means anything
+    assert.strictEqual((await ended([...A.transfers.values()].at(-1))).error, 'No response from the other device');
+    await until(() => P.asked.includes('/api/offer/cancel'), 'the withdrawal');
+    P.close();
+  });
+
+  await test('a nearby computer that comes back on another port is known there', async () => {
+    const file = require.resolve('bonjour-service');
+    require(file);
+    const before = require.cache[file].exports, browser = new EventEmitter();
+    require.cache[file].exports = { Bonjour: class { publish() {} find() { return browser; } } };
+    const E = await computer('E');
+    try { E.startDiscovery(); } finally { require.cache[file].exports = before; }
+    const svc = (port) => ({ txt: { id: 'bbbbbbbbbbbb', name: 'B' }, addresses: ['127.0.0.1'], port });
+    browser.emit('up', svc(1111));
+    browser.emit('srv-update', svc(2222), svc(1111));
+    assert.strictEqual(E.peers.get('bbbbbbbbbbbb').port, 2222);
+    await E.stop();
   });
 
   await test('an update that is already here is not announced as a download', async () => {

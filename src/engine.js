@@ -972,6 +972,7 @@ class Engine extends EventEmitter {
       });
       this.browser = this.bonjour.find({ type: 'localflow' });
       this.browser.on('up', (svc) => this.foundNearby(svc));
+      this.browser.on('srv-update', (svc) => this.foundNearby(svc)); // back on another port without having said goodbye
       this.browser.on('down', (svc) => { if (svc.txt?.id && this.peers.get(svc.txt.id)?.source === 'mdns') { this.peers.delete(svc.txt.id); this.change(); } });
     } catch (e) {
       this.logError(`Discovery unavailable: ${e.message}`);
@@ -1051,7 +1052,11 @@ class Engine extends EventEmitter {
     const files = await expandPaths(paths);
     if (!files.length) throw new Error('No files to send');
     const items = files.map((file) => ({ file, t: this.newTransfer({ direction: 'out', name: file.name, size: file.size, peerName: dev.name, status: 'queued' }) }));
-    for (const it of items) it.t.retryFn = () => this.runBatch(dev, [it]);
+    const retry = (it) => {
+      const now = this.devices.find((d) => d.id === deviceId && d.role === 'peer'); // it may have been paired again, or removed
+      if (now) this.runBatch(now, [it]); else this.finish(it.t, 'error', 'Device is not paired');
+    };
+    for (const it of items) it.t.retryFn = () => retry(it);
     this.runBatch(dev, items);
     return items.length;
   }
@@ -1088,7 +1093,7 @@ class Engine extends EventEmitter {
     const live = () => items.filter((i) => i.run === run && (i.t.status === 'queued' || i.t.status === 'waiting'));
     const failAll = (msg) => live().forEach((i) => this.finish(i.t, 'error', msg));
     let addr, port;
-    let offerId = null;
+    let offerId = null, answered = false;
     try {
       live().forEach((i) => { i.t.status = 'waiting'; });
       this.change();
@@ -1103,20 +1108,25 @@ class Engine extends EventEmitter {
       offerId = o.body.offerId;
       let status = o.body.status;
       const deadline = Date.now() + PENDING_TTL_MS;
+      let lost = 0;
       while (status === 'pending' && Date.now() < deadline && live().length) {
         await new Promise((x) => setTimeout(x, 700));
-        status = (await this.peerRequest(addr, port, 'GET', `/api/offer/status?id=${offerId}`, null, dev.token)).body.status;
+        try {
+          status = (await this.peerRequest(addr, port, 'GET', `/api/offer/status?id=${offerId}`, null, dev.token)).body.status;
+          lost = 0;
+        } catch (e) { if (++lost === 5) throw e; } // the Wi-Fi may be back in a moment
       }
+      answered = status === 'accepted' || status === 'denied';
       if (status !== 'accepted') return failAll(status === 'denied' ? 'The other device declined the files' : 'No response from the other device');
       for (const it of items) {
         if (it.run !== run || it.t.status !== 'waiting') continue;
-        await this.uploadOne(addr, port, dev, offerId, it);
+        await this.uploadOne(addr, port, dev, offerId, it, run);
       }
     } catch (e) {
       failAll(e.code === 'ECONNREFUSED' || e.code === 'EHOSTUNREACH' || e.code === 'ETIMEDOUT' ? 'Cannot reach the other device' : e.message);
     } finally {
-      // Canceled here: the other computer stops asking, and drops the half that it has
-      if (offerId && items.some((i) => i.run !== run || i.t.status === 'canceled')) this.peerRequest(addr, port, 'POST', '/api/offer/cancel', { id: offerId }, dev.token).catch(() => {});
+      // Canceled or given up here: the other computer stops asking, and drops the half that it has
+      if (offerId && (!answered || items.some((i) => i.run !== run || i.t.status === 'canceled'))) this.peerRequest(addr, port, 'POST', '/api/offer/cancel', { id: offerId }, dev.token).catch(() => {});
     }
   }
 
@@ -1146,14 +1156,16 @@ class Engine extends EventEmitter {
   }
 
   // Sends one file; if the connection drops, asks the receiver how much it kept and continues from there.
-  async uploadOne(addr, port, dev, offerId, { file, t }) {
+  async uploadOne(addr, port, dev, offerId, it, run) {
+    const { file, t } = it;
+    const over = () => it.run !== run || t.status !== 'active'; // canceled, also when a retry is already sending it again
     t.status = 'active';
     t.startedAt = Date.now();
     let offset = 0;
     for (let attempt = 0; attempt < 6; attempt++) {
-      if (t.status !== 'active') return;
+      if (over()) return;
       const r = await this.sendChunk(addr, port, dev, offerId, file, t, offset);
-      if (t.status !== 'active') return;
+      if (over()) return;
       if (r.ok) return this.finish(t, 'done');
       if (r.fatal) return this.finish(t, 'error', r.error);
       if (r.status === 409) { offset = r.body.received || 0; continue; }
@@ -1161,11 +1173,12 @@ class Engine extends EventEmitter {
       await sleep(1500);
       try {
         const s = await this.peerRequest(addr, port, 'GET', `/api/upload/status?offer=${encodeURIComponent(offerId)}&name=${encodeURIComponent(file.name)}`, null, dev.token);
+        if (over()) return;
         if (s.body.canceled) return this.finish(t, 'error', 'Canceled on the other device');
         if (s.status === 200) offset = s.body.received || 0;
       } catch { /* receiver still unreachable: retry from the same offset */ }
     }
-    this.finish(t, 'error', 'Connection lost');
+    if (!over()) this.finish(t, 'error', 'Connection lost');
   }
 
   removePeerManual(id) { this.peers.delete(id); this.change(); }
