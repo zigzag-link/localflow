@@ -1,6 +1,6 @@
 # LocalFlow privacy policy
 
-Applies to LocalFlow for Windows, including the Microsoft Store version named LocalFlow Share, and to [LocalFlow for iPhone](#the-iphone-app). Last updated: 31 December 2026.
+Applies to LocalFlow for Windows, including the Microsoft Store version named LocalFlow Share, and to [LocalFlow for iPhone](#the-iphone-app). Last updated: 1 January 2027.
 
 [العربية ↓](#سياسة-الخصوصية)
 
@@ -30,17 +30,18 @@ The LocalFlow page in your phone's browser stores the key that lets it reconnect
 
 ## The iPhone app
 
-**LocalFlow for iPhone** (LocalFlow Share in the App Store) sends photos and videos to a computer you paired and, from version 1.1, receives the files you send from that computer. Files travel only between the two, over your own network. There is no developer server, no advertising and no analytics.
+**LocalFlow for iPhone** (LocalFlow Share in the App Store) sends photos, videos and, from version 1.1, other files to a computer you paired. From version 1.1 it also receives the files you send from that computer. Files travel only between the two, over your own network. There is no developer server, no advertising and no analytics.
 
 - **Photos:** the app reads the photos and videos you choose, or your library if you allow it, to count and send them. It never changes or deletes them. If a photo is only in iCloud, iOS downloads it from Apple first. Photos and videos you send from the computer are added to your library if you allow it; iCloud Photos, if you use it, then treats them like any other photo.
+- **Files and folders you choose:** the app reads only those, to send them, and never changes or deletes them. What you share with LocalFlow from another app is copied, and the copy is deleted once it is on the computer or you cancel the send.
 - **Other files you receive:** they are saved in the folder LocalFlow in the Files app, as are photos you do not allow in your library. A computer that the iPhone trusts can read this folder over a cable, and it is part of the iPhone's backups.
 - **Camera:** only to scan the QR code on your computer. No picture is kept.
-- **Local network:** to reach your computer. The computer is told the name you gave this iPhone, and the names and sizes of the files you send.
-- **Stored on the iPhone:** the computer's name and address, the name you gave this iPhone, IDs for the computer and this iPhone, the file names and sizes of a send until you close it or start another, copies of the files waiting to be sent, identifiers of the photos already sent and of those counted as free, parts of files that are still on their way from the computer, the name, size, date and place of the latest 500 files received from each computer, the date, size, number of files, result and computer name of the latest 100 sends, whether you have a plan, and your settings. None of it is sent to the developer.
+- **Local network:** to reach your computer. If the computer does not answer, the app asks the other addresses of the network you are on whether the computer is there; the key is sent only after the computer has answered with its ID. The computer is told the name you gave this iPhone, and the names and sizes of the files you send.
+- **Stored on the iPhone:** the computer's name and address, the name you gave this iPhone, IDs for the computer and this iPhone, the file names and sizes of a send until you close it or start another, copies of the files waiting to be sent, where the files you chose are, identifiers of the photos already sent and of those counted as free, parts of files that are still on their way from the computer, the name, size, date and place of the latest 500 files received from each computer, the date, size, number of files, result and computer name of the latest 100 sends, whether you have a plan, and your settings. None of it is sent to the developer.
 - **Stored in the iPhone's Keychain:** the key that lets the app reconnect, with the IDs of the computer and of this iPhone and the name you gave it, for each computer you paired, and how many free photos were used. iOS can keep these after you delete the app. The key stays so that this iPhone does not become another device on the computer when you connect again; the number stays so that the free photos are not given twice.
-- **Deleting:** Disconnect, in Settings in the app, ends the connection and removes the computer's name and address. The key stays in the Keychain, and connecting to the same computer again uses it. The history, the photo identifiers and an unfinished send with its copies stay on the iPhone; to remove the copies, cancel the send before you disconnect. The files you received and the list of them stay too. Transfers, then Clear history, clears the history; Receive, then Clear list, clears that list and keeps the files. Deleting the app removes everything except the Keychain items and the photos and videos that were added to your library. Disconnect does not tell the computer: to end the pairing, use Devices, then Remove trust, on the computer. The key is of no use after that.
+- **Deleting:** Disconnect, in Settings in the app, ends the connection and removes the computer's name and address. The key stays in the Keychain, and connecting to the same computer again uses it. The history, the photo identifiers and an unfinished send with its copies stay on the iPhone; to remove the copies, cancel the send before you disconnect. Files you shared with LocalFlow that were not sent yet wait for the next computer you connect. The files you received and the list of them stay too. Transfers, then Clear history, clears the history; Receive, then Clear list, clears that list and keeps the files. Deleting the app removes everything except the Keychain items and the photos and videos that were added to your library. Disconnect does not tell the computer: to end the pairing, use Devices, then Remove trust, on the computer. The key is of no use after that.
 - **Purchases:** Apple handles them. The app asks the App Store which plan you have, and never sees your name or payment details. Apple may give the developer summary statistics and crash reports.
-- **Internet:** the App Store, for prices and purchases; iCloud, when a photo you send is not on the iPhone; and links you open. Sending photos that are on the iPhone does not need the internet.
+- **Internet:** the App Store, for prices, purchases and, from version 1.1, once a day the number of the newest version (Apple sees your IP address, and is told nothing about you or your files); iCloud, when a photo you send is not on the iPhone; and links you open. Sending photos that are on the iPhone does not need the internet.
 
 Everything between the iPhone app and the computer, including the key that lets it reconnect, uses plain HTTP, which is not encrypted, as described under Security.
 
@@ -75,7 +76,7 @@ Changes to this policy are published on this page with a new date. For questions
 
 ## سياسة الخصوصية
 
-تنطبق على LocalFlow لنظام Windows، ومنها نسخة متجر Microsoft المسماة LocalFlow Share، وعلى [LocalFlow للآيفون](#تطبيق-الآيفون). آخر تحديث: 31 ديسمبر 2026.
+تنطبق على LocalFlow لنظام Windows، ومنها نسخة متجر Microsoft المسماة LocalFlow Share، وعلى [LocalFlow للآيفون](#تطبيق-الآيفون). آخر تحديث: 1 يناير 2027.
 
 ### باختصار
 
@@ -103,17 +104,18 @@ Changes to this policy are published on this page with a new date. For questions
 
 ### تطبيق الآيفون
 
-يرسل **LocalFlow للآيفون** (واسمه LocalFlow Share في App Store) الصور والفيديوهات إلى حاسوب أقرنته به، ويستقبل بدءًا من الإصدار 1.1 الملفات التي ترسلها من ذلك الحاسوب. تنتقل الملفات بين الجهازين فقط عبر شبكتك. لا خادم للمطوّر ولا إعلانات ولا تحليلات للاستخدام.
+يرسل **LocalFlow للآيفون** (واسمه LocalFlow Share في App Store) الصور والفيديوهات، وبدءًا من الإصدار 1.1 الملفات الأخرى، إلى حاسوب أقرنته به. ويستقبل بدءًا من الإصدار 1.1 الملفات التي ترسلها من ذلك الحاسوب. تنتقل الملفات بين الجهازين فقط عبر شبكتك. لا خادم للمطوّر ولا إعلانات ولا تحليلات للاستخدام.
 
 - **الصور:** يقرأ التطبيق الصور والفيديوهات التي تختارها، أو مكتبتك إذا سمحت بذلك، ليعدّها ويرسلها. لا يغيّرها ولا يحذفها أبدًا. وإذا كانت الصورة في iCloud فقط، ينزّلها iOS من Apple أولًا. وتُضاف الصور والفيديوهات التي ترسلها من الحاسوب إلى مكتبتك إذا سمحت بذلك، وتعاملها «صور iCloud»، إن كنت تستخدمها، مثل أي صورة أخرى.
+- **الملفات والمجلدات التي تختارها:** يقرأ التطبيق ما تختاره فقط ليرسله، ولا يغيّره ولا يحذفه أبدًا. وما تشاركه مع LocalFlow من تطبيق آخر يُنسخ، وتُحذف النسخة بعد وصولها إلى الحاسوب أو عندما تلغي الإرسال.
 - **الملفات الأخرى التي تستقبلها:** تُحفظ في مجلد LocalFlow في تطبيق «الملفات»، ومعها الصور التي لا تسمح بإضافتها إلى مكتبتك. يستطيع حاسوب يثق به الآيفون قراءة هذا المجلد عبر الكابل، وهو جزء من النسخ الاحتياطي للآيفون.
 - **الكاميرا:** لمسح رمز QR الظاهر على حاسوبك فقط. لا تُحفظ أي صورة منها.
-- **الشبكة المحلية:** للوصول إلى حاسوبك. يعرف الحاسوب الاسم الذي أعطيته لهذا الآيفون، وأسماء الملفات التي ترسلها وأحجامها.
-- **ما يُحفظ على الآيفون:** اسم الحاسوب وعنوانه، والاسم الذي أعطيته للآيفون، ومعرّف للحاسوب ومعرّف لهذا الآيفون، وأسماء ملفات الإرسال وأحجامها إلى أن تغلقه أو تبدأ غيره، ونسخ الملفات التي تنتظر الإرسال، ومعرّفات الصور التي أُرسلت والتي حُسبت من المجاني، وأجزاء الملفات التي ما زالت في طريقها من الحاسوب، واسم آخر 500 ملف استُقبلت من كل حاسوب وحجمها وتاريخها ومكانها، وتاريخ آخر 100 عملية إرسال وحجمها وعدد ملفاتها ونتيجتها واسم الحاسوب، وهل لديك باقة، وإعداداتك. لا يصل شيء من ذلك إلى المطوّر.
+- **الشبكة المحلية:** للوصول إلى حاسوبك. إذا لم يُجب الحاسوب، يسأل التطبيق بقية عناوين الشبكة التي أنت عليها عن مكانه، ولا يُرسل المفتاح إلا بعد أن يجيب الحاسوب بمعرّفه. يعرف الحاسوب الاسم الذي أعطيته لهذا الآيفون، وأسماء الملفات التي ترسلها وأحجامها.
+- **ما يُحفظ على الآيفون:** اسم الحاسوب وعنوانه، والاسم الذي أعطيته للآيفون، ومعرّف للحاسوب ومعرّف لهذا الآيفون، وأسماء ملفات الإرسال وأحجامها إلى أن تغلقه أو تبدأ غيره، ونسخ الملفات التي تنتظر الإرسال، ومكان الملفات التي اخترتها، ومعرّفات الصور التي أُرسلت والتي حُسبت من المجاني، وأجزاء الملفات التي ما زالت في طريقها من الحاسوب، واسم آخر 500 ملف استُقبلت من كل حاسوب وحجمها وتاريخها ومكانها، وتاريخ آخر 100 عملية إرسال وحجمها وعدد ملفاتها ونتيجتها واسم الحاسوب، وهل لديك باقة، وإعداداتك. لا يصل شيء من ذلك إلى المطوّر.
 - **ما يُحفظ في سلسلة مفاتيح الآيفون:** المفتاح الذي يسمح بإعادة الاتصال، ومعه معرّف الحاسوب ومعرّف هذا الآيفون والاسم الذي أعطيته له، لكل حاسوب اقترنت به، وعدد الصور المجانية المستخدمة. قد يحتفظ iOS بهذه العناصر بعد حذف التطبيق. ويبقى المفتاح حتى لا يصبح هذا الآيفون جهازًا آخر على الحاسوب عندما تتصل من جديد، ويبقى العدد حتى لا تُمنح الصور المجانية مرتين.
-- **الحذف:** زر «فصل» في إعدادات التطبيق ينهي الاتصال ويحذف اسم الحاسوب وعنوانه. ويبقى المفتاح في سلسلة المفاتيح، ويُستخدم إذا اتصلت بالحاسوب نفسه مرة أخرى. ويبقى على الآيفون السجل ومعرّفات الصور والإرسال غير المكتمل مع نسخه؛ ولحذف النسخ ألغِ الإرسال قبل الفصل. وتبقى كذلك الملفات التي استقبلتها وقائمتها. ولمسح السجل: النقل، ثم مسح السجل. ولمسح قائمة المستلَم مع بقاء الملفات: استقبال، ثم مسح القائمة. حذف التطبيق يزيل كل شيء ما عدا العناصر المحفوظة في سلسلة المفاتيح والصور والفيديوهات التي أُضيفت إلى مكتبتك. ولا يُبلغ الفصل الحاسوب: لإنهاء الاقتران افتح على الحاسوب الأجهزة، ثم إلغاء الثقة. ولا يعود المفتاح صالحًا بعد ذلك.
+- **الحذف:** زر «فصل» في إعدادات التطبيق ينهي الاتصال ويحذف اسم الحاسوب وعنوانه. ويبقى المفتاح في سلسلة المفاتيح، ويُستخدم إذا اتصلت بالحاسوب نفسه مرة أخرى. ويبقى على الآيفون السجل ومعرّفات الصور والإرسال غير المكتمل مع نسخه؛ ولحذف النسخ ألغِ الإرسال قبل الفصل. والملفات التي شاركتها مع LocalFlow ولم تُرسل بعد تنتظر الحاسوب التالي الذي تتصل به. وتبقى كذلك الملفات التي استقبلتها وقائمتها. ولمسح السجل: النقل، ثم مسح السجل. ولمسح قائمة المستلَم مع بقاء الملفات: استقبال، ثم مسح القائمة. حذف التطبيق يزيل كل شيء ما عدا العناصر المحفوظة في سلسلة المفاتيح والصور والفيديوهات التي أُضيفت إلى مكتبتك. ولا يُبلغ الفصل الحاسوب: لإنهاء الاقتران افتح على الحاسوب الأجهزة، ثم إلغاء الثقة. ولا يعود المفتاح صالحًا بعد ذلك.
 - **المشتريات:** تتولاها Apple. يسأل التطبيق App Store عن باقتك، ولا يرى اسمك ولا بيانات الدفع. وقد تعطي Apple المطوّر إحصاءات مجمّعة وتقارير أعطال.
-- **الإنترنت:** لمتجر App Store من أجل الأسعار والمشتريات، ولـ iCloud عندما لا تكون الصورة التي ترسلها على الآيفون، وللروابط التي تفتحها. إرسال الصور الموجودة على الآيفون لا يحتاج إلى الإنترنت.
+- **الإنترنت:** لمتجر App Store من أجل الأسعار والمشتريات، وبدءًا من الإصدار 1.1 لمعرفة رقم أحدث إصدار مرة في اليوم (ترى Apple عنوان IP الخاص بك، ولا تُخبَر بشيء عنك أو عن ملفاتك)، ولـ iCloud عندما لا تكون الصورة التي ترسلها على الآيفون، وللروابط التي تفتحها. إرسال الصور الموجودة على الآيفون لا يحتاج إلى الإنترنت.
 
 كل ما بين تطبيق الآيفون والحاسوب، ومنه المفتاح الذي يسمح بإعادة الاتصال، يستخدم بروتوكول HTTP غير المشفّر، كما هو موضح في قسم الأمان.
 

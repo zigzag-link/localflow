@@ -47,6 +47,7 @@ const press = async (act) => {
     await engine.queueFiles(engine.devices[0].id, fs.readdirSync(process.env.LF_QUEUE).map((f) => path.join(process.env.LF_QUEUE, f)));
     for (;;) { fs.writeFileSync(path.join(out, 'left.json'), JSON.stringify(engine.outbox)); await sleep(500); }
   }
+  if (process.env.LF_ALL) for (;;) if (!await press('offer-yes')) await sleep(200); // says yes to everything
   while (!await press('offer-yes')) await sleep(200);
   await sleep(1000);
   await page(`document.querySelector('[data-act="nav"][data-view="transfers"]').click()`);

@@ -25,7 +25,8 @@ import UniformTypeIdentifiers
 /// Copies what was shared, one after the other.
 @MainActor @Observable final class Copying {
     let total: Int
-    private(set) var copied = 0, failed = 0
+    private(set) var copied = 0
+    private(set) var failed = 0
     var isDone: Bool { copied + failed == total }
     let isPaired = PairingStore(folder: SharedPaths.container).load() != nil
     private let items: [NSItemProvider]

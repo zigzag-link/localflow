@@ -39,7 +39,7 @@ import Testing
     }
 
     @Test func aHalfCopyIsNotShown() throws {
-        let half = folder.appending(path: String(format: ".%014.0f-x", Date().timeIntervalSince1970 * 1000))
+        let half = folder.appending(path: String(format: ".%017.0f-x", Date().timeIntervalSince1970 * 1_000_000))
         try FileManager.default.createDirectory(at: half, withIntermediateDirectories: true)
         try Data(count: 5).write(to: half.appending(path: "a.pdf"))
         #expect(names.isEmpty && FileManager.default.fileExists(atPath: half.path))

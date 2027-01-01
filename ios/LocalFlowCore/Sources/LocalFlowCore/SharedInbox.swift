@@ -15,7 +15,7 @@ public struct SharedInbox: Sendable {
 
     /// `isTemporary`: iOS deletes the file anyway, so it is moved.
     public func add(_ file: URL, name: String, isTemporary: Bool) throws {
-        let id = String(format: "%014.0f-", Date().timeIntervalSince1970 * 1000) + UUID().uuidString // in the order they came
+        let id = String(format: "%017.0f-", Date().timeIntervalSince1970 * 1_000_000) + UUID().uuidString // in the order they came
         let half = folder.appending(path: "." + id), place = half.appending(path: (name as NSString).lastPathComponent)
         try FileManager.default.createDirectory(at: half, withIntermediateDirectories: true)
         do {
@@ -34,7 +34,7 @@ public struct SharedInbox: Sendable {
     public func entries(now: Date = Date()) -> [Entry] {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
         for half in names where half.hasPrefix(".") {
-            if let time = Double(half.dropFirst().prefix(14)), now.timeIntervalSince1970 - time / 1000 > 86_400 { try? FileManager.default.removeItem(at: folder.appending(path: half)) }
+            if let time = Double(half.dropFirst().prefix(17)), now.timeIntervalSince1970 - time / 1_000_000 > 86_400 { try? FileManager.default.removeItem(at: folder.appending(path: half)) }
         }
         return names.filter { !$0.hasPrefix(".") }.compactMap { id in
             let place = folder.appending(path: id)

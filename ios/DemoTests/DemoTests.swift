@@ -60,6 +60,73 @@ final class DemoTests: XCTestCase {
         keep(app, "opened")
     }
 
+    /// Not for the recording: a whole folder through the real file picker, a file through the real share sheet, and another
+    /// language. The workflow puts the files into LocalFlow's own folder, and looks at what is on the computer.
+    func testFiles() throws {
+        let app = try pair()
+        let words = { (app: XCUIApplication, text: String) in app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch }
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Files'")).firstMatch, after: 3)
+        Thread.sleep(forTimeInterval: 5)
+        keep(app, "picker")
+        openOwnFolder(app)
+        keep(app, "picker-folder")
+        press(app.buttons["Open"].firstMatch)
+        let isSent = app.buttons["Done"].waitForExistence(timeout: 90)
+        keep(app, "files-sent")
+        XCTAssert(isSent, app.debugDescription)
+        press(app.buttons["Done"])
+
+        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        files.launch()
+        Thread.sleep(forTimeInterval: 5)
+        keep(files, "files-app")
+        openOwnFolder(files)
+        let report = words(files, "report")
+        XCTAssert(report.waitForExistence(timeout: 20), files.debugDescription)
+        report.press(forDuration: 1.5)
+        press(files.buttons["Share"].firstMatch, after: 2)
+        Thread.sleep(forTimeInterval: 5)
+        keep(files, "share-sheet")
+        let own = files.cells["LocalFlow"].firstMatch
+        XCTAssert(own.waitForExistence(timeout: 20), files.debugDescription)
+        own.tap()
+        let isReady = words(files, "1 file is ready").waitForExistence(timeout: 30)
+        keep(files, "shared")
+        XCTAssert(isReady, files.debugDescription)
+        press(files.buttons["Done"].firstMatch)
+        app.activate() // it is sent by itself
+        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 90), app.debugDescription)
+        keep(app, "shared-sent")
+        press(app.buttons["Done"])
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        press(app.tabBars.buttons["Settings"], after: 4)
+        let language = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Language of this iPhone' OR value CONTAINS 'Language of this iPhone'")).firstMatch
+        for _ in 0..<5 where !language.isHittable { app.swipeUp() }
+        press(language)
+        press(app.buttons["العربية"].firstMatch)
+        XCTAssert(words(app, "To see the new language").waitForExistence(timeout: 10), app.debugDescription)
+        keep(app, "language-chosen")
+        app.terminate()
+        app.launch()
+        XCTAssert(app.tabBars.buttons["الإعدادات"].waitForExistence(timeout: 20), app.debugDescription)
+        Thread.sleep(forTimeInterval: 4)
+        keep(app, "language")
+    }
+
+    private func openOwnFolder(_ app: XCUIApplication) {
+        let own = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'LocalFlow'")).firstMatch
+        for name in ["Browse", "On My iPhone"] where !own.exists {
+            let place = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)", name, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.cell.rawValue)).firstMatch
+            if place.waitForExistence(timeout: 5) { place.tap(); Thread.sleep(forTimeInterval: 3) }
+        }
+        XCTAssert(own.waitForExistence(timeout: 10), app.debugDescription)
+        own.tap()
+        Thread.sleep(forTimeInterval: 3)
+    }
+
     private func keep(_ app: XCUIApplication, _ name: String) {
         try? app.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/lf-demo/\(name).png"))
     }

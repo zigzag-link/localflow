@@ -3,6 +3,7 @@ name: iOS demo video
 # Records the iPhone app in the simulator, sending to the real computer app, for App Review: [demo] in the commit message.
 # [plans] takes the picture of the plans that App Review wants with each of them. The prices are not public before the launch:
 # they come from a secret, and the picture leaves here encrypted.
+# [files] sends files and a folder through the real file picker and share sheet, and looks at what is on the computer.
 # [receive] sends files from the real computer app to the iPhone app and looks at where they end up.
 on:
   push:
@@ -116,6 +117,58 @@ jobs:
         if: always()
         with:
           name: receive
+          path: /tmp/lf-demo
+
+  files:
+    if: contains(github.event.head_commit.message, '[files]')
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: npm ci
+      - name: Start the computer app
+        run: |
+          mkdir -p /tmp/lf-demo
+          LF_ALL=1 LF_IP=$(ipconfig getifaddr en0) nohup npx electron ios/demo/pc.js /tmp/lf-demo > /tmp/lf-demo/pc.log 2>&1 &
+          for i in $(seq 60); do [ -f /tmp/lf-demo/pc.json ] && exit 0; sleep 1; done
+          tail -20 /tmp/lf-demo/pc.log
+          exit 1
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/LocalFlow.xcodeproj -scheme Demo \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/dd" | xcbeautify
+      - name: Send
+        run: |
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid')
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/LocalFlow.app"
+          own="$(xcrun simctl get_app_container "$udid" com.zigzag.localflow data)/Documents"
+          mkdir -p "$own/Trip/day 1" /tmp/lf-demo/want
+          head -c 30000000 /dev/urandom > "$own/Trip/day 1/film.bin"
+          echo plan > "$own/Trip/خطة.txt"
+          : > "$own/Trip/empty.txt"
+          echo report > "$own/report.pdf"
+          cp -R "$own/" /tmp/lf-demo/want/
+          set +e
+          xcodebuild test-without-building -project ios/LocalFlow.xcodeproj -scheme Demo -destination "id=$udid" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO -only-testing:DemoTests/DemoTests/testFiles | tee /tmp/lf-demo/test.log | xcbeautify
+          result=${PIPESTATUS[0]}
+          cat /tmp/lf-demo/pc.log
+          cd /tmp/lf-demo/downloads/LocalFlow && find . -type f | sort
+          ok=0
+          diff -r /tmp/lf-demo/want ./LocalFlow || ok=1 # the folder
+          cmp /tmp/lf-demo/want/report.pdf report.pdf || ok=1 # the shared file
+          [ "$(find . -type f | wc -l)" -eq 5 ] || ok=1
+          rm -rf /tmp/lf-demo/frames /tmp/lf-demo/data /tmp/lf-demo/want /tmp/lf-demo/downloads
+          [ $result -eq 0 ] && [ $ok -eq 0 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: files
           path: /tmp/lf-demo
 
   plans:
